@@ -113,10 +113,6 @@ class HarmoniaPrefs(context: Context) {
         set(v) = sp.edit().putString("eq", v.joinToString(",")).apply()
 }
 
-/**
- * Dual-channel native DSP (independent L/Top & R/Bottom gain balance + 6-band EQ + Limiter)
- * using Android DynamicsProcessing API (no root required).
- */
 class HarmoniaStereoDsp {
     private var dp: DynamicsProcessing? = null
     private val freqs = floatArrayOf(85f, 135f, 280f, 2100f, 4800f, 10500f)
@@ -146,8 +142,8 @@ class HarmoniaStereoDsp {
             val rightDb = if (bypass) 0f else (20f * ln(rightScale.coerceIn(0.3f, 1.8f)) / ln(10f))
             val basePre = if (bypass) 0f else preampDb
 
-            proc.setInputGainByChannelIndex(0, basePre + leftDb)
-            proc.setInputGainByChannelIndex(1, basePre + rightDb)
+            proc.setInputGainbyChannel(0, basePre + leftDb)
+            proc.setInputGainbyChannel(1, basePre + rightDb)
 
             val eq = DynamicsProcessing.Eq(true, true, freqs.size)
             freqs.forEachIndexed { idx, f ->
@@ -1067,7 +1063,6 @@ fun HarmoniaRoot(
                                 Button(onClick = { onbStep = 2; showcaseIdx = 0; pulse() }, modifier = Modifier.fillMaxWidth()) { Text(t("Далее","Далі","Next")) }
                             }
                             2 -> {
-                                // Animated Mini-Preview Canvas inside Onboarding!
                                 Canvas(Modifier.fillMaxWidth().height(110.dp).clip(RoundedCornerShape(20.dp)).background(Color(0xFF0A0A12))) {
                                     when (showcaseIdx) {
                                         0 -> repeat(3) { r -> drawCircle(primary.copy(0.55f - r * 0.14f), 26f + r * 24f + abs(sin(phase * 1.5f)) * 18f, style = Stroke(4f)) }
