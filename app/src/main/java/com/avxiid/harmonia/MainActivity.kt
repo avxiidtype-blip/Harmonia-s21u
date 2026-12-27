@@ -36,7 +36,6 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -116,7 +115,7 @@ class HarmoniaPrefs(context: Context) {
     var animStyle: Int get() = sp.getInt("astyle", 0); set(v) = sp.edit().putInt("astyle", v).apply()
     var vizMode: Int get() = sp.getInt("viz", 0); set(v) = sp.edit().putInt("viz", v).apply()
     var reactiveGrad: Boolean get() = sp.getBoolean("rgrad", true); set(v) = sp.edit().putBoolean("rgrad", v).apply()
-    var hapticLevel: Int get() = sp.getInt("hap", 1); set(v) = sp.edit().putInt("hap", v).apply() // SOFT BY DEFAULT
+    var hapticLevel: Int get() = sp.getInt("hap", 1); set(v) = sp.edit().putInt("hap", v).apply()
     var immersionOn: Boolean get() = sp.getBoolean("imm", false); set(v) = sp.edit().putBoolean("imm", v).apply()
     var bypassAll: Boolean get() = sp.getBoolean("bypass", false); set(v) = sp.edit().putBoolean("bypass", v).apply()
     var hpfOn: Boolean get() = sp.getBoolean("hpf", true); set(v) = sp.edit().putBoolean("hpf", v).apply()
@@ -261,7 +260,6 @@ private fun loadAlbumArt(context: Context, uri: Uri): Bitmap? = try {
     if (pic != null) BitmapFactory.decodeByteArray(pic, 0, pic.size) else null
 } catch (_: Throwable) { null }
 
-/** Fast real audio envelope extraction via MediaExtractor frame energy (runs on Dispatchers.IO). */
 private fun extractTrackPeaks(context: Context, uri: Uri, bins: Int = 110): FloatArray {
     return try {
         val ex = MediaExtractor()
@@ -377,19 +375,12 @@ fun HarmoniaRoot(
     val scope = rememberCoroutineScope()
     val dsp = remember { HarmoniaStereoDsp() }
 
-    // Connect directly to PlaybackService via MediaController (REAL notification shade & lock-screen player!)
     var controller by remember { mutableStateOf<MediaController?>(null) }
     DisposableEffect(Unit) {
         val token = SessionToken(context, ComponentName(context, PlaybackService::class.java))
         val future = MediaController.Builder(context, token).buildAsync()
-        future.addListener({
-            try { controller = future.get() } catch (_: Throwable) { }
-        }, ContextCompat.getMainExecutor(context))
-        onDispose {
-            dsp.release()
-            controller?.release()
-            MediaController.releaseFuture(future)
-        }
+        future.addListener({ try { controller = future.get() } catch (_: Throwable) { } }, ContextCompat.getMainExecutor(context))
+        onDispose { dsp.release(); controller?.release(); MediaController.releaseFuture(future) }
     }
 
     var lang by remember { mutableStateOf(prefs.lang) }
@@ -397,10 +388,10 @@ fun HarmoniaRoot(
     var onbStep by remember { mutableIntStateOf(0) }
     var showcaseIdx by remember { mutableIntStateOf(0) }
 
-    var tab by remember { mutableIntStateOf(0) } // 0=Треки, 1=Опции, 2=Инфо
+    var tab by remember { mutableIntStateOf(0) }
     var settingsSub by remember { mutableIntStateOf(0) }
     var aboutTab by remember { mutableIntStateOf(0) }
-    val playerExpand = remember { Animatable(0f) } // 0f = Mini-player, 1f = Full-screen player!
+    val playerExpand = remember { Animatable(0f) }
 
     var tracks by remember { mutableStateOf<List<AudioTrack>>(emptyList()) }
     var currentTrack by remember { mutableStateOf<AudioTrack?>(null) }
@@ -450,7 +441,6 @@ fun HarmoniaRoot(
         scope.launch { playerExpand.animateTo(if (open) 1f else 0f, spec) }
     }
 
-    // Smart Android System Back Gesture Handler!
     BackHandler(enabled = showHpSheet || showOnboarding || playerExpand.value > 0.1f || (tab == 1 && settingsSub != 0) || (tab == 2 && aboutTab != 0) || tab != 0) {
         when {
             showHpSheet -> showHpSheet = false
@@ -466,12 +456,9 @@ fun HarmoniaRoot(
         add(if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) add(Manifest.permission.POST_NOTIFICATIONS)
     }.toTypedArray()
-    val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
-        tracks = scanLocalMusic(context)
-    }
+    val permLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { tracks = scanLocalMusic(context) }
     LaunchedEffect(Unit) {
-        val audioPerm = permList.first()
-        if (ContextCompat.checkSelfPermission(context, audioPerm) == PackageManager.PERMISSION_GRANTED) tracks = scanLocalMusic(context)
+        if (ContextCompat.checkSelfPermission(context, permList.first()) == PackageManager.PERMISSION_GRANTED) tracks = scanLocalMusic(context)
         else permLauncher.launch(permList)
     }
 
@@ -483,13 +470,8 @@ fun HarmoniaRoot(
 
     fun applyDsp() {
         val gains = customBands.mapIndexed { i, g ->
-            when {
-                i == 0 && hpfOn -> (g - 1.5f).coerceAtLeast(-12f)
-                i == 5 && crystalOn -> (g + 1.5f).coerceAtMost(12f)
-                else -> g
-            }
+            when { i == 0 && hpfOn -> (g - 1.5f).coerceAtLeast(-12f); i == 5 && crystalOn -> (g + 1.5f).coerceAtMost(12f); else -> g }
         }.toFloatArray()
-        // Note: session 0 applies safely to global output on supported ROMs; left/right balance also mirrored on controller volume
         dsp.apply(0, gains, customPreamp, topSpk, botSpk, bypassAll)
     }
 
@@ -502,20 +484,15 @@ fun HarmoniaRoot(
                 item?.mediaId?.toLongOrNull()?.let { id -> tracks.find { it.id == id }?.let { currentTrack = it } }
             }
         }
-        c.addListener(l)
-        isPlaying = c.isPlaying
-        durationMs = c.duration.coerceAtLeast(1L)
+        c.addListener(l); isPlaying = c.isPlaying; durationMs = c.duration.coerceAtLeast(1L)
         onDispose { c.removeListener(l) }
     }
-
     LaunchedEffect(customBands, customPreamp, topSpk, botSpk, bypassAll, hpfOn, crystalOn) { applyDsp() }
     LaunchedEffect(isPlaying, controller, immersionOn) {
         var lastBeat = 0L
         while (isPlaying) {
             controller?.let { positionMs = it.currentPosition; durationMs = it.duration.coerceAtLeast(1L) }
-            if (immersionOn && System.currentTimeMillis() - lastBeat > 480L) {
-                lastBeat = System.currentTimeMillis(); s21Haptic(context, 1, false)
-            }
+            if (immersionOn && System.currentTimeMillis() - lastBeat > 480L) { lastBeat = System.currentTimeMillis(); s21Haptic(context, 1, false) }
             delay(80L)
         }
     }
@@ -523,21 +500,9 @@ fun HarmoniaRoot(
     fun playTrack(t: AudioTrack) {
         currentTrack = t
         val c = controller ?: return
-        val item = MediaItem.Builder()
-            .setMediaId(t.id.toString())
-            .setUri(t.uri)
-            .setMediaMetadata(
-                MediaMetadata.Builder()
-                    .setTitle(t.title)
-                    .setArtist(t.artist)
-                    .build()
-            )
-            .build()
-        c.setMediaItem(item)
-        c.prepare()
-        c.play()
-        pulse()
-        // Notice: does NOT force open full player! Stays in Tracks & updates mini-player cleanly!
+        val item = MediaItem.Builder().setMediaId(t.id.toString()).setUri(t.uri)
+            .setMediaMetadata(MediaMetadata.Builder().setTitle(t.title).setArtist(t.artist).build()).build()
+        c.setMediaItem(item); c.prepare(); c.play(); pulse()
     }
     fun playNext() {
         if (tracks.isEmpty()) return
@@ -568,29 +533,21 @@ fun HarmoniaRoot(
     val btnRadius = when (btnStyle) { 1 -> 999.dp; 2 -> 12.dp; else -> 20.dp }
 
     Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
-        // Main Scaffold (Tracks / Options / Info + docked Mini-Player above BottomBar!)
         Scaffold(
             modifier = Modifier.fillMaxSize().blur(shellBlur),
             containerColor = Color.Transparent,
             bottomBar = {
-                Column(Modifier.fillMaxWidth()) {
-                    // Docked Seamless Mini-Player
+                Column(Modifier.fillMaxWidth().navigationBarsPadding()) {
                     val tr = currentTrack
                     val prog = (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
                     Surface(
                         shape = RoundedCornerShape(24.dp),
                         color = MaterialTheme.colorScheme.surfaceVariant,
                         tonalElevation = 8.dp,
-                        modifier = Modifier
-                            .padding(horizontal = 14.dp, vertical = 4.dp)
-                            .fillMaxWidth()
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp).fillMaxWidth()
                             .pointerInput(Unit) {
                                 var dy = 0f
-                                detectVerticalDragGestures(
-                                    onDragStart = { dy = 0f },
-                                    onVerticalDrag = { _, d -> dy += d },
-                                    onDragEnd = { if (dy < -40f) { expandPlayer(true); pulse() } }
-                                )
+                                detectVerticalDragGestures(onDragStart = { dy = 0f }, onVerticalDrag = { _, d -> dy += d }, onDragEnd = { if (dy < -40f) { expandPlayer(true); pulse() } })
                             }
                             .bounceClick { expandPlayer(true); pulse() }
                     ) {
@@ -619,7 +576,6 @@ fun HarmoniaRoot(
                         }
                     }
 
-                    // Bottom Navigation Bar
                     Surface(
                         shape = RoundedCornerShape(30.dp),
                         color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
@@ -836,7 +792,6 @@ fun HarmoniaRoot(
                                                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("Waveform","Wavy","Pill","Thin").forEachIndexed { i, nm -> FilterChip(seekStyle == i, { seekStyle = i; prefs.seekStyle = i; pulse() }, { Text(nm) }) } }
                                                 Text(t("Анимации","Анімації","Motion"), color = onBg, style = MaterialTheme.typography.bodyLarge)
                                                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) { listOf("Spring","Smooth","Crisp","Reduced").forEachIndexed { i, nm -> FilterChip(animStyle == i, { animStyle = i; prefs.animStyle = i; pulse() }, { Text(nm) }) } }
-                                                // Live Motion Mini-Preview!
                                                 Canvas(Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(16.dp)).background(Color(0xFF0A0A12))) {
                                                     val x = size.width * (0.15f + 0.7f * (sin(phase * (if (animStyle == 2) 3.5f else 1.8f)) * 0.5f + 0.5f))
                                                     drawCircle(primary, 16f, Offset(x, size.height / 2f))
@@ -863,15 +818,15 @@ fun HarmoniaRoot(
                                         S21UltraVector(0, primary, phase, Modifier.width(210.dp).height(155.dp))
                                         Text("Harmonia for S21U", style = MaterialTheme.typography.headlineSmall, color = onBg)
                                         Text(creditText, style = MaterialTheme.typography.bodyMedium, color = primary)
-                                        Text("v6.0 · MediaSessionService · Free", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        Text("v6.1 · MediaSessionService · Free", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                         Spacer(Modifier.height(12.dp))
                                         Button(onClick = { pulse(); context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://instagram.com/avxiid"))) }) { Text("Instagram @avxiid") }
                                     }
                                 }
                             } else {
                                 listOf(
-                                    "v6.0.0" to "Шторка уведомлений (MediaController), бесшовный мини-плеер ↔ полный плеер с пружиной, BackHandler, реальные пики Waveform (MediaExtractor), фикс направления перемотки, жирный шрифт, иконка приложения, стили плеера и мягкое вибро по умолчанию.",
-                                    "v5.0.0" to "OLED белый шрифт, SharedPreferences, обложки, аппаратный блюр и мини-иконки."
+                                    "v6.1.0" to "В полный плеер возвращены верхняя плашка Galaxy S21 Ultra × Speakers + бейдж качества, переключатель визуализатора (Спектр/Волна/Аура/Выкл), 3 быстрые карточки (ENGINE/EQ/DEVICE) и безопасные отступы от статус-бара.",
+                                    "v6.0.0" to "Шторка уведомлений (MediaController), бесшовный мини-плеер ↔ полный плеер с пружиной, BackHandler, реальные пики Waveform (MediaExtractor), жирный шрифт и иконка приложения."
                                 ).forEach { (v, txt) ->
                                     Surface(shape = RoundedCornerShape(20.dp), color = surfaceVar, modifier = Modifier.fillMaxWidth()) {
                                         Column(Modifier.padding(14.dp)) { Text(v, color = primary, style = MaterialTheme.typography.titleMedium); Text(txt, color = onBg, style = MaterialTheme.typography.bodyMedium) }
@@ -884,7 +839,7 @@ fun HarmoniaRoot(
             }
         }
 
-        // ===== SEAMLESS FULL-SCREEN EXPANDING PLAYER OVERLAY =====
+        // ===== FULL-SCREEN EXPANDING PLAYER (RESTORED FULL LAYOUT!) =====
         if (playerExpand.value > 0.01f) {
             val ep = playerExpand.value
             val tr = currentTrack
@@ -911,48 +866,82 @@ fun HarmoniaRoot(
                             }
                         )
                     }
-                    .padding(horizontal = 20.dp, vertical = 18.dp)
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 18.dp, vertical = 12.dp)
             ) {
                 Column(Modifier.fillMaxSize()) {
-                    // Drag handle
+                    // Drag Handle
                     Box(Modifier.width(44.dp).height(5.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(0.45f)).align(Alignment.CenterHorizontally).clickable { expandPlayer(false); pulse() })
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(12.dp))
 
-                    // Album Art / Vinyl / Gradient Stage
+                    // Restored Paired Device + Quality Badge Bar
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        color = surfaceVar,
+                        modifier = Modifier.fillMaxWidth().bounceClick {
+                            hpOverEar = activePreset.id == "edifier"
+                            showHpSheet = true
+                            pulse(true)
+                        }
+                    ) {
+                        Row(Modifier.padding(horizontal = 13.dp, vertical = 9.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text("${friendlyDeviceName()} × $pairedRight", style = MaterialTheme.typography.labelMedium, color = onBg)
+                            Text(tr?.qualityLabel ?: "LDAC · $sampleRate", style = MaterialTheme.typography.labelSmall, color = if (tr?.isLossless == true) Color(0xFF10B981) else primary)
+                        }
+                    }
+
+                    Spacer(Modifier.height(12.dp))
+
+                    // Album Art / Vinyl / Gradient Stage + RESTORED Visualizer Switcher Pill!
                     val artShape = if (playerStyle == 2) CircleShape else RoundedCornerShape(36.dp)
-                    Box(Modifier.fillMaxWidth().height(if (playerStyle == 3) 180.dp else 280.dp).clip(artShape).graphicsLayer {
-                        if (playerStyle == 2 && isPlaying) rotationZ = (phase * 57.3f) % 360f
-                    }) {
-                        if (albumArt != null) {
-                            Image(albumArt!!.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                            Box(Modifier.fillMaxSize().background(Color.Black.copy(0.25f)))
-                        } else {
+                    Box(Modifier.fillMaxWidth().height(if (playerStyle == 3) 180.dp else 270.dp).clip(artShape)) {
+                        Box(Modifier.fillMaxSize().graphicsLayer {
+                            if (playerStyle == 2 && isPlaying) rotationZ = (phase * 57.3f) % 360f
+                        }) {
+                            if (albumArt != null) {
+                                Image(albumArt!!.asImageBitmap(), null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                Box(Modifier.fillMaxSize().background(Color.Black.copy(0.26f)))
+                            } else {
+                                Canvas(Modifier.fillMaxSize()) {
+                                    val shift = if (reactiveGrad && isPlaying) gradShift else 0.3f
+                                    drawRect(Brush.linearGradient(listOf(Color.hsl((seedHue + shift * 55f) % 360f, 0.8f, 0.54f), Color.hsl((seedHue - 35f + 360f) % 360f, 0.72f, 0.28f))))
+                                }
+                            }
                             Canvas(Modifier.fillMaxSize()) {
-                                val shift = if (reactiveGrad && isPlaying) gradShift else 0.3f
-                                drawRect(Brush.linearGradient(listOf(Color.hsl((seedHue + shift * 55f) % 360f, 0.8f, 0.54f), Color.hsl((seedHue - 35f + 360f) % 360f, 0.72f, 0.28f))))
+                                when (vizMode) {
+                                    0 -> {
+                                        val n = 24; val gap = 6f; val tw = size.width * 0.76f; val sx = (size.width - tw) / 2f; val bw = (tw - gap * (n - 1)) / n
+                                        for (i in 0 until n) {
+                                            val raw = if (isPlaying) abs(sin(phase * 2f + i * 0.48f)) else 0.14f
+                                            val bh = 16f + raw * size.height * 0.42f
+                                            drawRoundRect(Color.White.copy(0.35f + raw * 0.55f), Offset(sx + i * (bw + gap), size.height / 2f - bh / 2f), Size(bw, bh), CornerRadius(999f, 999f))
+                                        }
+                                    }
+                                    1 -> {
+                                        val p = Path()
+                                        for (i in 0..48) { val x = (i / 48f) * size.width; val y = size.height / 2f + sin(i * 0.3f + phase * 2f) * (if (isPlaying) size.height * 0.17f else 8f); if (i == 0) p.moveTo(x, y) else p.lineTo(x, y) }
+                                        drawPath(p, Color.White.copy(0.9f), style = Stroke(7f, cap = StrokeCap.Round))
+                                    }
+                                    2 -> repeat(3) { r -> drawCircle(Color.White.copy(0.55f - r * 0.15f), size.minDimension * 0.16f + r * 34f + (if (isPlaying) abs(sin(phase * 1.5f)) * 34f else 4f), style = Stroke(5f)) }
+                                }
                             }
                         }
-                        Canvas(Modifier.fillMaxSize()) {
-                            when (vizMode) {
-                                0 -> {
-                                    val n = 24; val gap = 6f; val tw = size.width * 0.76f; val sx = (size.width - tw) / 2f; val bw = (tw - gap * (n - 1)) / n
-                                    for (i in 0 until n) {
-                                        val raw = if (isPlaying) abs(sin(phase * 2f + i * 0.48f)) else 0.14f
-                                        val bh = 16f + raw * size.height * 0.44f
-                                        drawRoundRect(Color.White.copy(0.35f + raw * 0.55f), Offset(sx + i * (bw + gap), size.height / 2f - bh / 2f), Size(bw, bh), CornerRadius(999f, 999f))
+
+                        // Restored Visualizer Pill Switcher
+                        Surface(shape = CircleShape, color = Color.Black.copy(0.46f), modifier = Modifier.align(Alignment.BottomCenter).padding(12.dp)) {
+                            Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                                listOf(t("Спектр","Спектр","Bars"), t("Волна","Хвиля","Wave"), t("Аура","Аура","Aura"), t("Выкл","Вимк","Off")).forEachIndexed { i, l ->
+                                    val sel = vizMode == i
+                                    Box(Modifier.clip(CircleShape).background(if (sel) primary else Color.Transparent).clickable { vizMode = i; prefs.vizMode = i; pulse() }.padding(horizontal = 11.dp, vertical = 5.dp)) {
+                                        Text(l, style = MaterialTheme.typography.labelSmall, color = if (sel) MaterialTheme.colorScheme.onPrimary else Color.White)
                                     }
                                 }
-                                1 -> {
-                                    val p = Path()
-                                    for (i in 0..48) { val x = (i / 48f) * size.width; val y = size.height / 2f + sin(i * 0.3f + phase * 2f) * (if (isPlaying) size.height * 0.18f else 8f); if (i == 0) p.moveTo(x, y) else p.lineTo(x, y) }
-                                    drawPath(p, Color.White.copy(0.9f), style = Stroke(7f, cap = StrokeCap.Round))
-                                }
-                                2 -> repeat(3) { r -> drawCircle(Color.White.copy(0.55f - r * 0.15f), size.minDimension * 0.16f + r * 34f + (if (isPlaying) abs(sin(phase * 1.5f)) * 34f else 4f), style = Stroke(5f)) }
                             }
                         }
                     }
 
-                    Spacer(Modifier.height(18.dp))
+                    Spacer(Modifier.height(16.dp))
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
                             Text(tr?.title ?: t("Выбери трек", "Обери трек", "Pick a track"), style = MaterialTheme.typography.headlineSmall, color = onBg, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -969,8 +958,7 @@ fun HarmoniaRoot(
                         }
                     }
 
-                    Spacer(Modifier.height(14.dp))
-                    // FIXED Waveform & Seekbar (NO jump-to-end, natural direction!)
+                    Spacer(Modifier.height(12.dp))
                     val prog = (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
                     var dragStartProg by remember { mutableFloatStateOf(0f) }
                     var dragDeltaX by remember { mutableFloatStateOf(0f) }
@@ -1018,7 +1006,7 @@ fun HarmoniaRoot(
                         Text(fmtTime(durationMs), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
 
-                    Spacer(Modifier.height(16.dp))
+                    Spacer(Modifier.height(14.dp))
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(48.dp).clip(RoundedCornerShape(btnRadius)).background(if (shuffleOn) MaterialTheme.colorScheme.primaryContainer else surfaceVar).bounceClick { shuffleOn = !shuffleOn; pulse() }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Shuffle, null, tint = onBg) }
                         Surface(shape = CircleShape, color = surfaceVar) {
@@ -1034,6 +1022,34 @@ fun HarmoniaRoot(
                             }
                         }
                         Box(Modifier.size(48.dp).clip(RoundedCornerShape(btnRadius)).background(if (repeatOn) MaterialTheme.colorScheme.primaryContainer else surfaceVar).bounceClick { repeatOn = !repeatOn; controller?.repeatMode = if (repeatOn) Player.REPEAT_MODE_ONE else Player.REPEAT_MODE_OFF; pulse() }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Repeat, null, tint = onBg) }
+                    }
+
+                    Spacer(Modifier.height(16.dp))
+
+                    // Restored 3 Quick Spec Cards (ENGINE / EQ / DEVICE)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                        listOf(
+                            Triple(3, "ENGINE", selectedEngine.substringBefore(" ")),
+                            Triple(2, "EQ", if (bypassAll) "Bypass" else activePreset.name.substringBefore(" ")),
+                            Triple(1, "DEVICE", friendlyDeviceName().substringAfter(" "))
+                        ).forEach { (subTarget, label, value) ->
+                            Surface(
+                                shape = RoundedCornerShape(20.dp),
+                                color = surfaceVar,
+                                modifier = Modifier.weight(1f).bounceClick {
+                                    expandPlayer(false)
+                                    tab = 1
+                                    settingsSub = subTarget
+                                    pulse()
+                                }
+                            ) {
+                                Column(Modifier.padding(vertical = 12.dp, horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(value, style = MaterialTheme.typography.labelLarge, color = onBg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
                     }
                 }
             }
