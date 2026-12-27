@@ -137,7 +137,6 @@ class MainActivity : ComponentActivity() {
 }
 
 private fun s21Haptic(context: Context, level: Int, strong: Boolean = false) {
-    // level: 0=Off, 1=Soft, 2=Balanced, 3=Medium
     if (level <= 0) return
     try {
         val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -175,29 +174,26 @@ private fun fmtTime(ms: Long): String {
 
 @Composable
 private fun S21UltraVector(mode: Int, primary: Color, phase: Float, modifier: Modifier = Modifier) {
-    // Proportional Galaxy S21 Ultra Contour Cut (~45% W x ~34% H)
     Canvas(modifier = modifier) {
         val sx = size.width / 280f
         val sy = size.height / 210f
         val vx = if (mode == 1) sin(phase * 12f) * 3.2f else 0f
 
-        // Symmetric stereo wave arcs centered on front panel (x=208)
         if (mode == 0) {
             val drift = (sin(phase * 2.5f) * 0.5f + 0.5f) * 8f
             val alpha = 1f - (drift / 10f).coerceIn(0f, 0.85f)
             val topP = Path().apply {
                 moveTo(188f * sx, (22f - drift) * sy)
-                quadraticTo(208f * sx, (12f - drift) * sy, 228f * sx, (22f - drift) * sy)
+                quadraticBezierTo(208f * sx, (12f - drift) * sy, 228f * sx, (22f - drift) * sy)
             }
             val botP = Path().apply {
                 moveTo(188f * sx, (186f + drift) * sy)
-                quadraticTo(208f * sx, (196f + drift) * sy, 228f * sx, (186f + drift) * sy)
+                quadraticBezierTo(208f * sx, (196f + drift) * sy, 228f * sx, (186f + drift) * sy)
             }
             drawPath(topP, primary.copy(alpha), style = Stroke(3.5f, cap = StrokeCap.Round))
             drawPath(botP, primary.copy(alpha), style = Stroke(3.5f, cap = StrokeCap.Round))
         }
 
-        // Haptic ripple rings
         if (mode == 1) {
             val grow = (sin(phase * 3f) * 0.5f + 0.5f) * 14f
             drawRoundRect(
@@ -209,23 +205,18 @@ private fun S21UltraVector(mode: Int, primary: Color, phase: Float, modifier: Mo
             )
         }
 
-        // Back body
         val bx = (38f + vx) * sx
         val by = 32f * sy
         drawRoundRect(Color(0xFF7D8895), Offset(bx, by), Size(68f * sx, 148f * sy), CornerRadius(14f, 14f))
-        // Compact Contour Cut island (31x50 => 45.5% W x 33.8% H)
         drawRoundRect(Color(0xFF56606B), Offset(bx, by), Size(31f * sx, 50f * sy), CornerRadius(10f, 10f))
-        // Left column: 3 equal large circular rings
         listOf(41.8f, 56.5f, 71.2f).forEachIndexed { idx, cy ->
             drawCircle(Color(0xFF23272E), 5.1f * sx, Offset(bx + 9.5f * sx, cy * sy))
             if (idx == 2) {
-                // 10x periscope rounded-rect inside circular ring
                 drawRoundRect(Color(0xFF0C0F14), Offset(bx + 7.2f * sx, (cy - 3f) * sy), Size(4.6f * sx, 6f * sy), CornerRadius(2f, 2f))
             } else {
                 drawCircle(Color(0xFF101318), 2.9f * sx, Offset(bx + 9.5f * sx, cy * sy))
             }
         }
-        // Right column: Laser AF, Flash between, 3x Telephoto aligned with middle lens
         drawCircle(Color(0xFF23272E), 3.4f * sx, Offset(bx + 22.8f * sx, 41.8f * sy))
         drawCircle(Color(0xFF0C0F14), 1.0f * sx, Offset(bx + 22.8f * sx, 40.3f * sy))
         drawCircle(Color(0xFF0C0F14), 1.0f * sx, Offset(bx + 22.8f * sx, 43.3f * sy))
@@ -233,7 +224,6 @@ private fun S21UltraVector(mode: Int, primary: Color, phase: Float, modifier: Mo
         drawCircle(Color(0xFF23272E), 3.4f * sx, Offset(bx + 22.8f * sx, 56.5f * sy))
         drawCircle(Color(0xFF101318), 1.9f * sx, Offset(bx + 22.8f * sx, 56.5f * sy))
 
-        // Driver low-poly wave hint
         if (mode == 2) {
             val sPulse = 0.8f + (sin(phase * 3f) * 0.5f + 0.5f) * 0.35f
             listOf(56f, 106f, 156f).forEach { cy ->
@@ -242,7 +232,6 @@ private fun S21UltraVector(mode: Int, primary: Color, phase: Float, modifier: Mo
             }
         }
 
-        // Front panel
         val fx = 174f * sx
         drawRoundRect(Color(0xFFDDE2E9), Offset(fx, by), Size(68f * sx, 148f * sy), CornerRadius(14f, 14f))
         drawRoundRect(Color(0xFF9AA4B0), Offset(fx, by), Size(68f * sx, 148f * sy), CornerRadius(14f, 14f), style = Stroke(3f))
@@ -260,14 +249,14 @@ fun HarmoniaRoot(
     onSeedChange: (Float) -> Unit
 ) {
     val context = LocalContext.current
-    var lang by remember { mutableStateOf("ru") } // ru / uk / en
+    var lang by remember { mutableStateOf("ru") }
     var showOnboarding by remember { mutableStateOf(true) }
-    var onbStep by remember { mutableIntStateOf(0) } // 0=lang, 1=theme, 2=showcase
+    var onbStep by remember { mutableIntStateOf(0) }
     var showcaseIdx by remember { mutableIntStateOf(0) }
 
     var tab by remember { mutableIntStateOf(0) }
-    var settingsSub by remember { mutableIntStateOf(0) } // PRESERVED! 0=hub,1=s21u,2=peq,3=out,4=dsp,5=adapt,6=hap,7=compat,8=dev,9=app
-    var aboutTab by remember { mutableIntStateOf(0) } // 0=info, 1=changelog
+    var settingsSub by remember { mutableIntStateOf(0) }
+    var aboutTab by remember { mutableIntStateOf(0) }
 
     var tracks by remember { mutableStateOf<List<AudioTrack>>(emptyList()) }
     var currentTrack by remember { mutableStateOf<AudioTrack?>(null) }
@@ -275,7 +264,7 @@ fun HarmoniaRoot(
     var shuffleOn by remember { mutableStateOf(false) }
     var repeatOn by remember { mutableStateOf(false) }
     var vizMode by remember { mutableIntStateOf(0) }
-    var seekStyle by remember { mutableIntStateOf(0) } // 0=Waveform, 1=Wavy, 2=Pill, 3=Thin
+    var seekStyle by remember { mutableIntStateOf(0) }
     var reactiveGrad by remember { mutableStateOf(true) }
     var positionMs by remember { mutableLongStateOf(0L) }
     var durationMs by remember { mutableLongStateOf(1L) }
@@ -296,10 +285,10 @@ fun HarmoniaRoot(
     var sampleRate by remember { mutableStateOf("96 kHz") }
     var ramBuffer by remember { mutableStateOf("128 MB") }
     var selectedEngine by remember { mutableStateOf("Harmonia DSP") }
-    var hapticLevel by remember { mutableIntStateOf(2) } // 0=off,1=soft,2=bal,3=med
+    var hapticLevel by remember { mutableIntStateOf(2) }
     var immersionOn by remember { mutableStateOf(false) }
     var adShieldOn by remember { mutableStateOf(true) }
-    var s21AnimMode by remember { mutableIntStateOf(0) } // 0=stereo,1=haptics,2=driver
+    var s21AnimMode by remember { mutableIntStateOf(0) }
     var showHpSheet by remember { mutableStateOf(false) }
     var hpOverEar by remember { mutableStateOf(false) }
     var liquidWaveTick by remember { mutableIntStateOf(0) }
@@ -431,7 +420,6 @@ fun HarmoniaRoot(
                 }
             ) {
                 Column(Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
-                    // Header
                     Row(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Box(Modifier.size(36.dp).clip(RoundedCornerShape(12.dp)).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
@@ -454,7 +442,6 @@ fun HarmoniaRoot(
                     }
 
                     when (tab) {
-                        // ===== PLAYER =====
                         0 -> {
                             val tr = currentTrack
                             Column(
@@ -467,7 +454,6 @@ fun HarmoniaRoot(
                                     )
                                 }
                             ) {
-                                // Paired Device Bar
                                 Surface(
                                     shape = RoundedCornerShape(16.dp),
                                     color = surfaceVar,
@@ -484,7 +470,6 @@ fun HarmoniaRoot(
                                 }
                                 Spacer(Modifier.height(10.dp))
 
-                                // Gradient + Visualizer Card
                                 Box(Modifier.fillMaxWidth().height(250.dp).clip(RoundedCornerShape(34.dp))) {
                                     Canvas(Modifier.fillMaxSize()) {
                                         val shift = if (reactiveGrad && isPlaying) gradShift else 0.3f
@@ -550,7 +535,6 @@ fun HarmoniaRoot(
                                 }
 
                                 Spacer(Modifier.height(8.dp))
-                                // Zoomed Waveform / Wavy M3 / Pill / Thin Seekbar
                                 val prog = (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f)
                                 Canvas(
                                     Modifier.fillMaxWidth().height(42.dp).pointerInput(durationMs) {
@@ -567,7 +551,7 @@ fun HarmoniaRoot(
                                 ) {
                                     val midY = size.height / 2f
                                     when (seekStyle) {
-                                        0 -> { // Zoomed scrolling Waveform
+                                        0 -> {
                                             val bars = 120; val step = 14f; val cx = size.width / 2f; val offset = prog * (bars - 1) * step
                                             for (i in 0 until bars) {
                                                 val x = cx + (i * step - offset)
@@ -579,7 +563,7 @@ fun HarmoniaRoot(
                                             }
                                             drawRoundRect(Color.White, Offset(cx - 2f, 4f), Size(4f, size.height - 8f), CornerRadius(999f, 999f))
                                         }
-                                        1 -> { // Wavy M3
+                                        1 -> {
                                             val kx = 14f + (size.width - 28f) * prog
                                             drawLine(surfaceVar, Offset(kx, midY), Offset(size.width - 14f, midY), 10f, StrokeCap.Round)
                                             val wp = Path(); var x = 14f; var first = true
@@ -600,7 +584,6 @@ fun HarmoniaRoot(
                                 }
 
                                 Spacer(Modifier.height(10.dp))
-                                // Connected Transport
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                                     IconButton(onClick = { shuffleOn = !shuffleOn; pulse() }, modifier = Modifier.size(46.dp).clip(CircleShape).background(if (shuffleOn) MaterialTheme.colorScheme.primaryContainer else surfaceVar)) { Icon(Icons.Rounded.Shuffle, null) }
                                     Surface(shape = CircleShape, color = surfaceVar) {
@@ -633,7 +616,6 @@ fun HarmoniaRoot(
                             }
                         }
 
-                        // ===== TRACKS =====
                         1 -> {
                             Row(Modifier.fillMaxWidth().padding(bottom = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                                 FilterChip(selected = !showFavOnly, onClick = { showFavOnly = false; pulse() }, label = { Text("${t("Все","Усі","All")} (${tracks.size})") })
@@ -657,7 +639,6 @@ fun HarmoniaRoot(
                             }
                         }
 
-                        // ===== OPTIONS HUB (preserves settingsSub!) =====
                         2 -> {
                             val am = context.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
                             val mem = ActivityManager.MemoryInfo().also { am.getMemoryInfo(it) }
@@ -698,7 +679,7 @@ fun HarmoniaRoot(
                                         Text(t("Назад к опциям","Назад до опцій","Back"), fontWeight = FontWeight.Bold, fontSize = 16.sp)
                                     }
                                     when (settingsSub) {
-                                        1 -> { // S21 Ultra Showcase
+                                        1 -> {
                                             Surface(shape = RoundedCornerShape(26.dp), color = surfaceVar, modifier = Modifier.fillMaxWidth()) {
                                                 Column(Modifier.padding(14.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                                                     S21UltraVector(s21AnimMode, primary, phase, Modifier.fillMaxWidth().height(190.dp))
@@ -720,7 +701,7 @@ fun HarmoniaRoot(
                                                 }
                                             }
                                         }
-                                        2 -> { // Parametric EQ
+                                        2 -> {
                                             val freqs = listOf("85Hz", "135Hz", "280Hz", "2.1k", "4.8k", "10.5k")
                                             Canvas(Modifier.fillMaxWidth().height(120.dp).clip(RoundedCornerShape(18.dp)).background(Color(0xFF0A0A10))) {
                                                 val mid = size.height / 2f
@@ -746,14 +727,14 @@ fun HarmoniaRoot(
                                             Text("Preamp: %+.1f dB".format(customPreamp), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                             Slider(customPreamp, { customPreamp = it }, valueRange = -8f..6f)
                                         }
-                                        3 -> { // Outputs
+                                        3 -> {
                                             listOf("Harmonia DSP" to "32-bit Float · No Root DynamicsProcessing", "AAudio Direct" to "BETA · Low-latency C++ API", "OpenSL ES" to "BETA · Legacy C++ Audio", "AudioTrack (Java)" to "BETA · Max compatibility", "USB Direct DAC" to "BETA · Bit-Perfect UAC 2.0").forEach { (n, d) ->
                                                 Surface(shape = RoundedCornerShape(18.dp), color = if (selectedEngine == n) MaterialTheme.colorScheme.primaryContainer else surfaceVar, modifier = Modifier.fillMaxWidth().clickable { selectedEngine = n; pulse() }) {
                                                     Column(Modifier.padding(14.dp)) { Text(n, fontWeight = FontWeight.Bold); Text(d, fontSize = 12.sp) }
                                                 }
                                             }
                                         }
-                                        4 -> { // Crystalizer & Stereo
+                                        4 -> {
                                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text("Sub-bass Shield (80 Hz HPF)"); Switch(hpfOn, { hpfOn = it; pulse() }) }
                                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text("Кристаллизатор ВЧ"); Switch(crystalOn, { crystalOn = it; pulse() }) }
                                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text("Расширенное стерео"); Switch(stereoOn, { stereoOn = it; pulse() }) }
@@ -762,7 +743,7 @@ fun HarmoniaRoot(
                                             Text("Нижний динамик: ${(botSpk * 100).toInt()}%", fontSize = 12.sp); Slider(botSpk, { botSpk = it }, valueRange = 0.5f..1.5f)
                                             Text("Кроссфейд: %.1f s".format(crossfadeSec), fontSize = 12.sp); Slider(crossfadeSec, { crossfadeSec = it }, valueRange = 0f..12f)
                                         }
-                                        5 -> { // Adaptive & RAM
+                                        5 -> {
                                             Text(t("Частота дискретизации","Частота дискретизації","Sample rate"), fontWeight = FontWeight.Bold)
                                             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                                 listOf("44.1 kHz","48 kHz","96 kHz","192 kHz","384 kHz").forEach { sr -> FilterChip(sampleRate == sr, { sampleRate = sr; pulse() }, { Text(sr) }) }
@@ -772,7 +753,7 @@ fun HarmoniaRoot(
                                                 listOf("64 MB","128 MB","256 MB","512 MB").forEach { rb -> FilterChip(ramBuffer == rb, { ramBuffer = rb; pulse() }, { Text(rb) }) }
                                             }
                                         }
-                                        6 -> { // Haptics FIXED!
+                                        6 -> {
                                             Text(t("Сила отклика (S21 Ultra Linear Motor)","Сила відгуку (S21 Ultra)","Haptic strength (S21 Ultra)"), fontWeight = FontWeight.Bold)
                                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                                 listOf(0 to t("Выкл","Вимк","Off"), 1 to t("Мягк.","М’яка","Soft"), 2 to t("Баланс","Баланс","Bal."), 3 to t("Средн.","Середн.","Med.")).forEach { (lv, lb) ->
@@ -787,7 +768,7 @@ fun HarmoniaRoot(
                                                 Switch(immersionOn, { immersionOn = it; pulse(true) })
                                             }
                                         }
-                                        7 -> { // Compatibility
+                                        7 -> {
                                             Surface(shape = RoundedCornerShape(20.dp), color = surfaceVar, modifier = Modifier.fillMaxWidth()) {
                                                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                                                     Text("Устройство: ${friendlyDeviceName()} (Флагман)", fontWeight = FontWeight.Bold)
@@ -801,7 +782,7 @@ fun HarmoniaRoot(
                                                 Switch(adShieldOn, { adShieldOn = it; pulse() })
                                             }
                                         }
-                                        8 -> { // Devices
+                                        8 -> {
                                             DevicePresets.ALL.forEach { preset ->
                                                 Surface(shape = RoundedCornerShape(20.dp), color = if (preset.id == activePreset.id) MaterialTheme.colorScheme.primaryContainer else surfaceVar, modifier = Modifier.fillMaxWidth().clickable {
                                                     activePreset = preset; customBands = preset.bandGains.toList(); customPreamp = preset.preampDb; bypassAll = false; pulse(true)
@@ -810,7 +791,7 @@ fun HarmoniaRoot(
                                                 }) { Column(Modifier.padding(14.dp)) { Text(preset.name, fontWeight = FontWeight.Bold); Text(preset.meta, fontSize = 12.sp) } }
                                             }
                                         }
-                                        9 -> { // Appearance
+                                        9 -> {
                                             Text(t("Тема поверхности","Тема поверхні","Surface theme"), fontWeight = FontWeight.Bold)
                                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                                 listOf("OLED","Tonal","Light","Sepia").forEachIndexed { i, nm -> FilterChip(themeMode == i, { onThemeChange(i); pulse() }, { Text(nm) }) }
@@ -836,7 +817,6 @@ fun HarmoniaRoot(
                             }
                         }
 
-                        // ===== ABOUT & CHANGELOG =====
                         3 -> {
                             Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -859,7 +839,7 @@ fun HarmoniaRoot(
                                     }
                                 } else {
                                     listOf(
-                                        "v4.0.0" to "Полный перенос функций в нативный Kotlin: 3-шаговое знакомство, S21 Ultra Contour Cut SVG, фикс вибрации VibrationAttributes.USAGE_TOUCH, поп-ап наушников, Waveform, Wavy M3, 6-полосный EQ, 4 темы, 3 языка.",
+                                        "v4.0.0" to "Полный перенос функций в нативный Kotlin: 3-шаговое знакомство, S21 Ultra Contour Cut, фикс вибрации VibrationAttributes.USAGE_TOUCH, поп-ап наушников, Waveform, Wavy M3, 6-полосный EQ, 4 темы, 3 языка.",
                                         "v3.3.0" to "Бейджи качества (LOSSLESS/LOSSY), адаптивный звук, буфер ОЗУ, замена SM-G998U1 → Galaxy S21 Ultra.",
                                         "v2.5.0" to "Warm Bass для S21 Ultra (No Root), градиенты в такт музыке.",
                                         "v1.0.0" to "Первый прототип Material You."
@@ -876,7 +856,6 @@ fun HarmoniaRoot(
             }
         }
 
-        // Liquid Water Ripple on Heart Click
         if (liquidAnim.value < 0.99f) {
             Canvas(Modifier.fillMaxSize()) {
                 val r = liquidAnim.value * size.maxDimension * 1.15f
@@ -885,7 +864,6 @@ fun HarmoniaRoot(
             }
         }
 
-        // Apple-style Headphones Popup
         if (showHpSheet) {
             Box(Modifier.fillMaxSize().background(Color.Black.copy(0.55f)).clickable { showHpSheet = false }, contentAlignment = Alignment.BottomCenter) {
                 Surface(shape = RoundedCornerShape(32.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.padding(14.dp).fillMaxWidth().clickable(enabled = false) {}) {
@@ -903,7 +881,6 @@ fun HarmoniaRoot(
             }
         }
 
-        // 3-Step Onboarding Overlay (NO exit animation!)
         if (showOnboarding) {
             Box(Modifier.fillMaxSize().background(Color.Black.copy(0.76f)), contentAlignment = Alignment.Center) {
                 Surface(shape = RoundedCornerShape(32.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.padding(20.dp).fillMaxWidth()) {
@@ -958,4 +935,3 @@ fun HarmoniaRoot(
         }
     }
 }
-
