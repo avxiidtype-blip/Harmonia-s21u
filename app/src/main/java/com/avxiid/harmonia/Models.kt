@@ -1,77 +1,174 @@
 package com.avxiid.harmonia
 
 import android.net.Uri
-import android.os.Build
+
+enum class AppLang(val code: String, val label: String, val flag: String) {
+    UK("uk", "Українська", "🇺🇦"),
+    RU("ru", "Русский", "⬜🟦⬜"),
+    EN("en", "English", "🇬🇧")
+}
+
+enum class AppThemeMode(val id: String, val labelRu: String, val labelUk: String, val labelEn: String) {
+    OLED("oled", "OLED Чёрный", "OLED Чорний", "OLED Black"),
+    TONAL("tonal", "Тональная", "Тональна", "Tonal"),
+    LIGHT("light", "Светлая", "Світла", "Light"),
+    SEPIA("sepia", "Сепия", "Сепія", "Sepia")
+}
+
+enum class PlayerStyle(val id: String, val label: String, val descRu: String, val descUk: String, val descEn: String) {
+    CLASSIC("classic", "Classic", "Квадратная обложка и воздух", "Квадратна обкладинка та простір", "Classic card layout"),
+    FULL_BLEED("full", "Full-Bleed", "Широкая обложка на всю ширину", "Широка обкладинка на всю ширину", "Wide immersive art"),
+    VINYL("vinyl", "Vinyl", "Вращающийся диск с обложкой", "Диск, що обертається", "Spinning vinyl disc"),
+    COMPACT("compact", "Compact", "Больше места под управление", "Більше місця для керування", "Compact art, big controls")
+}
+
+enum class ButtonStyle(val id: String, val label: String, val descRu: String, val descUk: String, val descEn: String) {
+    EXPRESSIVE("expressive", "Expressive", "Соединённая капсула M3", "З’єднана капсула M3", "Connected M3 pill"),
+    PILL("pill", "Pill", "Полностью круглые кнопки", "Повністю круглі кнопки", "Soft circular buttons"),
+    SOFT("soft", "Soft", "Скруглённые мягкие блоки", "Заокруглені м’які блоки", "Gentle rounded controls")
+}
+
+enum class SeekbarStyle(val id: String, val label: String, val descRu: String, val descUk: String, val descEn: String) {
+    WAVEFORM("waveform", "Waveform", "Реальная карта громкости", "Реальна карта гучності", "Real RMS waveform"),
+    WAVY("wavy", "Wavy M3", "Живая волна Material 3", "Жива хвиля Material 3", "Animated M3 wave"),
+    PILL("pill", "Pill", "Толстая капсульная полоса", "Товста капсульна смуга", "Chunky pill slider"),
+    THIN("thin", "Minimal", "Тонкая чистая линия", "Тонка чиста лінія", "Clean minimal line")
+}
+
+enum class AnimPreset(
+    val id: String,
+    val label: String,
+    val descRu: String,
+    val descUk: String,
+    val descEn: String,
+    val durationMs: Int,
+    val dampingRatio: Float,
+    val stiffness: Float
+) {
+    SPRING("spring", "Spring", "Упругая живая физика", "Пружна жива фізика", "Bouncy expressive physics", 340, 0.72f, 360f),
+    SMOOTH("smooth", "Smooth", "Мягко и без отскока", "М’яко та без відскоку", "Fluid silky transitions", 380, 0.94f, 260f),
+    CRISP("crisp", "Crisp", "Быстро и собрано", "Швидко та зібрано", "Snappy tight response", 200, 0.88f, 600f),
+    REDUCED("reduced", "Reduced", "Минимум движения", "Мінімум руху", "Minimal motion", 110, 1.0f, 900f)
+}
+
+enum class VisualizerMode(val id: String, val ru: String, val uk: String, val en: String) {
+    SPECTRUM("spectrum", "Спектр", "Спектр", "Spectrum"),
+    WAVE("wave", "Волна", "Хвиля", "Wave"),
+    AURA("aura", "Аура", "Аура", "Aura"),
+    OFF("off", "Выкл", "Вимк", "Off")
+}
+
+enum class OutputProfile(
+    val id: String,
+    val label: String,
+    val subtitle: String,
+    val isBeta: Boolean = false
+) {
+    S21U_SPEAKERS("s21u", "Galaxy S21 Ultra", "Stereo Speakers", false),
+    REDMI_BUDS("redmi", "Redmi Buds 5 Pro", "LDAC Profile", false),
+    EDIFIER("edifier", "Edifier W820NB Plus", "LDAC Profile", false),
+    AAUDIO("aaudio", "AAudio Direct", "Low-latency path", true),
+    OPENSL("opensl", "OpenSL ES", "Legacy audio path", true),
+    USB_DIRECT("usb", "USB Direct DAC", "Bit-perfect target", true)
+}
+
+enum class MainTab { TRACKS, SETTINGS, INFO }
+
+enum class SettingsSubpage {
+    NONE,
+    AUDIO_EQ,
+    DEVICE_OUTPUT,
+    APPEARANCE,
+    ANIMATIONS
+}
 
 data class AudioTrack(
     val id: Long,
+    val rawTitle: String,
     val title: String,
     val artist: String,
+    val album: String,
     val durationMs: Long,
     val uri: Uri,
-    val ext: String,
-    val isFavorite: Boolean = false
-) {
-    val qualityLabel: String
-        get() = when (ext.uppercase()) {
-            "FLAC", "WAV", "ALAC", "AIFF" -> "${ext.uppercase()} · LOSSLESS"
-            "AAC", "WMA" -> "${ext.uppercase()} · LOW QUALITY"
-            else -> "${ext.uppercase()} · LOSSY"
-        }
-
-    val isLossless: Boolean
-        get() = ext.uppercase() in setOf("FLAC", "WAV", "ALAC", "AIFF")
-}
-
-data class DevicePreset(
-    val id: String,
-    val name: String,
-    val meta: String,
-    val preampDb: Float,
-    val bandGains: FloatArray
+    val path: String,
+    val extension: String,
+    val qualityLabel: String,
+    val initials: String,
+    val gradientColors: Pair<Long, Long>
 )
 
-object DevicePresets {
-    val S21U_WARM_BASS = DevicePreset(
-        id = "s21u",
-        name = "Galaxy S21 Ultra (Warm Bass)",
-        meta = "No Root · DynamicsProcessing · 80 Hz HPF + Punch 135 Hz",
-        preampDb = -2.0f,
-        bandGains = floatArrayOf(-2.0f, 4.5f, 2.0f, -2.0f, -1.0f, 2.0f)
-    )
-    val REDMI_BUDS_5_PRO = DevicePreset(
-        id = "redmi",
-        name = "Redmi Buds 5 Pro (LDAC)",
-        meta = "LDAC · 24-bit / 96 kHz · Dual Coaxial",
-        preampDb = -1.0f,
-        bandGains = floatArrayOf(-1.5f, 1.5f, -0.5f, 1.5f, -2.0f, 2.5f)
-    )
-    val EDIFIER_W820NB_PLUS = DevicePreset(
-        id = "edifier",
-        name = "Edifier W820NB Plus (LDAC)",
-        meta = "LDAC · 24-bit / 96 kHz · 40mm Dynamic",
-        preampDb = -1.0f,
-        bandGains = floatArrayOf(1.5f, -2.0f, 0.5f, 2.5f, 1.0f, 3.0f)
-    )
-    val FLAT = DevicePreset(
-        id = "flat",
-        name = "Flat / Bypass",
-        meta = "Unprocessed clean output",
-        preampDb = 0f,
-        bandGains = floatArrayOf(0f, 0f, 0f, 0f, 0f, 0f)
-    )
-    val ALL = listOf(S21U_WARM_BASS, REDMI_BUDS_5_PRO, EDIFIER_W820NB_PLUS, FLAT)
+data class EqBand(
+    val freqHz: Float,
+    val label: String,
+    val gainDb: Float,
+    val q: Float = 1.2f
+)
+
+data class DspConfig(
+    val warmBassEnabled: Boolean = false,
+    val preampDb: Float = -2.0f,
+    val topGain: Float = 1.18f,
+    val bottomGain: Float = 0.96f,
+    val limiterEnabled: Boolean = true,
+    val eqBands: List<EqBand> = defaultS21UltraBands()
+)
+
+fun defaultS21UltraBands(): List<EqBand> = listOf(
+    EqBand(85f, "85", -2.0f, 1.3f),
+    EqBand(135f, "135", 4.5f, 1.15f),
+    EqBand(280f, "280", 2.0f, 1.2f),
+    EqBand(600f, "600", 0.0f, 1.1f),
+    EqBand(2100f, "2.1k", -2.0f, 1.6f),
+    EqBand(4800f, "4.8k", -1.0f, 1.4f),
+    EqBand(10500f, "10.5k", 2.0f, 0.9f)
+)
+
+fun redmiBudsBands(): List<EqBand> = listOf(
+    EqBand(55f, "55", -1.5f, 1.2f),
+    EqBand(140f, "140", 1.5f, 1.15f),
+    EqBand(420f, "420", -0.5f, 1.1f),
+    EqBand(1800f, "1.8k", 1.5f, 1.3f),
+    EqBand(4800f, "4.8k", -2.0f, 1.4f),
+    EqBand(13000f, "13k", 2.5f, 0.9f)
+)
+
+fun edifierBands(): List<EqBand> = listOf(
+    EqBand(45f, "45", 1.5f, 1.1f),
+    EqBand(165f, "165", -2.0f, 1.3f),
+    EqBand(550f, "550", 0.5f, 1.1f),
+    EqBand(2100f, "2.1k", 2.5f, 1.2f),
+    EqBand(5600f, "5.6k", 1.0f, 1.3f),
+    EqBand(11500f, "11.5k", 3.0f, 0.9f)
+)
+
+fun flatBands(): List<EqBand> = listOf(
+    EqBand(85f, "85", 0f, 1.2f),
+    EqBand(135f, "135", 0f, 1.2f),
+    EqBand(280f, "280", 0f, 1.2f),
+    EqBand(600f, "600", 0f, 1.2f),
+    EqBand(2100f, "2.1k", 0f, 1.2f),
+    EqBand(4800f, "4.8k", 0f, 1.2f),
+    EqBand(10500f, "10.5k", 0f, 1.2f)
+)
+
+fun formatTimeMs(ms: Long, showTenths: Boolean = false): String {
+    val safe = ms.coerceAtLeast(0L)
+    val totalSec = safe / 1000L
+    val m = totalSec / 60L
+    val s = totalSec % 60L
+    return if (showTenths) {
+        val t = (safe % 1000L) / 100L
+        "%d:%02d.%d".format(m, s, t)
+    } else {
+        "%d:%02d".format(m, s)
+    }
 }
 
-fun friendlyDeviceName(): String {
-    val m = Build.MODEL ?: "Android Device"
-    return when {
-        m.startsWith("SM-G998", true) -> "Galaxy S21 Ultra"
-        m.startsWith("SM-G996", true) -> "Galaxy S21+"
-        m.startsWith("SM-G991", true) -> "Galaxy S21"
-        m.startsWith("SM-S908", true) -> "Galaxy S22 Ultra"
-        m.startsWith("SM-S918", true) -> "Galaxy S23 Ultra"
-        m.startsWith("SM-S928", true) -> "Galaxy S24 Ultra"
-        else -> m
+fun resolveFriendlyDeviceName(rawModel: String): String {
+    val upper = rawModel.uppercase()
+    return if (upper.contains("SM-G998") || upper.contains("S21 ULTRA")) {
+        "Galaxy S21 Ultra"
+    } else {
+        rawModel.ifBlank { "Galaxy S21 Ultra" }
     }
 }
