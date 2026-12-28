@@ -22,17 +22,16 @@ object HarmoniaMediaScanner {
     private val allowedExt = setOf("mp3", "flac", "wav", "aac", "m4a", "ogg", "opus", "alac", "wma")
 
     private val gradientPalettes = listOf(
-        Pair(0xFF7C3AEDL, 0xFF2563EBL), // Violet -> Blue
-        Pair(0xFFEC4899L, 0xFF8B5CF6L), // Pink -> Purple
-        Pair(0xFF0EA5E9L, 0xFF10B981L), // Sky -> Emerald
-        Pair(0xFFF59E0BL, 0xFFEF4444L), // Amber -> Coral
-        Pair(0xFF6366F1L, 0xFF06B6D4L), // Indigo -> Cyan
-        Pair(0xFF14B8A6L, 0xFF3B82F6L), // Teal -> Blue
-        Pair(0xFFF97316L, 0xFFDB2777L), // Orange -> Magenta
-        Pair(0xFFA855F7L, 0xFFEC4899L)  // Purple -> Rose
+        Pair(0xFF7C3AEDL, 0xFF2563EBL),
+        Pair(0xFFEC4899L, 0xFF8B5CF6L),
+        Pair(0xFF0EA5E9L, 0xFF10B981L),
+        Pair(0xFFF59E0BL, 0xFFEF4444L),
+        Pair(0xFF6366F1L, 0xFF06B6D4L),
+        Pair(0xFF14B8A6L, 0xFF3B82F6L),
+        Pair(0xFFF97316L, 0xFFDB2777L),
+        Pair(0xFFA855F7L, 0xFFEC4899L)
     )
 
-    // In-memory LRU caches for 120 Hz scrolling
     private val artCache = LruCache<Long, Bitmap>(64)
     private val noArtSet = mutableSetOf<Long>()
     private val waveformMemCache = LruCache<Long, FloatArray>(128)
@@ -75,7 +74,6 @@ object HarmoniaMediaScanner {
                         .substringAfterLast('.', "")
                         .lowercase()
 
-                    // Strictly block mp4 and unsupported formats
                     if (ext == "mp4" || ext !in allowedExt) continue
 
                     val duration = cursor.getLong(durCol)
@@ -123,12 +121,9 @@ object HarmoniaMediaScanner {
         val looksLikeFilename = title.contains("_-_") || title.contains("_") || title.matches(Regex("^\\d{1,3}[._\\-\\s].*"))
         if (looksLikeFilename || title.isBlank()) {
             var base = title.ifBlank { displayName.substringBeforeLast('.') }
-            // Strip leading file index like 01_-_ or 02_
             base = base.replace(Regex("^\\d{1,3}[\\s._\\-]+"), "")
-            // Normalize separators
             base = base.replace("_-_", " - ").replace('_', ' ').replace(Regex("\\s+"), " ").trim()
 
-            // Try splitting "Artist - Title" if artist is empty
             if (artist.isBlank() && base.contains(" - ")) {
                 val parts = base.split(" - ", limit = 2)
                 if (parts.size == 2 && parts[0].isNotBlank() && parts[1].isNotBlank()) {
@@ -173,7 +168,6 @@ object HarmoniaMediaScanner {
             retriever.setDataSource(context, track.uri)
             val bytes = retriever.embeddedPicture
             if (bytes != null && bytes.isNotEmpty()) {
-                // Downsample cleanly to keep RAM & GPU fast
                 val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)
                 val maxDim = maxOf(opts.outWidth, opts.outHeight)
@@ -247,7 +241,6 @@ object HarmoniaMediaScanner {
             codec.configure(format, null, null, 0)
             codec.start()
 
-            // Sample ~128 evenly spaced chunks across the track for fast, accurate RMS decoding
             val bucketRms = FloatArray(barsCount)
             val bucketCount = IntArray(barsCount)
             val bufferInfo = MediaCodec.BufferInfo()
@@ -295,8 +288,8 @@ object HarmoniaMediaScanner {
                                 }
                                 if (samples > 0) {
                                     val rms = sqrt(sumSq / samples).toFloat()
-                                    bucketRms[bar] += rms
-                                    bucketCount[bar]++
+                                    bucketRms.set(bar, bucketRms.get(bar) + rms)
+                                    bucketCount.set(bar, bucketCount.get(bar) + 1)
                                     decodedOne = true
                                 }
                             }
@@ -307,29 +300,27 @@ object HarmoniaMediaScanner {
                 }
             }
 
-            // Fill any empty bar with neighbor interpolation & normalize cleanly
             var maxRms = 0.001f
-            for (i in 0 until barsCount) {
-                if (bucketCount[i] > 0) {
-                    bucketRms[i] /= bucketCount[i]
-                    if (bucketRms[i] > maxRms) maxRms = bucketRms[i]
-                }
-            }
-            val result = FloatArray(barsCount)
-            for (i in 0 until barsCount) {
-                val raw = if (bucketCount[i] > 0) bucketRms[i] else {
-                    val prev = if (i > 0) bucketRms[i - 1] else maxRms * 0.35f
-                    val next = if (i + 1 < barsCount) bucketRms[i + 1] else prev
-                    (prev + next) * 0.5f
-                }
-                result[i] = (raw / maxRms).coerceIn(0.10f, 1.0f)
+            val avgRms = FloatArray(barsCount) { i ->
+                val cnt = bucketCount.get(i)
+                val v = if (cnt > 0) bucketRms.get(i) / cnt.toFloat() else 0f
+                if (v > maxRms) maxRms = v
+                v
             }
 
-            // Cache compact byte array to disk
+            val result = FloatArray(barsCount) { i ->
+                val raw = if (bucketCount.get(i) > 0) avgRms.get(i) else {
+                    val prev = if (i > 0) avgRms.get(i - 1) else maxRms * 0.35f
+                    val next = if (i + 1 < barsCount) avgRms.get(i + 1) else prev
+                    (prev + next) * 0.5f
+                }
+                (raw / maxRms).coerceIn(0.10f, 1.0f)
+            }
+
             waveformMemCache.put(track.id, result)
             val file = waveformFile(context, track.id)
             file.parentFile?.mkdirs()
-            val bytes = ByteArray(barsCount) { i -> (result[i] * 255f).toInt().coerceIn(0, 255).toByte() }
+            val bytes = ByteArray(barsCount) { i -> (result.get(i) * 255f).toInt().coerceIn(0, 255).toByte() }
             file.writeBytes(bytes)
 
             result
