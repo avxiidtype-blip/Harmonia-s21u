@@ -23,6 +23,8 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -33,8 +35,12 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -115,6 +121,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -163,37 +170,46 @@ import kotlin.math.PI
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
+private fun tr(lang: AppLang, ru: String, uk: String, en: String): String = when (lang) {
+    AppLang.UK -> uk
+    AppLang.EN -> en
+    AppLang.RU -> ru
+}
+
 private enum class TrackSort(val id: String, val ru: String, val uk: String, val en: String) {
+    RECENT("recent", "Недавно добавлены", "Нещодавно додані", "Recently added"),
     AZ("az", "А–Я", "А–Я", "A–Z"),
     ZA("za", "Я–А", "Я–А", "Z–A"),
-    ARTIST("artist", "Артист", "Артист", "Artist"),
+    ARTIST("artist", "Артист", "Виконавець", "Artist"),
     LONGEST("longest", "Дольше", "Довше", "Longest"),
     SHORTEST("shortest", "Короче", "Коротше", "Shortest")
 }
 
+// Tighter, smoother liquid water ripple AGSL shader (zero jitter!)
 private const val LIQUID_WAVE_AGSL = """
 uniform shader content;
 uniform float2 resolution;
 uniform float2 center;
 uniform float progress;
 uniform float strength;
+uniform float radiusScale;
 
 half4 main(float2 fragCoord) {
     float2 uv = fragCoord / resolution;
     float2 dir = uv - center;
     dir.x *= resolution.x / max(resolution.y, 1.0);
     float dist = length(dir);
-    float radius = progress * 1.45;
-    float ringWidth = 0.22;
+    float radius = progress * radiusScale;
+    float ringWidth = 0.11;
     float delta = dist - radius;
     float wave = exp(-(delta * delta) / (ringWidth * ringWidth));
     float env = (1.0 - progress) * wave * strength;
-    float ripple = sin(delta * 26.0) * env;
-    float2 offset = normalize(dir + float2(0.0001, 0.0001)) * ripple * resolution.y * 0.024;
+    float ripple = sin(delta * 20.0) * env;
+    float2 offset = normalize(dir + float2(0.0001, 0.0001)) * ripple * resolution.y * 0.015;
     float2 sampleCoord = clamp(fragCoord + offset, float2(0.0), resolution);
-    float b = env * 3.8;
+    float b = env * 2.6;
     half4 c0 = content.eval(sampleCoord);
-    if (b < 0.15) return c0;
+    if (b < 0.12) return c0;
     half4 c1 = content.eval(clamp(sampleCoord + float2(b, 0.0), float2(0.0), resolution));
     half4 c2 = content.eval(clamp(sampleCoord - float2(b, 0.0), float2(0.0), resolution));
     half4 c3 = content.eval(clamp(sampleCoord + float2(0.0, b), float2(0.0), resolution));
@@ -393,6 +409,14 @@ fun HarmoniaRootApp() {
     var isPlayerExpanded by remember { mutableStateOf(false) }
     val sheetProgress = remember { Animatable(0f) }
 
+    // Track current nav slot index for directional tab slide: 0=Tracks, 1=Favorites, 2=Options, 3=Info
+    val currentNavIndex = when {
+        activeTab == MainTab.TRACKS && !showFavoritesOnly -> 0
+        activeTab == MainTab.TRACKS && showFavoritesOnly -> 1
+        activeTab == MainTab.SETTINGS -> 2
+        else -> 3
+    }
+
     val tracks = remember { mutableStateListOf<AudioTrack>() }
     var currentTrack by remember { mutableStateOf<AudioTrack?>(null) }
     var isPlaying by remember { mutableStateOf(false) }
@@ -427,16 +451,12 @@ fun HarmoniaRootApp() {
         hasAudioPerm = result[audioKey] == true
         hasMicPerm = result[Manifest.permission.RECORD_AUDIO] == true ||
             ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-        if (hasMicPerm) {
-            HarmoniaAudioHub.startVisualizer(true)
-        }
+        if (hasMicPerm) HarmoniaAudioHub.startVisualizer(true)
     }
 
     val micPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         hasMicPerm = granted
-        if (granted) {
-            HarmoniaAudioHub.startVisualizer(true)
-        }
+        if (granted) HarmoniaAudioHub.startVisualizer(true)
     }
 
     LaunchedEffect(Unit) {
@@ -453,9 +473,7 @@ fun HarmoniaRootApp() {
             needed.add(Manifest.permission.POST_NOTIFICATIONS)
         }
         if (!hasMicPerm) needed.add(Manifest.permission.RECORD_AUDIO)
-        if (needed.isNotEmpty()) {
-            audioPermLauncher.launch(needed.toTypedArray())
-        }
+        if (needed.isNotEmpty()) audioPermLauncher.launch(needed.toTypedArray())
     }
 
     LaunchedEffect(hasAudioPerm) {
@@ -463,16 +481,12 @@ fun HarmoniaRootApp() {
             val found = HarmoniaMediaScanner.scanTracks(context)
             tracks.clear()
             tracks.addAll(found)
-            if (currentTrack == null && found.isNotEmpty()) {
-                currentTrack = found.first()
-            }
+            if (currentTrack == null && found.isNotEmpty()) currentTrack = found.first()
             scope.launch {
                 for (t in found) {
                     if (HarmoniaMediaScanner.getCachedWaveform(context, t.id) == null) {
                         val peaks = HarmoniaMediaScanner.extractRealWaveform(context, t)
-                        if (currentTrack?.id == t.id && peaks != null) {
-                            currentWaveform = peaks
-                        }
+                        if (currentTrack?.id == t.id && peaks != null) currentWaveform = peaks
                     }
                 }
             }
@@ -498,9 +512,7 @@ fun HarmoniaRootApp() {
             }
             override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
                 val id = mediaItem?.mediaId?.toLongOrNull()
-                if (id != null) {
-                    tracks.firstOrNull { it.id == id }?.let { currentTrack = it }
-                }
+                if (id != null) tracks.firstOrNull { it.id == id }?.let { currentTrack = it }
             }
         }
         mc.addListener(listener)
@@ -602,7 +614,7 @@ fun HarmoniaRootApp() {
             pauseImpulse.snapTo(1f)
             pauseImpulse.animateTo(
                 0f,
-                animationSpec = tween(durationMillis = 320, easing = FastOutSlowInEasing)
+                animationSpec = tween(durationMillis = 300, easing = FastOutSlowInEasing)
             )
         }
     }
@@ -636,9 +648,12 @@ fun HarmoniaRootApp() {
         triggerPauseImpulse()
     }
 
+    // Smooth compact liquid wave for Favorites (add = gentle outward, remove = subtle inward exhale)
     val liquidWave = remember { Animatable(0f) }
     var liquidActive by remember { mutableStateOf(false) }
-    var liquidCenter by remember { mutableStateOf(Offset(0.85f, 0.56f)) }
+    var liquidRemoving by remember { mutableStateOf(false) }
+    var lastRemovedPulse by remember { mutableStateOf(0) }
+
     fun toggleFavorite(track: AudioTrack) {
         val updated = favoriteIds.toMutableSet()
         val adding = if (updated.contains(track.id)) {
@@ -649,17 +664,19 @@ fun HarmoniaRootApp() {
         favoriteIds = updated
         HarmoniaPrefs.saveFavorites(context, updated)
         HarmoniaHaptics.tick(context, hapticLevel, heavy = adding)
-        if (adding) {
-            scope.launch {
-                liquidActive = true
-                liquidWave.snapTo(0.01f)
-                liquidWave.animateTo(
-                    1f,
-                    animationSpec = tween(durationMillis = 1250, easing = FastOutSlowInEasing)
-                )
-                liquidActive = false
-                liquidWave.snapTo(0f)
+        scope.launch {
+            liquidRemoving = !adding
+            liquidActive = true
+            if (adding) {
+                liquidWave.snapTo(0.02f)
+                liquidWave.animateTo(1f, tween(durationMillis = 720, easing = FastOutSlowInEasing))
+            } else {
+                lastRemovedPulse++
+                liquidWave.snapTo(0.65f)
+                liquidWave.animateTo(0.02f, tween(durationMillis = 480, easing = FastOutSlowInEasing))
             }
+            liquidActive = false
+            liquidWave.snapTo(0f)
         }
     }
 
@@ -677,10 +694,21 @@ fun HarmoniaRootApp() {
         scope.launch {
             sheetProgress.animateTo(
                 0f,
-                spring(dampingRatio = animPreset.dampingRatio, stiffness = animPreset.stiffness)
+                spring(dampingRatio = 0.86f, stiffness = 310f)
             )
             isPlayerExpanded = false
         }
+    }
+
+    fun navigateToNavIndex(index: Int) {
+        when (index.coerceIn(0, 3)) {
+            0 -> { activeTab = MainTab.TRACKS; showFavoritesOnly = false }
+            1 -> { activeTab = MainTab.TRACKS; showFavoritesOnly = true }
+            2 -> { activeTab = MainTab.SETTINGS }
+            3 -> { activeTab = MainTab.INFO; settingsSubpage = SettingsSubpage.NONE }
+        }
+        if (isPlayerExpanded) closeFullPlayer()
+        HarmoniaHaptics.tick(context, hapticLevel)
     }
 
     BackHandler(
@@ -717,21 +745,23 @@ fun HarmoniaRootApp() {
                 .background(colors.background)
                 .graphicsLayer {
                     val imp = pauseImpulse.value
-                    val s = 1f - imp * 0.015f
+                    val s = 1f - imp * 0.014f
                     scaleX = s
                     scaleY = s
 
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && liquidActive && agslShader != null && size.width > 0f && size.height > 0f) {
                         agslShader.setFloatUniform("resolution", size.width, size.height)
-                        agslShader.setFloatUniform("center", liquidCenter.x, liquidCenter.y)
+                        // Localized around heart/title area — much smaller and smoother!
+                        agslShader.setFloatUniform("center", 0.84f, 0.56f)
                         agslShader.setFloatUniform("progress", liquidWave.value)
-                        agslShader.setFloatUniform("strength", (blurIntensity / 22f).coerceIn(0.4f, 1.5f))
+                        agslShader.setFloatUniform("strength", (if (liquidRemoving) 0.45f else 0.78f) * (blurIntensity / 22f).coerceIn(0.4f, 1.25f))
+                        agslShader.setFloatUniform("radiusScale", 0.58f)
                         renderEffect = RenderEffect
                             .createRuntimeShaderEffect(agslShader, "content")
                             .asComposeRenderEffect()
                     } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        val b = (imp * 6.5f * (blurIntensity / 22f)) +
-                            (if (liquidActive) sin(liquidWave.value * PI).toFloat() * 5.5f else 0f)
+                        val b = (imp * 5.8f * (blurIntensity / 22f)) +
+                            (if (liquidActive) sin(liquidWave.value * PI).toFloat() * 3.8f else 0f)
                         renderEffect = if (b > 0.35f) {
                             RenderEffect.createBlurEffect(b, b, Shader.TileMode.CLAMP).asComposeRenderEffect()
                         } else null
@@ -791,19 +821,22 @@ fun HarmoniaRootApp() {
 
                 Box(modifier = Modifier.weight(1f)) {
                     AnimatedContent(
-                        targetState = activeTab,
+                        targetState = currentNavIndex,
                         transitionSpec = {
-                            fadeIn(tween(animPreset.durationMs.coerceAtMost(240))) togetherWith
-                                fadeOut(tween(animPreset.durationMs.coerceAtMost(180)))
+                            val dir = if (targetState > initialState) 1 else -1
+                            (slideInHorizontally(tween(animPreset.durationMs.coerceAtMost(260))) { it / 8 * dir } +
+                                fadeIn(tween(220))) togetherWith
+                                (slideOutHorizontally(tween(animPreset.durationMs.coerceAtMost(220))) { -it / 10 * dir } +
+                                    fadeOut(tween(180)))
                         },
-                        label = "tab_switch"
-                    ) { tab ->
-                        when (tab) {
-                            MainTab.TRACKS -> TracksScreen(
+                        label = "nav_slide"
+                    ) { navIdx ->
+                        when (navIdx) {
+                            0, 1 -> TracksScreen(
                                 tracks = tracks,
                                 currentTrack = currentTrack,
                                 favoriteIds = favoriteIds,
-                                showFavoritesOnly = showFavoritesOnly,
+                                showFavoritesOnly = navIdx == 1,
                                 trackSort = trackSort,
                                 showSearch = showSearch,
                                 searchQuery = searchQuery,
@@ -826,7 +859,7 @@ fun HarmoniaRootApp() {
                                 onTrackClick = { t -> playTrack(t, true) },
                                 onToggleFavorite = { t -> toggleFavorite(t) }
                             )
-                            MainTab.SETTINGS -> SettingsScreen(
+                            2 -> SettingsScreen(
                                 subpage = settingsSubpage,
                                 onNavigate = { settingsSubpage = it },
                                 lang = lang,
@@ -874,7 +907,7 @@ fun HarmoniaRootApp() {
                                 onEqPreset = { eqBands = it },
                                 onRequestMic = { micPermLauncher.launch(Manifest.permission.RECORD_AUDIO) }
                             )
-                            MainTab.INFO -> InfoScreen(
+                            else -> InfoScreen(
                                 lang = lang,
                                 friendlyDevice = friendlyDevice,
                                 onOpenInstagram = {
@@ -901,32 +934,14 @@ fun HarmoniaRootApp() {
                 }
 
                 HarmoniaBottomNav(
-                    activeTab = activeTab,
-                    showFavoritesOnly = showFavoritesOnly,
+                    currentNavIndex = currentNavIndex,
                     favCount = favoriteIds.size,
                     lang = lang,
-                    onSelectTracks = {
-                        activeTab = MainTab.TRACKS
-                        showFavoritesOnly = false
-                        HarmoniaHaptics.tick(context, hapticLevel)
-                    },
-                    onSelectFavorites = {
-                        activeTab = MainTab.TRACKS
-                        showFavoritesOnly = true
-                        HarmoniaHaptics.tick(context, hapticLevel)
-                    },
-                    onSelectSettings = {
-                        activeTab = MainTab.SETTINGS
-                        HarmoniaHaptics.tick(context, hapticLevel)
-                    },
-                    onSelectInfo = {
-                        activeTab = MainTab.INFO
-                        settingsSubpage = SettingsSubpage.NONE
-                        HarmoniaHaptics.tick(context, hapticLevel)
-                    }
+                    onSelectIndex = { navigateToNavIndex(it) }
                 )
             }
 
+            // Full-screen player overlay with liquid blur collapse + persistent bottom nav!
             if (isPlayerExpanded || sheetProgress.value > 0.01f) {
                 val track = currentTrack
                 if (track != null) {
@@ -936,6 +951,7 @@ fun HarmoniaRootApp() {
                         waveform = currentWaveform,
                         isPlaying = isPlaying,
                         isFavorite = favoriteIds.contains(track.id),
+                        removePulse = lastRemovedPulse,
                         shuffleEnabled = shuffleEnabled,
                         repeatEnabled = repeatEnabled,
                         positionProvider = { positionMs },
@@ -951,7 +967,11 @@ fun HarmoniaRootApp() {
                         dspActive = dspActive,
                         warmBassEnabled = warmBassEnabled,
                         lang = lang,
+                        blurIntensity = blurIntensity,
                         sheetProgress = sheetProgress.value,
+                        currentNavIndex = currentNavIndex,
+                        favCount = favoriteIds.size,
+                        onSelectNavIndex = { navigateToNavIndex(it) },
                         onVisModeChange = { visMode = it },
                         onSeekTo = { targetMs ->
                             positionMs = targetMs
@@ -1123,6 +1143,7 @@ private fun TracksScreen(
             okFav && okQ
         }
         when (trackSort) {
+            TrackSort.RECENT -> base.sortedByDescending { it.id }
             TrackSort.AZ -> base.sortedBy { it.title.lowercase() }
             TrackSort.ZA -> base.sortedByDescending { it.title.lowercase() }
             TrackSort.ARTIST -> base.sortedBy { it.artist.lowercase() }
@@ -1132,7 +1153,6 @@ private fun TracksScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        // Clean header bar: Section count + Sort dropdown + Search + Refresh (Favorites moved to bottom!)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1142,9 +1162,9 @@ private fun TracksScreen(
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = if (showFavoritesOnly) {
-                        when (lang) { AppLang.UK -> "Обране"; AppLang.EN -> "Favorites"; else -> "Избранное" }
+                        tr(lang, "Избранное", "Обране", "Favorites")
                     } else {
-                        when (lang) { AppLang.UK -> "Всі треки"; AppLang.EN -> "All tracks"; else -> "Все треки" }
+                        tr(lang, "Все треки", "Всі треки", "All tracks")
                     },
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onBackground
@@ -1169,7 +1189,8 @@ private fun TracksScreen(
                         Icon(Icons.Rounded.Sort, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(5.dp))
                         Text(
-                            text = when (lang) { AppLang.UK -> trackSort.uk; AppLang.EN -> trackSort.en; else -> trackSort.ru },
+                            text = if (trackSort == TrackSort.RECENT) tr(lang, "Новые", "Нові", "Recent")
+                            else tr(lang, trackSort.ru, trackSort.uk, trackSort.en),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurface
                         )
@@ -1180,7 +1201,7 @@ private fun TracksScreen(
                     onDismissRequest = { sortMenuOpen = false }
                 ) {
                     TrackSort.entries.forEach { s ->
-                        val label = when (lang) { AppLang.UK -> s.uk; AppLang.EN -> s.en; else -> s.ru }
+                        val label = tr(lang, s.ru, s.uk, s.en)
                         DropdownMenuItem(
                             text = { Text(label, fontWeight = if (s == trackSort) FontWeight.ExtraBold else FontWeight.SemiBold) },
                             trailingIcon = {
@@ -1204,7 +1225,7 @@ private fun TracksScreen(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = onSearchChange,
-                placeholder = { Text(if (lang == AppLang.EN) "Search tracks..." else "Поиск треков...") },
+                placeholder = { Text(tr(lang, "Поиск треков...", "Пошук треків...", "Search tracks...")) },
                 singleLine = true,
                 shape = RoundedCornerShape(24.dp),
                 colors = OutlinedTextFieldDefaults.colors(
@@ -1229,9 +1250,9 @@ private fun TracksScreen(
                     Spacer(Modifier.height(10.dp))
                     Text(
                         text = if (showFavoritesOnly) {
-                            when (lang) { AppLang.UK -> "Поки немає обраних"; AppLang.EN -> "No favorites yet"; else -> "Пока нет избранных" }
+                            tr(lang, "Пока нет избранных", "Поки немає обраних", "No favorites yet")
                         } else {
-                            if (lang == AppLang.EN) "No tracks found" else "Треки не найдены"
+                            tr(lang, "Треки не найдены", "Треків не знайдено", "No tracks found")
                         },
                         style = MaterialTheme.typography.titleMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -1439,15 +1460,13 @@ private fun MiniPlayerBar(
 
 @Composable
 private fun HarmoniaBottomNav(
-    activeTab: MainTab,
-    showFavoritesOnly: Boolean,
+    currentNavIndex: Int,
     favCount: Int,
     lang: AppLang,
-    onSelectTracks: () -> Unit,
-    onSelectFavorites: () -> Unit,
-    onSelectSettings: () -> Unit,
-    onSelectInfo: () -> Unit
+    onSelectIndex: (Int) -> Unit
 ) {
+    var dragAccum by remember { mutableFloatStateOf(0f) }
+
     Surface(
         shape = RoundedCornerShape(32.dp),
         color = MaterialTheme.colorScheme.surface,
@@ -1455,6 +1474,19 @@ private fun HarmoniaBottomNav(
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(horizontal = 16.dp, vertical = 8.dp)
+            .pointerInput(currentNavIndex) {
+                detectHorizontalDragGestures(
+                    onDragStart = { dragAccum = 0f },
+                    onHorizontalDrag = { _, dragAmount -> dragAccum += dragAmount },
+                    onDragEnd = {
+                        when {
+                            dragAccum < -60f && currentNavIndex < 3 -> onSelectIndex(currentNavIndex + 1)
+                            dragAccum > 60f && currentNavIndex > 0 -> onSelectIndex(currentNavIndex - 1)
+                        }
+                        dragAccum = 0f
+                    }
+                )
+            }
     ) {
         Row(
             modifier = Modifier
@@ -1464,27 +1496,27 @@ private fun HarmoniaBottomNav(
         ) {
             NavPill(
                 icon = Icons.Rounded.MusicNote,
-                label = when (lang) { AppLang.UK -> "Треки"; AppLang.EN -> "Tracks"; else -> "Треки" },
-                selected = activeTab == MainTab.TRACKS && !showFavoritesOnly,
-                onClick = onSelectTracks
+                label = tr(lang, "Треки", "Треки", "Tracks"),
+                selected = currentNavIndex == 0,
+                onClick = { onSelectIndex(0) }
             )
             NavPill(
                 icon = Icons.Rounded.Favorite,
-                label = if (favCount > 0) "$favCount" else when (lang) { AppLang.UK -> "Обране"; AppLang.EN -> "Fav"; else -> "Любимые" },
-                selected = activeTab == MainTab.TRACKS && showFavoritesOnly,
-                onClick = onSelectFavorites
+                label = if (favCount > 0) "$favCount" else tr(lang, "Любимые", "Обране", "Fav"),
+                selected = currentNavIndex == 1,
+                onClick = { onSelectIndex(1) }
             )
             NavPill(
                 icon = Icons.Rounded.Tune,
-                label = when (lang) { AppLang.UK -> "Опції"; AppLang.EN -> "Options"; else -> "Опции" },
-                selected = activeTab == MainTab.SETTINGS,
-                onClick = onSelectSettings
+                label = tr(lang, "Опции", "Опції", "Options"),
+                selected = currentNavIndex == 2,
+                onClick = { onSelectIndex(2) }
             )
             NavPill(
                 icon = Icons.Rounded.Info,
-                label = when (lang) { AppLang.UK -> "Інфо"; AppLang.EN -> "Info"; else -> "Инфо" },
-                selected = activeTab == MainTab.INFO,
-                onClick = onSelectInfo
+                label = tr(lang, "Инфо", "Інфо", "Info"),
+                selected = currentNavIndex == 3,
+                onClick = { onSelectIndex(3) }
             )
         }
     }
@@ -1492,24 +1524,42 @@ private fun HarmoniaBottomNav(
 
 @Composable
 private fun NavPill(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
+    val bg by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent,
+        animationSpec = tween(220),
+        label = "nav_bg"
+    )
+    val tint by animateColorAsState(
+        targetValue = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+        animationSpec = tween(220),
+        label = "nav_tint"
+    )
+    val scale by animateFloatAsState(
+        targetValue = if (selected) 1.04f else 1f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = 420f),
+        label = "nav_scale"
+    )
+
     Surface(
         onClick = onClick,
         shape = CircleShape,
-        color = if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent
+        color = bg,
+        modifier = Modifier.scale(scale)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 15.dp, vertical = 9.dp),
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(
-                icon,
-                contentDescription = null,
-                tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.size(20.dp)
-            )
-            if (selected) {
-                Spacer(Modifier.width(6.dp))
-                Text(label, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+            AnimatedVisibility(
+                visible = selected,
+                enter = expandHorizontally(spring(dampingRatio = 0.8f, stiffness = 380f)) + fadeIn(tween(180)),
+                exit = shrinkHorizontally(tween(160)) + fadeOut(tween(120))
+            ) {
+                Row {
+                    Spacer(Modifier.width(6.dp))
+                    Text(label, style = MaterialTheme.typography.labelLarge, color = tint, maxLines = 1)
+                }
             }
         }
     }
@@ -1522,6 +1572,7 @@ private fun FullPlayerScreen(
     waveform: FloatArray?,
     isPlaying: Boolean,
     isFavorite: Boolean,
+    removePulse: Int,
     shuffleEnabled: Boolean,
     repeatEnabled: Boolean,
     positionProvider: () -> Long,
@@ -1537,7 +1588,11 @@ private fun FullPlayerScreen(
     dspActive: Boolean,
     warmBassEnabled: Boolean,
     lang: AppLang,
+    blurIntensity: Float,
     sheetProgress: Float,
+    currentNavIndex: Int,
+    favCount: Int,
+    onSelectNavIndex: (Int) -> Unit,
     onVisModeChange: (VisualizerMode) -> Unit,
     onSeekTo: (Long) -> Unit,
     onTogglePlay: () -> Unit,
@@ -1560,13 +1615,38 @@ private fun FullPlayerScreen(
         animationSpec = infiniteRepeatable(tween(14000, easing = LinearEasing), RepeatMode.Restart),
         label = "vinyl_rot"
     )
+    // Subtle cover breathing on Play / Pause
+    val coverScale by animateFloatAsState(
+        targetValue = if (isPlaying) 1f else 0.94f,
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = 320f),
+        label = "cover_breath"
+    )
+
+    // Reverse exhale on unfavorite
+    val removeScale = remember { Animatable(1f) }
+    LaunchedEffect(removePulse) {
+        if (removePulse > 0) {
+            removeScale.snapTo(0.80f)
+            removeScale.animateTo(1f, spring(dampingRatio = 0.65f, stiffness = 380f))
+        }
+    }
+
+    val collapseBlur = (1f - sheetProgress).coerceIn(0f, 1f)
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .graphicsLayer {
-                translationY = (1f - sheetProgress) * maxHeightPx
-                alpha = (0.35f + sheetProgress * 0.65f).coerceIn(0f, 1f)
+                translationY = collapseBlur * maxHeightPx * 0.24f
+                scaleX = 1f - collapseBlur * 0.05f
+                scaleY = 1f - collapseBlur * 0.05f
+                alpha = (sheetProgress * 1.15f).coerceIn(0f, 1f)
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    val b = collapseBlur * 18f * (blurIntensity / 22f).coerceIn(0.4f, 1.3f)
+                    renderEffect = if (b > 0.4f) {
+                        RenderEffect.createBlurEffect(b, b, Shader.TileMode.CLAMP).asComposeRenderEffect()
+                    } else null
+                }
             }
             .background(MaterialTheme.colorScheme.background)
             .pointerInput(Unit) {
@@ -1580,258 +1660,273 @@ private fun FullPlayerScreen(
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(horizontal = 20.dp),
+                .statusBarsPadding(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Box(
+            Column(
                 modifier = Modifier
-                    .padding(top = 10.dp, bottom = 10.dp)
-                    .width(46.dp)
-                    .height(5.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f))
-                    .clickable { onCollapse() }
-            )
-
-            Surface(
-                shape = CircleShape,
-                color = MaterialTheme.colorScheme.surfaceVariant,
-                modifier = Modifier.fillMaxWidth()
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Row(
+                Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 10.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
+                        .padding(top = 8.dp, bottom = 8.dp)
+                        .width(46.dp)
+                        .height(5.dp)
+                        .clip(CircleShape)
+                        .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f))
+                        .clickable { onCollapse() }
+                )
+
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    val rightName = if (outputProfile == OutputProfile.S21U_SPEAKERS) "Speakers" else outputProfile.label
-                    Text(
-                        text = "$friendlyDevice × $rightName",
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurface
-                    )
-                    Text(
-                        text = "${track.extension} · ${track.qualityLabel}",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = accent
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(16.dp))
-
-            val artSizeMod = when (playerStyle) {
-                PlayerStyle.FULL_BLEED -> Modifier.fillMaxWidth().aspectRatio(1.02f)
-                PlayerStyle.COMPACT -> Modifier.size(210.dp)
-                PlayerStyle.VINYL -> Modifier.size(265.dp)
-                PlayerStyle.CLASSIC -> Modifier.fillMaxWidth().aspectRatio(1.08f)
-            }
-            Box(
-                modifier = artSizeMod
-                    .clip(if (playerStyle == PlayerStyle.VINYL) CircleShape else RoundedCornerShape(32.dp))
-                    .background(
-                        Brush.linearGradient(
-                            listOf(Color(track.gradientColors.first), Color(track.gradientColors.second))
-                        )
-                    ),
-                contentAlignment = Alignment.Center
-            ) {
-                if (bitmap != null) {
-                    Image(
-                        bitmap = bitmap.asImageBitmap(),
-                        contentDescription = track.title,
-                        contentScale = ContentScale.Crop,
+                    Row(
                         modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer {
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 9.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        val rightName = if (outputProfile == OutputProfile.S21U_SPEAKERS) "Speakers" else outputProfile.label
+                        Text(
+                            text = "$friendlyDevice × $rightName",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface
+                        )
+                        Text(
+                            text = "${track.extension} · ${track.qualityLabel}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = accent
+                        )
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+
+                val artSizeMod = when (playerStyle) {
+                    PlayerStyle.FULL_BLEED -> Modifier.fillMaxWidth().aspectRatio(1.06f)
+                    PlayerStyle.COMPACT -> Modifier.size(200.dp)
+                    PlayerStyle.VINYL -> Modifier.size(252.dp)
+                    PlayerStyle.CLASSIC -> Modifier.fillMaxWidth().aspectRatio(1.12f)
+                }
+                Box(
+                    modifier = artSizeMod
+                        .scale(coverScale)
+                        .clip(if (playerStyle == PlayerStyle.VINYL) CircleShape else RoundedCornerShape(30.dp))
+                        .background(
+                            Brush.linearGradient(
+                                listOf(Color(track.gradientColors.first), Color(track.gradientColors.second))
+                            )
+                        ),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (bitmap != null) {
+                        Image(
+                            bitmap = bitmap.asImageBitmap(),
+                            contentDescription = track.title,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    if (playerStyle == PlayerStyle.VINYL && isPlaying) rotationZ = vinylAngle
+                                }
+                        )
+                    } else {
+                        Text(
+                            text = track.initials,
+                            color = Color.White,
+                            fontWeight = FontWeight.Black,
+                            fontSize = 62.sp,
+                            modifier = Modifier.graphicsLayer {
                                 if (playerStyle == PlayerStyle.VINYL && isPlaying) rotationZ = vinylAngle
                             }
-                    )
-                } else {
-                    Text(
-                        text = track.initials,
-                        color = Color.White,
-                        fontWeight = FontWeight.Black,
-                        fontSize = 64.sp,
-                        modifier = Modifier.graphicsLayer {
-                            if (playerStyle == PlayerStyle.VINYL && isPlaying) rotationZ = vinylAngle
-                        }
-                    )
-                }
+                        )
+                    }
 
-                if (visMode != VisualizerMode.OFF) {
-                    Canvas(modifier = Modifier.fillMaxSize().padding(20.dp)) {
-                        when (visMode) {
-                            VisualizerMode.SPECTRUM -> {
-                                val count = fftBars.size.coerceAtLeast(1)
-                                val step = size.width / count
-                                for (i in 0 until count) {
-                                    val v = if (isPlaying) fftBars[i].coerceAtLeast(0.08f) else 0.08f
-                                    val bh = size.height * 0.5f * v
-                                    drawRoundRect(
-                                        color = Color.White.copy(alpha = 0.85f),
-                                        topLeft = Offset(i * step + step * 0.2f, size.height * 0.52f - bh / 2f),
-                                        size = Size(step * 0.6f, bh),
-                                        cornerRadius = CornerRadius(10f, 10f)
+                    if (visMode != VisualizerMode.OFF) {
+                        Canvas(modifier = Modifier.fillMaxSize().padding(18.dp)) {
+                            when (visMode) {
+                                VisualizerMode.SPECTRUM -> {
+                                    val count = fftBars.size.coerceAtLeast(1)
+                                    val step = size.width / count
+                                    for (i in 0 until count) {
+                                        val v = if (isPlaying) fftBars[i].coerceAtLeast(0.08f) else 0.08f
+                                        val bh = size.height * 0.5f * v
+                                        drawRoundRect(
+                                            color = Color.White.copy(alpha = 0.85f),
+                                            topLeft = Offset(i * step + step * 0.2f, size.height * 0.52f - bh / 2f),
+                                            size = Size(step * 0.6f, bh),
+                                            cornerRadius = CornerRadius(10f, 10f)
+                                        )
+                                    }
+                                }
+                                VisualizerMode.WAVE -> {
+                                    val path = Path()
+                                    val count = 48
+                                    for (i in 0..count) {
+                                        val x = size.width * (i / count.toFloat())
+                                        val amp = if (isPlaying) (fftBars[i % fftBars.size] * 48f + 12f) else 10f
+                                        val y = size.height * 0.5f + sin(i * 0.45f) * amp
+                                        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                                    }
+                                    drawPath(path, color = Color.White.copy(alpha = 0.9f), style = Stroke(width = 6f, cap = StrokeCap.Round))
+                                }
+                                VisualizerMode.AURA -> {
+                                    val avg = if (isPlaying) fftBars.average().toFloat() else 0.1f
+                                    drawCircle(
+                                        brush = Brush.radialGradient(
+                                            listOf(accent.copy(alpha = 0.45f + avg * 0.4f), Color.Transparent)
+                                        ),
+                                        radius = size.minDimension * (0.28f + avg * 0.28f)
+                                    )
+                                }
+                                VisualizerMode.OFF -> Unit
+                            }
+                        }
+                    }
+
+                    Surface(
+                        shape = CircleShape,
+                        color = Color.Black.copy(alpha = 0.62f),
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .padding(bottom = 12.dp)
+                    ) {
+                        Row(modifier = Modifier.padding(4.dp)) {
+                            VisualizerMode.entries.forEach { m ->
+                                val active = m == visMode
+                                val label = tr(lang, m.ru, m.uk, m.en)
+                                Surface(
+                                    onClick = { onVisModeChange(m) },
+                                    shape = CircleShape,
+                                    color = if (active) accent else Color.Transparent
+                                ) {
+                                    Text(
+                                        text = label,
+                                        color = Color.White,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                                     )
                                 }
                             }
-                            VisualizerMode.WAVE -> {
-                                val path = Path()
-                                val count = 48
-                                for (i in 0..count) {
-                                    val x = size.width * (i / count.toFloat())
-                                    val amp = if (isPlaying) (fftBars[i % fftBars.size] * 48f + 12f) else 10f
-                                    val y = size.height * 0.5f + sin(i * 0.45f) * amp
-                                    if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-                                }
-                                drawPath(path, color = Color.White.copy(alpha = 0.9f), style = Stroke(width = 6f, cap = StrokeCap.Round))
-                            }
-                            VisualizerMode.AURA -> {
-                                val avg = if (isPlaying) fftBars.average().toFloat() else 0.1f
-                                drawCircle(
-                                    brush = Brush.radialGradient(
-                                        listOf(accent.copy(alpha = 0.45f + avg * 0.4f), Color.Transparent)
-                                    ),
-                                    radius = size.minDimension * (0.28f + avg * 0.28f)
-                                )
-                            }
-                            VisualizerMode.OFF -> Unit
                         }
                     }
                 }
 
-                Surface(
-                    shape = CircleShape,
-                    color = Color.Black.copy(alpha = 0.62f),
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .padding(bottom = 14.dp)
-                ) {
-                    Row(modifier = Modifier.padding(4.dp)) {
-                        VisualizerMode.entries.forEach { m ->
-                            val active = m == visMode
-                            val label = when (lang) { AppLang.UK -> m.uk; AppLang.EN -> m.en; else -> m.ru }
-                            Surface(
-                                onClick = { onVisModeChange(m) },
-                                shape = CircleShape,
-                                color = if (active) accent else Color.Transparent
-                            ) {
-                                Text(
-                                    text = label,
-                                    color = Color.White,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
+                Spacer(Modifier.height(14.dp))
 
-            Spacer(Modifier.height(18.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = track.title,
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onBackground,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Spacer(Modifier.height(2.dp))
-                    Text(
-                        text = track.artist,
-                        style = MaterialTheme.typography.bodyLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Spacer(Modifier.width(12.dp))
-                val heartScale by animateFloatAsState(
-                    targetValue = if (isFavorite) 1.12f else 1f,
-                    animationSpec = spring(dampingRatio = 0.55f, stiffness = 420f),
-                    label = "heart_scale"
-                )
-                Surface(
-                    onClick = onToggleFavorite,
-                    shape = CircleShape,
-                    color = if (isFavorite) accent.copy(alpha = 0.24f) else MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier
-                        .size(50.dp)
-                        .scale(heartScale)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                            contentDescription = null,
-                            tint = if (isFavorite) accent else MaterialTheme.colorScheme.onSurface,
-                            modifier = Modifier.size(24.dp)
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = track.title,
+                            style = MaterialTheme.typography.headlineSmall,
+                            color = MaterialTheme.colorScheme.onBackground,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Spacer(Modifier.height(2.dp))
+                        Text(
+                            text = track.artist,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
+                    Spacer(Modifier.width(12.dp))
+                    val heartScale by animateFloatAsState(
+                        targetValue = if (isFavorite) 1.1f else 1f,
+                        animationSpec = spring(dampingRatio = 0.6f, stiffness = 400f),
+                        label = "heart_scale"
+                    )
+                    Surface(
+                        onClick = onToggleFavorite,
+                        shape = CircleShape,
+                        color = if (isFavorite) accent.copy(alpha = 0.24f) else MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier
+                            .size(50.dp)
+                            .scale(heartScale * removeScale.value)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                contentDescription = null,
+                                tint = if (isFavorite) accent else MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(8.dp))
+
+                HarmoniaPrecisionSeekbar(
+                    positionProvider = positionProvider,
+                    durationMs = durationMs,
+                    waveform = waveform,
+                    style = seekbarStyle,
+                    isPlaying = isPlaying,
+                    accent = accent,
+                    onSeekTo = onSeekTo
+                )
+
+                Spacer(Modifier.height(10.dp))
+
+                TransportControls(
+                    isPlaying = isPlaying,
+                    shuffleEnabled = shuffleEnabled,
+                    repeatEnabled = repeatEnabled,
+                    buttonStyle = buttonStyle,
+                    accent = accent,
+                    onTogglePlay = onTogglePlay,
+                    onNext = onNext,
+                    onPrev = onPrev,
+                    onToggleShuffle = onToggleShuffle,
+                    onToggleRepeat = onToggleRepeat
+                )
+
+                Spacer(Modifier.height(14.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    QuickSpecCard(
+                        modifier = Modifier.weight(1f),
+                        label = "ENGINE",
+                        value = if (outputProfile.isBeta) "${outputProfile.label}*" else "Harmonia",
+                        onClick = { onQuickOpenSettings(SettingsSubpage.DEVICE_OUTPUT) }
+                    )
+                    QuickSpecCard(
+                        modifier = Modifier.weight(1f),
+                        label = "EQ",
+                        value = if (dspActive && warmBassEnabled) "Warm ON" else "Custom",
+                        onClick = { onQuickOpenSettings(SettingsSubpage.AUDIO_EQ) }
+                    )
+                    QuickSpecCard(
+                        modifier = Modifier.weight(1f),
+                        label = "DEVICE",
+                        value = "S21 Ultra",
+                        onClick = { onQuickOpenSettings(SettingsSubpage.DEVICE_OUTPUT) }
+                    )
                 }
             }
 
-            Spacer(Modifier.height(12.dp))
-
-            HarmoniaPrecisionSeekbar(
-                positionProvider = positionProvider,
-                durationMs = durationMs,
-                waveform = waveform,
-                style = seekbarStyle,
-                isPlaying = isPlaying,
-                accent = accent,
-                onSeekTo = onSeekTo
+            // Bottom navigation bar kept right below ENGINE / EQ / DEVICE on the full player!
+            HarmoniaBottomNav(
+                currentNavIndex = currentNavIndex,
+                favCount = favCount,
+                lang = lang,
+                onSelectIndex = onSelectNavIndex
             )
-
-            Spacer(Modifier.height(14.dp))
-
-            TransportControls(
-                isPlaying = isPlaying,
-                shuffleEnabled = shuffleEnabled,
-                repeatEnabled = repeatEnabled,
-                buttonStyle = buttonStyle,
-                accent = accent,
-                onTogglePlay = onTogglePlay,
-                onNext = onNext,
-                onPrev = onPrev,
-                onToggleShuffle = onToggleShuffle,
-                onToggleRepeat = onToggleRepeat
-            )
-
-            Spacer(Modifier.height(18.dp))
-
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                QuickSpecCard(
-                    modifier = Modifier.weight(1f),
-                    label = "ENGINE",
-                    value = if (outputProfile.isBeta) "${outputProfile.label}*" else "Harmonia",
-                    onClick = { onQuickOpenSettings(SettingsSubpage.DEVICE_OUTPUT) }
-                )
-                QuickSpecCard(
-                    modifier = Modifier.weight(1f),
-                    label = "EQ",
-                    value = if (dspActive && warmBassEnabled) "Warm ON" else "Custom",
-                    onClick = { onQuickOpenSettings(SettingsSubpage.AUDIO_EQ) }
-                )
-                QuickSpecCard(
-                    modifier = Modifier.weight(1f),
-                    label = "DEVICE",
-                    value = "S21 Ultra",
-                    onClick = { onQuickOpenSettings(SettingsSubpage.DEVICE_OUTPUT) }
-                )
-            }
         }
     }
 }
@@ -1897,7 +1992,7 @@ private fun HarmoniaPrecisionSeekbar(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(28.dp),
+                .height(26.dp),
             contentAlignment = Alignment.Center
         ) {
             if (zoom > 0.05f) {
@@ -1919,7 +2014,7 @@ private fun HarmoniaPrecisionSeekbar(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height((46 + zoom * 16).dp)
+                .height((44 + zoom * 14).dp)
                 .pointerInput(safeDur) {
                     detectHorizontalDragGestures(
                         onDragStart = {
@@ -2076,7 +2171,7 @@ private fun TransportControls(
                         onClick = onTogglePlay,
                         shape = playShape,
                         color = accent,
-                        modifier = Modifier.size(66.dp)
+                        modifier = Modifier.size(64.dp)
                     ) {
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
@@ -2096,7 +2191,7 @@ private fun TransportControls(
                 onClick = onTogglePlay,
                 shape = playShape,
                 color = accent,
-                modifier = Modifier.size(68.dp)
+                modifier = Modifier.size(66.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
@@ -2183,7 +2278,7 @@ private fun SettingsScreen(
                 Icon(Icons.Rounded.ArrowBack, null, tint = MaterialTheme.colorScheme.onBackground)
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = if (lang == AppLang.EN) "Back to Options" else "Назад к опциям",
+                    text = tr(lang, "Назад к опциям", "Назад до опцій", "Back to Options"),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onBackground
                 )
@@ -2193,43 +2288,52 @@ private fun SettingsScreen(
         when (subpage) {
             SettingsSubpage.NONE -> {
                 Text(
-                    text = if (lang == AppLang.EN) "Options" else "Опции",
+                    text = tr(lang, "Опции", "Опції", "Options"),
                     style = MaterialTheme.typography.displaySmall,
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 SettingsHubCard(
                     icon = Icons.Rounded.Equalizer,
-                    title = "Звук и эквалайзер",
-                    subtitle = if (dspActive && warmBassEnabled) "DSP активно • Warm Bass включён" else "Живой FFT-спектр, пресеты и баланс",
+                    title = tr(lang, "Звук и эквалайзер", "Звук і еквалайзер", "Sound & Equalizer"),
+                    subtitle = if (dspActive && warmBassEnabled) {
+                        tr(lang, "DSP активно • Warm Bass включён", "DSP активно • Warm Bass увімкнено", "DSP active • Warm Bass on")
+                    } else {
+                        tr(lang, "Живой FFT-спектр, пресеты и баланс", "Живий FFT-спектр, пресети та баланс", "Live FFT spectrum, presets & balance")
+                    },
                     badge = if (dspActive) "ON" else null,
                     onClick = { onNavigate(SettingsSubpage.AUDIO_EQ) }
                 )
                 SettingsHubCard(
                     icon = Icons.Rounded.Speaker,
-                    title = "Устройство и вывод",
-                    subtitle = "Galaxy S21 Ultra • виброотклик и движки BETA",
+                    title = tr(lang, "Устройство и вывод", "Пристрій і вивід", "Device & Output"),
+                    subtitle = tr(lang, "Galaxy S21 Ultra • виброотклик и движки BETA", "Galaxy S21 Ultra • вібровідгук і рушії BETA", "Galaxy S21 Ultra • haptics & BETA engines"),
                     badge = if (warmBassEnabled) "WARM" else null,
                     onClick = { onNavigate(SettingsSubpage.DEVICE_OUTPUT) }
                 )
                 SettingsHubCard(
                     icon = Icons.Rounded.Palette,
-                    title = "Внешний вид",
-                    subtitle = "Тема, акценты, стиль плеера, кнопок и дорожки",
+                    title = tr(lang, "Внешний вид", "Зовнішній вигляд", "Appearance"),
+                    subtitle = tr(lang, "Тема, акценты, стиль плеера, кнопок и дорожки", "Тема, акценти, стиль плеєра, кнопок і доріжки", "Theme, accents, player, buttons & seekbar"),
                     onClick = { onNavigate(SettingsSubpage.APPEARANCE) }
                 )
                 SettingsHubCard(
                     icon = Icons.Rounded.AutoAwesome,
-                    title = "Анимации и физика",
-                    subtitle = "Волна Избранного, импульс паузы и блюр",
+                    title = tr(lang, "Анимации и физика", "Анімації і фізика", "Animations & Physics"),
+                    subtitle = tr(lang, "Волна Избранного, импульс паузы и блюр", "Хвиля Обраного, імпульс паузи та блюр", "Favorite wave, pause impulse & blur"),
                     onClick = { onNavigate(SettingsSubpage.ANIMATIONS) }
                 )
             }
 
             SettingsSubpage.AUDIO_EQ -> {
-                ExpressiveSectionCard("Живой спектр (FFT)") {
+                ExpressiveSectionCard(tr(lang, "Живой спектр (FFT)", "Живий спектр (FFT)", "Live Spectrum (FFT)")) {
                     if (!hasMicPerm) {
                         Text(
-                            "Для живых частот и градиента в такт Android требует разрешение RECORD_AUDIO (запись звука не ведётся).",
+                            tr(
+                                lang,
+                                "Для живых частот и градиента в такт Android требует разрешение RECORD_AUDIO (запись звука не ведётся).",
+                                "Для живих частот і градієнта в такт Android потребує дозвіл RECORD_AUDIO (запис звуку не ведеться).",
+                                "Android requires RECORD_AUDIO permission for live frequencies & beat gradient (no audio is recorded)."
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -2241,7 +2345,7 @@ private fun SettingsScreen(
                         ) {
                             Icon(Icons.Rounded.Mic, null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(8.dp))
-                            Text("Разрешить спектр")
+                            Text(tr(lang, "Разрешить спектр", "Дозволити спектр", "Enable spectrum"))
                         }
                     } else {
                         Canvas(modifier = Modifier.fillMaxWidth().height(92.dp)) {
@@ -2262,7 +2366,7 @@ private fun SettingsScreen(
                     }
                 }
 
-                ExpressiveSectionCard("Пресеты эквалайзера") {
+                ExpressiveSectionCard(tr(lang, "Пресеты эквалайзера", "Пресети еквалайзера", "EQ Presets")) {
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterPill("S21U Warm", false) { onEqPreset(defaultS21UltraBands()) }
                         FilterPill("Redmi 5 Pro", false) { onEqPreset(redmiBudsBands()) }
@@ -2280,17 +2384,17 @@ private fun SettingsScreen(
                     }
                 }
 
-                ExpressiveSectionCard("Баланс стереодинамиков") {
-                    Text("Верхний: ${(topBalance * 100).roundToInt()}%", style = MaterialTheme.typography.labelLarge)
+                ExpressiveSectionCard(tr(lang, "Баланс стереодинамиков", "Баланс стереодинаміків", "Stereo Speaker Balance")) {
+                    Text("${tr(lang, "Верхний", "Верхній", "Top")}: ${(topBalance * 100).roundToInt()}%", style = MaterialTheme.typography.labelLarge)
                     M3ExpressiveSlider(topBalance, 0.5f..1.35f, accent) { onBalanceChange(it, bottomBalance) }
                     Spacer(Modifier.height(6.dp))
-                    Text("Нижний: ${(bottomBalance * 100).roundToInt()}%", style = MaterialTheme.typography.labelLarge)
+                    Text("${tr(lang, "Нижний", "Нижній", "Bottom")}: ${(bottomBalance * 100).roundToInt()}%", style = MaterialTheme.typography.labelLarge)
                     M3ExpressiveSlider(bottomBalance, 0.5f..1.35f, accent) { onBalanceChange(topBalance, it) }
                 }
             }
 
             SettingsSubpage.DEVICE_OUTPUT -> {
-                ExpressiveSectionCard("Galaxy S21 Ultra • Без root") {
+                ExpressiveSectionCard(tr(lang, "Galaxy S21 Ultra • Без root", "Galaxy S21 Ultra • Без root", "Galaxy S21 Ultra • No Root")) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceEvenly,
@@ -2304,15 +2408,17 @@ private fun SettingsScreen(
                                 else MaterialTheme.colorScheme.surfaceVariant
                             ) {
                                 Text(
-                                    text = if (warmBassEnabled && dspActive) "● Активно" else if (warmBassEnabled) "● Ожидает трек" else "○ Выкл",
+                                    text = if (warmBassEnabled && dspActive) tr(lang, "● Активно", "● Активно", "● Active")
+                                    else if (warmBassEnabled) tr(lang, "● Ожидает трек", "● Очікує трек", "● Waiting track")
+                                    else tr(lang, "○ Выкл", "○ Вимк", "○ Off"),
                                     color = if (warmBassEnabled && dspActive) Color(0xFF10B981) else MaterialTheme.colorScheme.onSurfaceVariant,
                                     style = MaterialTheme.typography.labelLarge,
                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
                                 )
                             }
                             Text("Session ID: #$realSessionId", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("Стереодинамики • Бас 135 Hz", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("Лимитер защиты: ВКЛ", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(tr(lang, "Стереодинамики • Бас 135 Hz", "Стереодинаміки • Бас 135 Hz", "Stereo speakers • Bass 135 Hz"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(tr(lang, "Лимитер защиты: ВКЛ", "Лімітер захисту: УВІМК", "Protection limiter: ON"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
                     Spacer(Modifier.height(14.dp))
@@ -2325,22 +2431,28 @@ private fun SettingsScreen(
                         Icon(if (warmBassEnabled) Icons.Rounded.Check else Icons.Rounded.GraphicEq, null)
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            if (warmBassEnabled) "S21 Ultra Warm Bass — Активно" else "Включить S21 Ultra Warm Bass",
+                            if (warmBassEnabled) tr(lang, "S21 Ultra Warm Bass — Активно", "S21 Ultra Warm Bass — Активно", "S21 Ultra Warm Bass — Active")
+                            else tr(lang, "Включить S21 Ultra Warm Bass", "Увімкнути S21 Ultra Warm Bass", "Enable S21 Ultra Warm Bass"),
                             style = MaterialTheme.typography.labelLarge
                         )
                     }
                 }
 
-                ExpressiveSectionCard("Виброотклик") {
+                ExpressiveSectionCard(tr(lang, "Виброотклик", "Вібровідгук", "Haptics")) {
                     SegmentedChoiceRow(
-                        items = listOf(0 to "Выкл", 1 to "Мягко", 2 to "Средне", 3 to "Чётко"),
+                        items = listOf(
+                            0 to tr(lang, "Выкл", "Вимк", "Off"),
+                            1 to tr(lang, "Мягко", "М’яко", "Soft"),
+                            2 to tr(lang, "Средне", "Середньо", "Med"),
+                            3 to tr(lang, "Чётко", "Чітко", "Crisp")
+                        ),
                         selected = hapticLevel,
                         accent = accent,
                         onSelect = onHapticChange
                     )
                 }
 
-                ExpressiveSectionCard("Аудиовыход и движки") {
+                ExpressiveSectionCard(tr(lang, "Аудиовыход и движки", "Аудіовивід і рушії", "Audio Output & Engines")) {
                     OutputProfile.entries.forEach { p ->
                         val sel = p == outputProfile
                         Surface(
@@ -2375,9 +2487,9 @@ private fun SettingsScreen(
             }
 
             SettingsSubpage.APPEARANCE -> {
-                ExpressiveSectionCard("Тема и акценты") {
+                ExpressiveSectionCard(tr(lang, "Тема и акценты", "Тема та акценти", "Theme & Accents")) {
                     SegmentedChoiceRow(
-                        items = AppThemeMode.entries.map { it to when (lang) { AppLang.UK -> it.labelUk; AppLang.EN -> it.labelEn; else -> it.labelRu } },
+                        items = AppThemeMode.entries.map { it to tr(lang, it.labelRu, it.labelUk, it.labelEn) },
                         selected = themeMode,
                         accent = accent,
                         onSelect = onThemeChange
@@ -2400,11 +2512,11 @@ private fun SettingsScreen(
                     }
                 }
 
-                ExpressiveSectionCard("Стиль плеера") {
+                ExpressiveSectionCard(tr(lang, "Стиль плеера", "Стиль плеєра", "Player Style")) {
                     PlayerStyle.entries.forEach { st ->
                         OptionRowCard(
                             title = st.label,
-                            desc = when (lang) { AppLang.UK -> st.descUk; AppLang.EN -> st.descEn; else -> st.descRu },
+                            desc = tr(lang, st.descRu, st.descUk, st.descEn),
                             selected = st == playerStyle,
                             accent = accent,
                             onClick = { onPlayerStyleChange(st) }
@@ -2412,11 +2524,11 @@ private fun SettingsScreen(
                     }
                 }
 
-                ExpressiveSectionCard("Стиль кнопок") {
+                ExpressiveSectionCard(tr(lang, "Стиль кнопок", "Стиль кнопок", "Button Style")) {
                     ButtonStyle.entries.forEach { st ->
                         OptionRowCard(
                             title = st.label,
-                            desc = when (lang) { AppLang.UK -> st.descUk; AppLang.EN -> st.descEn; else -> st.descRu },
+                            desc = tr(lang, st.descRu, st.descUk, st.descEn),
                             selected = st == buttonStyle,
                             accent = accent,
                             onClick = { onButtonStyleChange(st) }
@@ -2424,11 +2536,11 @@ private fun SettingsScreen(
                     }
                 }
 
-                ExpressiveSectionCard("Стиль дорожки перемотки") {
+                ExpressiveSectionCard(tr(lang, "Стиль дорожки перемотки", "Стиль доріжки перемотування", "Seekbar Style")) {
                     SeekbarStyle.entries.forEach { st ->
                         OptionRowCard(
                             title = st.label,
-                            desc = when (lang) { AppLang.UK -> st.descUk; AppLang.EN -> st.descEn; else -> st.descRu },
+                            desc = tr(lang, st.descRu, st.descUk, st.descEn),
                             selected = st == seekbarStyle,
                             accent = accent,
                             onClick = { onSeekbarStyleChange(st) }
@@ -2438,11 +2550,11 @@ private fun SettingsScreen(
             }
 
             SettingsSubpage.ANIMATIONS -> {
-                ExpressiveSectionCard("Физика и пресеты движения") {
+                ExpressiveSectionCard(tr(lang, "Физика и пресеты движения", "Фізика і пресети руху", "Physics & Motion Presets")) {
                     AnimPreset.entries.forEach { p ->
                         OptionRowCard(
                             title = p.label,
-                            desc = when (lang) { AppLang.UK -> p.descUk; AppLang.EN -> p.descEn; else -> p.descRu },
+                            desc = tr(lang, p.descRu, p.descUk, p.descEn),
                             selected = p == animPreset,
                             accent = accent,
                             onClick = { onAnimPresetChange(p) }
@@ -2452,9 +2564,9 @@ private fun SettingsScreen(
                     AnimationPreviewCard(preset = animPreset, accent = accent)
                 }
 
-                ExpressiveSectionCard("Эффекты и блюр") {
+                ExpressiveSectionCard(tr(lang, "Эффекты и блюр", "Ефекти та блюр", "Effects & Blur")) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Сила блюра и жидкости", style = MaterialTheme.typography.titleSmall)
+                        Text(tr(lang, "Сила блюра и жидкости", "Сила блюру та рідини", "Blur & liquid strength"), style = MaterialTheme.typography.titleSmall)
                         Text("${blurIntensity.roundToInt()} dp", style = MaterialTheme.typography.labelLarge, color = accent)
                     }
                     M3ExpressiveSlider(blurIntensity, 4f..32f, accent, onBlurChange)
@@ -2465,8 +2577,8 @@ private fun SettingsScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Градиент в такт музыке", style = MaterialTheme.typography.titleSmall)
-                            Text("Реагирует на бас, середину и верха (FFT)", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(tr(lang, "Градиент в такт музыке", "Градієнт в такт музиці", "Beat-reactive gradient"), style = MaterialTheme.typography.titleSmall)
+                            Text(tr(lang, "Реагирует на бас, середину и верха (FFT)", "Реагує на бас, середину та верхи (FFT)", "Reacts to bass, mids & highs (FFT)"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Switch(
                             checked = beatGradientEnabled,
@@ -2719,11 +2831,12 @@ private fun InfoScreen(
     friendlyDevice: String,
     onOpenInstagram: () -> Unit
 ) {
-    val credit = when (lang) {
-        AppLang.UK -> "Від Avxiid (by Helium & Gemini)"
-        AppLang.EN -> "From Avxiid (by Helium & Gemini)"
-        else -> "От Avxiid (by Helium & Gemini)"
-    }
+    val credit = tr(
+        lang,
+        "От Avxiid (by Helium & Gemini)",
+        "Від Avxiid (by Helium & Gemini)",
+        "From Avxiid (by Helium & Gemini)"
+    )
 
     Column(
         modifier = Modifier
@@ -2732,9 +2845,9 @@ private fun InfoScreen(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        ExpressiveSectionCard("Harmonia for S21U • v7.1") {
+        ExpressiveSectionCard("Harmonia for S21U • v7.2") {
             Text(
-                text = "Полностью бесплатный плеер без рекламы.",
+                text = tr(lang, "Полностью бесплатный плеер без рекламы.", "Повністю безкоштовний плеєр без реклами.", "Completely free and ad-free player."),
                 style = MaterialTheme.typography.titleSmall,
                 color = MaterialTheme.colorScheme.primary
             )
@@ -2746,7 +2859,12 @@ private fun InfoScreen(
             )
             Spacer(Modifier.height(10.dp))
             Text(
-                text = "Нативный Android-плеер в стиле Material 3 Expressive, созданный с фокусом на акустику $friendlyDevice без root, плавные 120 Гц, реальную обработку звука через DynamicsProcessing и честную карту громкости треков.",
+                text = tr(
+                    lang,
+                    "Нативный Android-плеер в стиле Material 3 Expressive, созданный с фокусом на акустику $friendlyDevice без root, плавные 120 Гц, реальную обработку звука через DynamicsProcessing и честную карту громкости треков.",
+                    "Нативний Android-плеєр у стилі Material 3 Expressive, створений з фокусом на акустику $friendlyDevice без root, плавні 120 Гц, реальну обробку звуку через DynamicsProcessing і чесну карту гучності треків.",
+                    "A native Material 3 Expressive Android player tuned around $friendlyDevice acoustics without root, focused on smooth 120 Hz, real DynamicsProcessing DSP, and cached RMS waveforms."
+                ),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -2760,15 +2878,21 @@ private fun InfoScreen(
             }
         }
 
-        ExpressiveSectionCard("Что нового в v7.1") {
-            Text("• Избранное перенесено вниз под большой палец (векторное сердце)", style = MaterialTheme.typography.bodyMedium)
-            Text("• Добавлена сортировка: А–Я, Я–А, Артист, Дольше, Короче", style = MaterialTheme.typography.bodyMedium)
-            Text("• Сохранена вся база v7.0: 120 Гц Release, DSP, FFT, AGSL", style = MaterialTheme.typography.bodyMedium)
+        ExpressiveSectionCard(tr(lang, "Что нового в v7.2", "Що нового в v7.2", "What's new in v7.2")) {
+            Text(tr(lang, "• Анимированная нижняя панель + свайп только по ней", "• Анімована нижня панель + свайп лише по ній", "• Animated bottom bar + horizontal swipe on bar"), style = MaterialTheme.typography.bodyMedium)
+            Text(tr(lang, "• Нижняя панель теперь видна и на экране плеера", "• Нижня панель тепер є і на екрані плеєра", "• Bottom nav bar now visible inside full player"), style = MaterialTheme.typography.bodyMedium)
+            Text(tr(lang, "• Жидкое расплывание при свайпе вниз и мягкое удаление лайка", "• Рідке розпливання при свайпі вниз і м’яке зняття лайку", "• Liquid collapse dissolve & gentle unfavorite animation"), style = MaterialTheme.typography.bodyMedium)
+            Text(tr(lang, "• Сортировка «Недавно добавлены» и полный украинский перевод", "• Сортування «Нещодавно додані» та повний український переклад", "• Recently added sort & complete Ukrainian localization"), style = MaterialTheme.typography.bodyMedium)
         }
 
-        ExpressiveSectionCard("Пометка о BETA") {
+        ExpressiveSectionCard(tr(lang, "Пометка о BETA", "Примітка про BETA", "BETA Note")) {
             Text(
-                text = "Профили AAudio, OpenSL ES и USB Direct помечены как BETA — они переключают профиль интерфейса и готовятся к подключению нативного C++ аудиомодуля.",
+                text = tr(
+                    lang,
+                    "Профили AAudio, OpenSL ES и USB Direct помечены как BETA — они переключают профиль интерфейса и готовятся к подключению нативного C++ аудиомодуля.",
+                    "Профілі AAudio, OpenSL ES і USB Direct позначені як BETA — вони перемикають профіль інтерфейсу та готуються до підключення нативного C++ аудіомодуля.",
+                    "AAudio, OpenSL ES, and USB Direct are marked BETA — they prepare UI profiles for a future native C++ audio engine."
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
