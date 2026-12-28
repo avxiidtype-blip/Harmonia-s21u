@@ -40,7 +40,11 @@ import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.SkipNext
+import androidx.compose.material.icons.rounded.SkipPrevious
 import androidx.compose.material.icons.rounded.Speaker
+import androidx.compose.material.icons.rounded.Widgets
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -91,6 +95,11 @@ fun SettingsScreen(
     bottomBalance: Float,
     eqBands: List<EqBand>,
     fftBars: FloatArray,
+    widgetStyle: String,
+    widgetOpacity: Float,
+    widgetCorner: Float,
+    widgetShowProg: Boolean,
+    widgetShowArtist: Boolean,
     onThemeChange: (AppThemeMode) -> Unit,
     onAccentChange: (Int) -> Unit,
     onPlayerStyleChange: (PlayerStyle) -> Unit,
@@ -106,7 +115,13 @@ fun SettingsScreen(
     onBalanceChange: (Float, Float) -> Unit,
     onEqBandChange: (Int, Float) -> Unit,
     onEqPreset: (List<EqBand>) -> Unit,
-    onRequestMic: () -> Unit
+    onRequestMic: () -> Unit,
+    onWidgetStyleChange: (String) -> Unit,
+    onWidgetOpacityChange: (Float) -> Unit,
+    onWidgetCornerChange: (Float) -> Unit,
+    onWidgetShowProgChange: (Boolean) -> Unit,
+    onWidgetShowArtistChange: (Boolean) -> Unit,
+    onRefreshWidget: () -> Unit
 ) {
     val accent = accentSwatches[accentIndex]
 
@@ -139,6 +154,105 @@ fun SettingsScreen(
                     SettingsHubCard(Icons.Rounded.Speaker, tr(lang, "Устройство и вывод", "Пристрій і вивід", "Device & Output"), tr(lang, "Galaxy S21 Ultra • виброотклик и движки BETA", "Galaxy S21 Ultra • вібровідгук і рушії BETA", "Galaxy S21 Ultra • haptics & BETA engines"), if (warmBassEnabled) "WARM" else null) { onNavigate(SettingsSubpage.DEVICE_OUTPUT) }
                     SettingsHubCard(Icons.Rounded.Palette, tr(lang, "Внешний вид", "Зовнішній вигляд", "Appearance"), tr(lang, "Тема, акценты, стиль плеера, кнопок и дорожки", "Тема, акценти, стиль плеєра, кнопок і доріжки", "Theme, accents, player, buttons & seekbar")) { onNavigate(SettingsSubpage.APPEARANCE) }
                     SettingsHubCard(Icons.Rounded.AutoAwesome, tr(lang, "Анимации и физика", "Анімації і фізика", "Animations & Physics"), tr(lang, "Матовость, зернистость, блюр и волна", "Матовість, зернистість, блюр і хвиля", "Matte grain, blur & liquid wave")) { onNavigate(SettingsSubpage.ANIMATIONS) }
+                    SettingsHubCard(Icons.Rounded.Widgets, tr(lang, "Виджет", "Віджет", "Widget"), tr(lang, "Адаптивный Music 11 (2×2 / 4×1 / 4×2)", "Адаптивний Music 11 (2×2 / 4×1 / 4×2)", "Adaptive Music 11 (2×2 / 4×1 / 4×2)"), "NEW") { onNavigate(SettingsSubpage.WIDGET) }
+                }
+
+                SettingsSubpage.WIDGET -> {
+                    // Live interactive Music 11 widget preview
+                    ExpressiveSectionCard(tr(lang, "Предпросмотр Music 11", "Попередній перегляд Music 11", "Music 11 Preview")) {
+                        val previewBg = when (widgetStyle) {
+                            "accent" -> accent.copy(alpha = widgetOpacity)
+                            "cover" -> Color(0xFF1F2937).copy(alpha = widgetOpacity)
+                            else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = widgetOpacity)
+                        }
+                        val onPrev = if (widgetStyle == "accent" || widgetStyle == "cover") Color.White else MaterialTheme.colorScheme.onSurface
+                        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                            Surface(
+                                shape = RoundedCornerShape(widgetCorner.dp),
+                                color = previewBg,
+                                modifier = Modifier.size(width = 210.dp, height = 190.dp)
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxSize().padding(18.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                        Text("Not Like Us", style = MaterialTheme.typography.titleMedium, color = onPrev, maxLines = 1)
+                                        if (widgetShowArtist) {
+                                            Text("Kendrick Lamar", style = MaterialTheme.typography.bodySmall, color = onPrev.copy(0.7f), maxLines = 1)
+                                        }
+                                    }
+                                    Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Icon(Icons.Rounded.SkipPrevious, null, tint = onPrev, modifier = Modifier.size(26.dp))
+                                        Box(
+                                            modifier = Modifier.size(48.dp).clip(CircleShape).background(if (widgetStyle == "accent" || widgetStyle == "cover") Color.White else accent),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Icon(Icons.Rounded.PlayArrow, null, tint = if (widgetStyle == "accent" || widgetStyle == "cover") Color.Black else MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(28.dp))
+                                        }
+                                        Icon(Icons.Rounded.SkipNext, null, tint = onPrev, modifier = Modifier.size(26.dp))
+                                    }
+                                    if (widgetShowProg) {
+                                        Canvas(modifier = Modifier.fillMaxWidth().height(18.dp)) {
+                                            val fill = if (widgetStyle == "accent" || widgetStyle == "cover") Color.White else accent
+                                            drawRoundRect(fill.copy(0.28f), size = size, cornerRadius = CornerRadius(size.height / 2f, size.height / 2f))
+                                            drawRoundRect(fill, size = Size(size.width * 0.42f, size.height), cornerRadius = CornerRadius(size.height / 2f, size.height / 2f))
+                                        }
+                                    } else {
+                                        Spacer(Modifier.height(6.dp))
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    ExpressiveSectionCard(tr(lang, "Стиль и форма", "Стиль і форма", "Style & Shape")) {
+                        SegmentedChoiceRow(
+                            items = listOf(
+                                "music11" to tr(lang, "Тема", "Тема", "Theme"),
+                                "cover" to tr(lang, "Обложка", "Обкладинка", "Cover"),
+                                "accent" to tr(lang, "Градиент", "Градієнт", "Gradient")
+                            ),
+                            selected = widgetStyle,
+                            accent = accent,
+                            onSelect = onWidgetStyleChange
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(tr(lang, "Прозрачность / матовость", "Прозорість / матовість", "Opacity / frosted"), style = MaterialTheme.typography.titleSmall)
+                            Text("${(widgetOpacity * 100).roundToInt()}%", style = MaterialTheme.typography.labelLarge, color = accent)
+                        }
+                        M3ExpressiveSlider(widgetOpacity, 0.25f..1f, accent, onWidgetOpacityChange)
+                        Spacer(Modifier.height(6.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Text(tr(lang, "Скругление углов", "Заокруглення кутів", "Corner radius"), style = MaterialTheme.typography.titleSmall)
+                            Text("${widgetCorner.roundToInt()} dp", style = MaterialTheme.typography.labelLarge, color = accent)
+                        }
+                        M3ExpressiveSlider(widgetCorner, 10f..44f, accent, onWidgetCornerChange)
+                    }
+
+                    ExpressiveSectionCard(tr(lang, "Элементы виджета", "Елементи віджета", "Widget Elements")) {
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text(tr(lang, "Показывать артиста", "Показувати виконавця", "Show artist"), style = MaterialTheme.typography.titleSmall)
+                            Switch(checked = widgetShowArtist, onCheckedChange = onWidgetShowArtistChange, colors = SwitchDefaults.colors(checkedTrackColor = accent))
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Text(tr(lang, "Полоса прогресса", "Смуга прогресу", "Progress bar"), style = MaterialTheme.typography.titleSmall)
+                            Switch(checked = widgetShowProg, onCheckedChange = onWidgetShowProgChange, colors = SwitchDefaults.colors(checkedTrackColor = accent))
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Button(onClick = onRefreshWidget, shape = CircleShape, colors = ButtonDefaults.buttonColors(containerColor = accent), modifier = Modifier.fillMaxWidth().height(48.dp)) {
+                            Text(tr(lang, "Обновить виджет на экране", "Оновити віджет на екрані", "Refresh home widget"), color = MaterialTheme.colorScheme.onPrimary)
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            tr(lang, "Добавляется с рабочего стола → Виджеты → Harmonia. Можно растягивать сетку (2×2, 4×1, 4×2).", "Додається з робочого столу → Віджети → Harmonia. Можна розтягувати сітку (2×2, 4×1, 4×2).", "Add from Home Screen → Widgets → Harmonia. Resizable (2×2, 4×1, 4×2)."),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                 }
 
                 SettingsSubpage.AUDIO_EQ -> {
