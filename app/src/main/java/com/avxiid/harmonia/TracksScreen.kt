@@ -16,6 +16,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -84,9 +85,6 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import kotlin.random.Random
 
-/**
- * Lightweight zero-GPU procedural film-grain overlay cached once per app run.
- */
 @Composable
 fun Modifier.matteGrainOverlay(intensity: Float, tintColor: Color): Modifier {
     val points = remember {
@@ -309,23 +307,31 @@ fun TracksScreen(
                                 Surface(shape = CircleShape, color = if (track.qualityLabel == "LOSSLESS") accent.copy(0.22f) else MaterialTheme.colorScheme.surfaceVariant) {
                                     Text("${track.extension} · ${track.qualityLabel}", style = MaterialTheme.typography.labelSmall, color = if (track.qualityLabel == "LOSSLESS") accent else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
                                 }
-                                Spacer(Modifier.height(4.dp))
-                                // Local per-row heart pop/exhale (NO screen-fixed wave in the list!)
-                                Icon(
-                                    imageVector = if (isFav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                                    contentDescription = null,
-                                    tint = if (isFav) accent else MaterialTheme.colorScheme.onSurfaceVariant.copy(0.6f),
+                                Spacer(Modifier.height(2.dp))
+                                // Strictly circular click target — ZERO square ripple!
+                                Box(
                                     modifier = Modifier
-                                        .size(20.dp)
-                                        .scale(heartPop.value)
-                                        .clickable {
+                                        .size(30.dp)
+                                        .clip(CircleShape)
+                                        .clickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null
+                                        ) {
                                             onToggleFavorite(track)
                                             scope.launch {
                                                 heartPop.animateTo(if (!isFav) 1.32f else 0.72f, tween(130))
                                                 heartPop.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 420f))
                                             }
-                                        }
-                                )
+                                        },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = if (isFav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                        contentDescription = null,
+                                        tint = if (isFav) accent else MaterialTheme.colorScheme.onSurfaceVariant.copy(0.6f),
+                                        modifier = Modifier.size(20.dp).scale(heartPop.value)
+                                    )
+                                }
                             }
                         }
                     }
