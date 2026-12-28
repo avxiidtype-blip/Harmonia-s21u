@@ -33,8 +33,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 
 /**
- * Exact matte slate One UI style Galaxy S21 Ultra back + front pair
- * matching the approved reference (151641.jpg).
+ * Clean One UI style Galaxy S21 Ultra back + front pair
+ * closely matching the approved reference (photo 5 / 151641.jpg).
  */
 @Composable
 fun S21UltraPairSilhouette(
@@ -44,81 +44,96 @@ fun S21UltraPairSilhouette(
 ) {
     Row(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(26.dp),
+        horizontalArrangement = Arrangement.spacedBy(32.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // Back panel (matte slate gray + Contour Cut island + 3 equal rings + periscope + laser AF/flash/3x)
-        Canvas(modifier = Modifier.size(width = 76.dp, height = 148.dp)) {
+        // Back panel: slim slate gray body + flush top-left Contour Cut island
+        Canvas(modifier = Modifier.size(width = 66.dp, height = 134.dp)) {
             val w = size.width
             val h = size.height
+            // Body
             drawRoundRect(
-                color = Color(0xFF7B8794),
+                color = Color(0xFF7D8A99),
                 topLeft = Offset.Zero,
                 size = Size(w, h),
-                cornerRadius = CornerRadius(14f, 14f)
-            )
-            // Contour Cut island (~45% width x ~34% height)
-            val iw = w * 0.45f
-            val ih = h * 0.34f
-            drawRoundRect(
-                color = Color(0xFF52606D),
-                topLeft = Offset(w * 0.04f, h * 0.025f),
-                size = Size(iw, ih),
                 cornerRadius = CornerRadius(10f, 10f)
             )
-            val cx = w * 0.195f
-            val r = w * 0.088f
-            listOf(0.105f, 0.195f, 0.285f).forEachIndexed { idx, fy ->
-                drawCircle(Color(0xFF1F2933), radius = r, center = Offset(cx, h * fy))
+            // Flush Contour Cut island anchored directly at top-left (no gap!)
+            val iw = w * 0.44f
+            val ih = h * 0.31f
+            drawRoundRect(
+                color = Color(0xFF5A6775),
+                topLeft = Offset.Zero,
+                size = Size(iw, ih),
+                cornerRadius = CornerRadius(9f, 9f)
+            )
+            // Square off top-left, top-right, bottom-left corners flush with the phone edge
+            drawRect(color = Color(0xFF5A6775), topLeft = Offset.Zero, size = Size(iw * 0.55f, ih * 0.45f))
+            drawRect(color = Color(0xFF5A6775), topLeft = Offset(0f, ih * 0.55f), size = Size(iw * 0.35f, ih * 0.45f))
+            // Keep outer phone top-left corner softly rounded via thin body outline stroke later
+
+            // 3 spaced-out equal camera rings on the left
+            val cx = w * 0.145f
+            val r = w * 0.068f
+            listOf(0.078f, 0.165f, 0.252f).forEachIndexed { idx, fy ->
+                drawCircle(Color(0xFF1E2630), radius = r, center = Offset(cx, h * fy))
                 if (idx == 2) {
                     drawRoundRect(
-                        color = Color(0xFF3E4C59),
-                        topLeft = Offset(cx - r * 0.56f, h * fy - r * 0.42f),
-                        size = Size(r * 1.12f, r * 0.84f),
-                        cornerRadius = CornerRadius(2.5f, 2.5f)
+                        color = Color(0xFF394552),
+                        topLeft = Offset(cx - r * 0.52f, h * fy - r * 0.38f),
+                        size = Size(r * 1.04f, r * 0.76f),
+                        cornerRadius = CornerRadius(2f, 2f)
                     )
+                } else {
+                    drawCircle(Color(0xFF2B3642), radius = r * 0.45f, center = Offset(cx, h * fy))
                 }
             }
-            // Laser AF, LED Flash, 3x telephoto aligned with middle 108MP ring
-            val rx = w * 0.385f
-            drawCircle(Color(0xFF1F2933), radius = w * 0.032f, center = Offset(rx, h * 0.105f))
-            drawCircle(Color(0xFFCBD2D9), radius = w * 0.026f, center = Offset(rx, h * 0.15f))
-            drawCircle(Color(0xFF1F2933), radius = w * 0.044f, center = Offset(rx, h * 0.195f))
+            // Right micro column: Laser AF, Flash, 3x telephoto
+            val rx = w * 0.335f
+            drawCircle(Color(0xFF1E2630), radius = w * 0.024f, center = Offset(rx, h * 0.078f))
+            drawCircle(Color(0xFFCBD5E1), radius = w * 0.020f, center = Offset(rx, h * 0.122f))
+            drawCircle(Color(0xFF1E2630), radius = w * 0.036f, center = Offset(rx, h * 0.165f))
+            drawRoundRect(
+                color = Color(0xFF5A6775),
+                topLeft = Offset.Zero,
+                size = Size(w, h),
+                cornerRadius = CornerRadius(10f, 10f),
+                style = Stroke(width = 1.2f)
+            )
         }
 
-        // Front panel (cool light gray + centered punch-hole + subtle stereo arcs)
-        Canvas(modifier = Modifier.size(width = 76.dp, height = 166.dp)) {
+        // Front panel: cool light slate screen + centered punch-hole + delicate stereo arcs
+        Canvas(modifier = Modifier.size(width = 66.dp, height = 152.dp)) {
             val w = size.width
             val h = size.height
-            val bodyTop = h * 0.055f
-            val bodyH = h * 0.89f
+            val bodyTop = h * 0.058f
+            val bodyH = h * 0.884f
             drawRoundRect(
-                color = Color(0xFFDCE1E7),
+                color = Color(0xFFDCE2E8),
                 topLeft = Offset(0f, bodyTop),
                 size = Size(w, bodyH),
-                cornerRadius = CornerRadius(14f, 14f)
+                cornerRadius = CornerRadius(10f, 10f)
             )
             drawRoundRect(
-                color = Color(0xFF9AA5B1),
+                color = Color(0xFFA0ACB8),
                 topLeft = Offset(0f, bodyTop),
                 size = Size(w, bodyH),
-                cornerRadius = CornerRadius(14f, 14f),
-                style = Stroke(width = 2.5f)
+                cornerRadius = CornerRadius(10f, 10f),
+                style = Stroke(width = 2.2f)
             )
-            // Punch-hole selfie camera
-            drawCircle(Color(0xFF9AA5B1), radius = w * 0.04f, center = Offset(w * 0.5f, bodyTop + bodyH * 0.055f))
+            drawCircle(Color(0xFF9AA7B4), radius = w * 0.036f, center = Offset(w * 0.5f, bodyTop + bodyH * 0.052f))
 
             if (showStereoArcs) {
                 val topArc = Path().apply {
-                    moveTo(w * 0.22f, bodyTop - 10f)
-                    quadraticBezierTo(w * 0.5f, bodyTop - 22f, w * 0.78f, bodyTop - 10f)
+                    moveTo(w * 0.22f, bodyTop - 9f)
+                    quadraticBezierTo(w * 0.5f, bodyTop - 20f, w * 0.78f, bodyTop - 9f)
                 }
                 val botArc = Path().apply {
-                    moveTo(w * 0.22f, bodyTop + bodyH + 10f)
-                    quadraticBezierTo(w * 0.5f, bodyTop + bodyH + 22f, w * 0.78f, bodyTop + bodyH + 10f)
+                    moveTo(w * 0.22f, bodyTop + bodyH + 9f)
+                    quadraticBezierTo(w * 0.5f, bodyTop + bodyH + 20f, w * 0.78f, bodyTop + bodyH + 9f)
                 }
-                drawPath(topArc, color = accent, style = Stroke(width = 4f, cap = StrokeCap.Round))
-                drawPath(botArc, color = accent, style = Stroke(width = 4f, cap = StrokeCap.Round))
+                drawPath(topArc, color = accent.copy(alpha = 0.85f), style = Stroke(width = 3.2f, cap = StrokeCap.Round))
+                drawPath(botArc, color = accent.copy(alpha = 0.85f), style = Stroke(width = 3.2f, cap = StrokeCap.Round))
             }
         }
     }
@@ -145,20 +160,20 @@ fun InfoScreen(
             .padding(horizontal = 16.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        // Hero card matching 151641.jpg!
+        // Soft airy lavender hero card matching photo 5 (alpha = 0.14f!)
         Surface(
             shape = RoundedCornerShape(30.dp),
-            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+            color = accent.copy(alpha = 0.12f),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 22.dp),
+                    .padding(horizontal = 20.dp, vertical = 26.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 S21UltraPairSilhouette(accent = accent, showStereoArcs = true)
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(18.dp))
                 Text(
                     text = "Harmonia for S21U",
                     style = MaterialTheme.typography.displaySmall,
@@ -175,18 +190,18 @@ fun InfoScreen(
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "${tr(lang, "Полностью бесплатный", "Повністю безкоштовний", "Completely free")} • v7.3",
+                    text = "${tr(lang, "Полностью бесплатный", "Повністю безкоштовний", "Completely free")} • v7.5",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.Center
                 )
-                Spacer(Modifier.height(14.dp))
+                Spacer(Modifier.height(16.dp))
                 Button(
                     onClick = onOpenInstagram,
                     shape = CircleShape,
                     modifier = Modifier.height(46.dp)
                 ) {
-                    Text("Instagram @avxiid", modifier = Modifier.padding(horizontal = 14.dp))
+                    Text("Instagram @avxiid", modifier = Modifier.padding(horizontal = 16.dp))
                 }
             }
         }
@@ -197,11 +212,7 @@ fun InfoScreen(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
-                Text(
-                    text = tr(lang, "О проекте", "Про проєкт", "About"),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+                Text(tr(lang, "О проекте", "Про проєкт", "About"), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = tr(
@@ -222,16 +233,12 @@ fun InfoScreen(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
-                Text(
-                    text = tr(lang, "Что нового в v7.3", "Що нового в v7.3", "What's new in v7.3"),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+                Text(tr(lang, "Что нового в v7.5", "Що нового в v7.5", "What's new in v7.5"), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                 Spacer(Modifier.height(8.dp))
-                Text(tr(lang, "• Код разделён на удобные файлы по экранам", "• Код розділено на зручні файли по екранах", "• Split into clean screen files"), style = MaterialTheme.typography.bodyMedium)
-                Text(tr(lang, "• Очередь первого трека, настоящие Repeat/Shuffle и сохранение EQ", "• Черга першого треку, справжні Repeat/Shuffle і збереження EQ", "• First-track queue, real Repeat/Shuffle & saved EQ"), style = MaterialTheme.typography.bodyMedium)
-                Text(tr(lang, "• Профили S21 Ultra, Redmi Buds 5 Pro и Edifier связаны с EQ", "• Профілі S21 Ultra, Redmi Buds 5 Pro і Edifier зв’язані з EQ", "• Device profiles linked to EQ presets"), style = MaterialTheme.typography.bodyMedium)
-                Text(tr(lang, "• Точный силуэт S21 Ultra, сохранение скролла и плавный откат лайка", "• Точний силует S21 Ultra, збереження скролу та плавний відкат лайку", "• Exact S21 Ultra vector, preserved scroll & smooth unfavorite"), style = MaterialTheme.typography.bodyMedium)
+                Text(tr(lang, "• Матовое размытие и зернистость на шапке и мини-плеере", "• Матове розмиття і зернистість на шапці та міні-плеєрі", "• Matte frosted grain overlay on header & mini-player"), style = MaterialTheme.typography.bodyMedium)
+                Text(tr(lang, "• Лёгкий спектр (по умолчанию Выкл, без лагов)", "• Легкий спектр (за замовчуванням Вимк, без лагів)", "• Lightweight spectrum (defaults to Off, lag-free)"), style = MaterialTheme.typography.bodyMedium)
+                Text(tr(lang, "• Волна и импульс паузы — только на главном плеере", "• Хвиля та імпульс паузи — лише на головному плеєрі", "• Liquid wave & pause impulse isolated to full player"), style = MaterialTheme.typography.bodyMedium)
+                Text(tr(lang, "• Растяжение кнопок Next/Prev и мягкая смена обложки", "• Розтягнення кнопок Next/Prev і м’яка зміна обкладинки", "• M3 stretch on Next/Prev & soft cover crossfade"), style = MaterialTheme.typography.bodyMedium)
             }
         }
 
@@ -241,11 +248,7 @@ fun InfoScreen(
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(modifier = Modifier.padding(16.dp)) {
-                Text(
-                    text = tr(lang, "Пометка о BETA", "Примітка про BETA", "BETA Note"),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
+                Text(tr(lang, "Пометка о BETA", "Примітка про BETA", "BETA Note"), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                 Spacer(Modifier.height(6.dp))
                 Text(
                     text = tr(
