@@ -24,12 +24,16 @@ class PlaybackService : MediaSessionService() {
             .setHandleAudioBecomingNoisy(true)
             .build()
 
-        // Publish real ExoPlayer audioSessionId immediately
         HarmoniaAudioHub.updateSessionId(player.audioSessionId)
 
         player.addListener(object : Player.Listener {
             override fun onAudioSessionIdChanged(audioSessionId: Int) {
                 HarmoniaAudioHub.updateSessionId(audioSessionId)
+            }
+
+            override fun onIsPlayingChanged(isPlaying: Boolean) {
+                HarmoniaWidgetState.isPlaying = isPlaying
+                HarmoniaWidget.refreshAll(this@PlaybackService)
             }
         })
 
@@ -46,6 +50,26 @@ class PlaybackService : MediaSessionService() {
         mediaSession = MediaSession.Builder(this, player)
             .setSessionActivity(sessionActivity)
             .build()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val player = mediaSession?.player
+        if (player != null && intent?.action != null) {
+            when (intent.action) {
+                HarmoniaWidgetState.ACTION_PREV -> {
+                    if (player.mediaItemCount > 0) player.seekToPreviousMediaItem()
+                }
+                HarmoniaWidgetState.ACTION_PLAY -> {
+                    if (player.isPlaying) player.pause() else player.play()
+                }
+                HarmoniaWidgetState.ACTION_NEXT -> {
+                    if (player.mediaItemCount > 0) player.seekToNextMediaItem()
+                }
+            }
+            HarmoniaWidgetState.isPlaying = player.isPlaying
+            HarmoniaWidget.refreshAll(this)
+        }
+        return super.onStartCommand(intent, flags, startId)
     }
 
     override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? {
