@@ -98,6 +98,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.sin
 
+// Smooth fade-in AND fade-out at both ends (0.0 and 1.0) so reverse unfavorite NEVER snaps!
 private const val LIQUID_WAVE_AGSL = """
 uniform shader content;
 uniform float2 resolution;
@@ -115,13 +116,14 @@ half4 main(float2 fragCoord) {
     float ringWidth = 0.11;
     float delta = dist - radius;
     float wave = exp(-(delta * delta) / (ringWidth * ringWidth));
-    float env = (1.0 - progress) * wave * strength;
+    float edgeFade = smoothstep(0.0, 0.24, progress) * (1.0 - smoothstep(0.76, 1.0, progress));
+    float env = edgeFade * wave * strength;
     float ripple = sin(delta * 20.0) * env;
     float2 offset = normalize(dir + float2(0.0001, 0.0001)) * ripple * resolution.y * 0.015;
     float2 sampleCoord = clamp(fragCoord + offset, float2(0.0), resolution);
     float b = env * 2.6;
     half4 c0 = content.eval(sampleCoord);
-    if (b < 0.12) return c0;
+    if (b < 0.10) return c0;
     half4 c1 = content.eval(clamp(sampleCoord + float2(b, 0.0), float2(0.0), resolution));
     half4 c2 = content.eval(clamp(sampleCoord - float2(b, 0.0), float2(0.0), resolution));
     half4 c3 = content.eval(clamp(sampleCoord + float2(0.0, b), float2(0.0), resolution));
@@ -131,8 +133,14 @@ half4 main(float2 fragCoord) {
 """
 
 private val AccentSwatches = listOf(
-    Color(0xFF7C3AED), Color(0xFF38BDF8), Color(0xFF34D399),
-    Color(0xFFF59E0B), Color(0xFFEC4899), Color(0xFFFB7185), Color(0xFF22D3EE)
+    Color(0xFF7C3AED), // Violet
+    Color(0xFF38BDF8), // Sky
+    Color(0xFF34D399), // Mint
+    Color(0xFFF59E0B), // Amber
+    Color(0xFFEC4899), // Pink
+    Color(0xFFFB7185), // Coral
+    Color(0xFF22D3EE), // Cyan
+    Color(0xFF94A3B8)  // Monochrome placeholder (adapts to pure white on dark / pure black on light!)
 )
 
 private val HarmoniaTypography = Typography(
@@ -217,11 +225,73 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
+private fun resolveAccent(mode: AppThemeMode, index: Int): Color {
+    if (index == AccentSwatches.lastIndex) {
+        // Pure monochrome: white on dark themes, deep black on light/sepia themes
+        return when (mode) {
+            AppThemeMode.OLED, AppThemeMode.TONAL -> Color(0xFFFFFFFF)
+            AppThemeMode.LIGHT, AppThemeMode.SEPIA -> Color(0xFF141416)
+        }
+    }
+    return AccentSwatches[index]
+}
+
+@Composable
 private fun buildColorScheme(mode: AppThemeMode, accent: Color) = when (mode) {
-    AppThemeMode.OLED -> darkColorScheme(primary = accent, onPrimary = Color.White, primaryContainer = accent.copy(0.24f), onPrimaryContainer = Color(0xFFF3EEFF), background = Color.Black, onBackground = Color(0xFFF8F7FC), surface = Color(0xFF0B0A10), onSurface = Color(0xFFF8F7FC), surfaceVariant = Color(0xFF171521), onSurfaceVariant = Color(0xFFBDB8CC))
-    AppThemeMode.TONAL -> darkColorScheme(primary = accent, onPrimary = Color.White, primaryContainer = accent.copy(0.28f), onPrimaryContainer = Color(0xFFF5F1FF), background = Color(0xFF13111C), onBackground = Color(0xFFF6F4FC), surface = Color(0xFF1B1826), onSurface = Color(0xFFF6F4FC), surfaceVariant = Color(0xFF262235), onSurfaceVariant = Color(0xFFC2BCD4))
-    AppThemeMode.LIGHT -> lightColorScheme(primary = accent, onPrimary = Color.White, primaryContainer = accent.copy(0.16f), onPrimaryContainer = Color(0xFF26124A), background = Color(0xFFF7F5FB), onBackground = Color(0xFF14111E), surface = Color.White, onSurface = Color(0xFF14111E), surfaceVariant = Color(0xFFECE7F4), onSurfaceVariant = Color(0xFF564F68))
-    AppThemeMode.SEPIA -> lightColorScheme(primary = accent, onPrimary = Color.White, primaryContainer = accent.copy(0.18f), onPrimaryContainer = Color(0xFF2D1A12), background = Color(0xFFF6EFE4), onBackground = Color(0xFF221813), surface = Color(0xFFFFFAF2), onSurface = Color(0xFF221813), surfaceVariant = Color(0xFFEBE0CE), onSurfaceVariant = Color(0xFF6B5A4E))
+    AppThemeMode.OLED -> {
+        val isMonoWhite = accent == Color(0xFFFFFFFF)
+        darkColorScheme(
+            primary = accent,
+            onPrimary = if (isMonoWhite) Color.Black else Color.White,
+            primaryContainer = accent.copy(if (isMonoWhite) 0.16f else 0.24f),
+            onPrimaryContainer = Color(0xFFF8F7FC),
+            background = Color.Black,
+            onBackground = Color(0xFFF8F7FC),
+            surface = Color(0xFF0B0A10),
+            onSurface = Color(0xFFF8F7FC),
+            surfaceVariant = Color(0xFF171521),
+            onSurfaceVariant = Color(0xFFBDB8CC)
+        )
+    }
+    AppThemeMode.TONAL -> {
+        val isMonoWhite = accent == Color(0xFFFFFFFF)
+        darkColorScheme(
+            primary = accent,
+            onPrimary = if (isMonoWhite) Color.Black else Color.White,
+            primaryContainer = accent.copy(if (isMonoWhite) 0.18f else 0.28f),
+            onPrimaryContainer = Color(0xFFF6F4FC),
+            background = Color(0xFF13111C),
+            onBackground = Color(0xFFF6F4FC),
+            surface = Color(0xFF1B1826),
+            onSurface = Color(0xFFF6F4FC),
+            surfaceVariant = Color(0xFF262235),
+            onSurfaceVariant = Color(0xFFC2BCD4)
+        )
+    }
+    AppThemeMode.LIGHT -> lightColorScheme(
+        primary = accent,
+        onPrimary = Color.White,
+        primaryContainer = accent.copy(0.14f),
+        onPrimaryContainer = Color(0xFF14111E),
+        background = Color(0xFFF7F5FB),
+        onBackground = Color(0xFF14111E),
+        surface = Color.White,
+        onSurface = Color(0xFF14111E),
+        surfaceVariant = Color(0xFFECE7F4),
+        onSurfaceVariant = Color(0xFF564F68)
+    )
+    AppThemeMode.SEPIA -> lightColorScheme(
+        primary = accent,
+        onPrimary = Color.White,
+        primaryContainer = accent.copy(0.16f),
+        onPrimaryContainer = Color(0xFF221813),
+        background = Color(0xFFF6EFE4),
+        onBackground = Color(0xFF221813),
+        surface = Color(0xFFFFFAF2),
+        onSurface = Color(0xFF221813),
+        surfaceVariant = Color(0xFFEBE0CE),
+        onSurfaceVariant = Color(0xFF6B5A4E)
+    )
 }
 
 @Composable
@@ -257,7 +327,6 @@ fun HarmoniaRootApp() {
     var isPlayerExpanded by remember { mutableStateOf(false) }
     val sheetProgress = remember { Animatable(0f) }
 
-    // Hoisted scroll states so returning from Player/Tabs keeps exact scroll position!
     val tracksListState = rememberLazyListState()
     val favsListState = rememberLazyListState()
 
@@ -300,7 +369,6 @@ fun HarmoniaRootApp() {
         if (granted) HarmoniaAudioHub.startVisualizer(true)
     }
 
-    // Only request storage + notifications on launch; RECORD_AUDIO is requested on demand!
     LaunchedEffect(Unit) {
         val needed = mutableListOf<String>()
         val audioKey = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
@@ -311,7 +379,6 @@ fun HarmoniaRootApp() {
         if (needed.isNotEmpty()) audioPermLauncher.launch(needed.toTypedArray())
     }
 
-    // Scan library on Dispatchers.IO (no main-thread jank!)
     LaunchedEffect(hasAudioPerm) {
         if (hasAudioPerm) {
             val found = HarmoniaMediaScanner.scanTracksAsync(context)
@@ -329,7 +396,6 @@ fun HarmoniaRootApp() {
         onDispose { MediaController.releaseFuture(future) }
     }
 
-    // Preload real queue into ExoPlayer as soon as both controller and tracks exist!
     LaunchedEffect(controller, tracks.size) {
         val mc = controller ?: return@LaunchedEffect
         if (tracks.isNotEmpty() && mc.mediaItemCount == 0) {
@@ -382,7 +448,6 @@ fun HarmoniaRootApp() {
         if (hasMicPerm && isPlaying) HarmoniaAudioHub.startVisualizer(true)
     }
 
-    // Lazy single-track waveform extraction (fast, cached on disk!)
     LaunchedEffect(currentTrack?.id) {
         val t = currentTrack ?: return@LaunchedEffect
         currentBitmap = HarmoniaMediaScanner.loadAlbumArt(context, t)
@@ -467,7 +532,7 @@ fun HarmoniaRootApp() {
         }
     }
 
-    // Smooth extended Favorite liquid wave + non-truncated unfavorite exhale (920 ms!)
+    // Silky smooth Favorite wave + zero-cutoff reverse unfavorite exhale (1250 ms!)
     val liquidWave = remember { Animatable(0f) }
     var liquidActive by remember { mutableStateOf(false) }
     var liquidRemoving by remember { mutableStateOf(false) }
@@ -483,12 +548,12 @@ fun HarmoniaRootApp() {
             liquidRemoving = !adding
             liquidActive = true
             if (adding) {
-                liquidWave.snapTo(0.02f)
-                liquidWave.animateTo(1f, tween(760, easing = FastOutSlowInEasing))
+                liquidWave.snapTo(0f)
+                liquidWave.animateTo(1f, tween(820, easing = FastOutSlowInEasing))
             } else {
                 lastRemovedPulse++
-                liquidWave.snapTo(0.75f)
-                liquidWave.animateTo(0.01f, tween(920, easing = FastOutSlowInEasing))
+                liquidWave.snapTo(1f)
+                liquidWave.animateTo(0f, tween(1250, easing = FastOutSlowInEasing))
             }
             liquidActive = false
             liquidWave.snapTo(0f)
@@ -528,7 +593,13 @@ fun HarmoniaRootApp() {
         }
     }
 
-    val accent = AccentSwatches[accentIndex]
+    val accent = resolveAccent(themeMode, accentIndex)
+    val dynamicSwatches = AccentSwatches.dropLast(1) + listOf(
+        when (themeMode) {
+            AppThemeMode.OLED, AppThemeMode.TONAL -> Color(0xFFFFFFFF)
+            AppThemeMode.LIGHT, AppThemeMode.SEPIA -> Color(0xFF141416)
+        }
+    )
     val colors = buildColorScheme(themeMode, accent)
     val friendlyDevice = remember { resolveFriendlyDeviceName(Build.MODEL) }
     val bassEnergy by HarmoniaAudioHub.bassEnergy.collectAsState()
@@ -555,7 +626,7 @@ fun HarmoniaRootApp() {
                         agslShader.setFloatUniform("resolution", size.width, size.height)
                         agslShader.setFloatUniform("center", 0.84f, 0.56f)
                         agslShader.setFloatUniform("progress", liquidWave.value)
-                        agslShader.setFloatUniform("strength", (if (liquidRemoving) 0.48f else 0.78f) * (blurIntensity / 22f).coerceIn(0.4f, 1.25f))
+                        agslShader.setFloatUniform("strength", (if (liquidRemoving) 0.52f else 0.78f) * (blurIntensity / 22f).coerceIn(0.4f, 1.25f))
                         agslShader.setFloatUniform("radiusScale", 0.58f)
                         renderEffect = RenderEffect.createRuntimeShaderEffect(agslShader, "content").asComposeRenderEffect()
                     } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -584,7 +655,6 @@ fun HarmoniaRootApp() {
             }
 
             Column(modifier = Modifier.fillMaxSize().statusBarsPadding()) {
-                // Header
                 Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     Box(modifier = Modifier.size(44.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
                         Icon(Icons.Rounded.GraphicEq, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.dp))
@@ -647,7 +717,7 @@ fun HarmoniaRootApp() {
                                 lang = lang,
                                 themeMode = themeMode,
                                 accentIndex = accentIndex,
-                                accentSwatches = AccentSwatches,
+                                accentSwatches = dynamicSwatches,
                                 playerStyle = playerStyle,
                                 buttonStyle = buttonStyle,
                                 seekbarStyle = seekbarStyle,
