@@ -72,6 +72,15 @@ enum class OutputProfile(
     USB_DIRECT("usb", "USB Direct DAC", "Bit-perfect target", true)
 }
 
+enum class TrackSort(val id: String, val ru: String, val uk: String, val en: String) {
+    RECENT("recent", "Недавно добавлены", "Нещодавно додані", "Recently added"),
+    AZ("az", "А–Я", "А–Я", "A–Z"),
+    ZA("za", "Я–А", "Я–А", "Z–A"),
+    ARTIST("artist", "Артист", "Виконавець", "Artist"),
+    LONGEST("longest", "Дольше", "Довше", "Longest"),
+    SHORTEST("shortest", "Короче", "Коротше", "Shortest")
+}
+
 enum class MainTab { TRACKS, SETTINGS, INFO }
 
 enum class SettingsSubpage {
@@ -89,6 +98,7 @@ data class AudioTrack(
     val artist: String,
     val album: String,
     val durationMs: Long,
+    val dateAddedSec: Long,
     val uri: Uri,
     val path: String,
     val extension: String,
@@ -150,6 +160,12 @@ fun flatBands(): List<EqBand> = listOf(
     EqBand(4800f, "4.8k", 0f, 1.2f),
     EqBand(10500f, "10.5k", 0f, 1.2f)
 )
+
+fun tr(lang: AppLang, ru: String, uk: String, en: String): String = when (lang) {
+    AppLang.UK -> uk
+    AppLang.EN -> en
+    AppLang.RU -> ru
+}
 
 fun formatTimeMs(ms: Long, showTenths: Boolean = false): String {
     val safe = ms.coerceAtLeast(0L)
