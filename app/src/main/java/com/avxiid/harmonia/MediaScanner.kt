@@ -36,7 +36,7 @@ object HarmoniaMediaScanner {
     private val noArtSet = mutableSetOf<Long>()
     private val waveformMemCache = LruCache<Long, FloatArray>(128)
 
-    fun scanTracks(context: Context): List<AudioTrack> {
+    suspend fun scanTracksAsync(context: Context): List<AudioTrack> = withContext(Dispatchers.IO) {
         val list = mutableListOf<AudioTrack>()
         val projection = arrayOf(
             MediaStore.Audio.Media._ID,
@@ -44,6 +44,7 @@ object HarmoniaMediaScanner {
             MediaStore.Audio.Media.ARTIST,
             MediaStore.Audio.Media.ALBUM,
             MediaStore.Audio.Media.DURATION,
+            MediaStore.Audio.Media.DATE_ADDED,
             MediaStore.Audio.Media.DATA,
             MediaStore.Audio.Media.DISPLAY_NAME
         )
@@ -63,6 +64,7 @@ object HarmoniaMediaScanner {
                 val artistCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
                 val albumCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
                 val durCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
+                val dateCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATE_ADDED)
                 val dataCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DATA)
                 val nameCol = cursor.getColumnIndexOrThrow(MediaStore.Audio.Media.DISPLAY_NAME)
 
@@ -79,6 +81,7 @@ object HarmoniaMediaScanner {
                     val duration = cursor.getLong(durCol)
                     if (duration < 4000L) continue
 
+                    val dateAdded = cursor.getLong(dateCol)
                     val rawTitle = cursor.getString(titleCol) ?: displayName.substringBeforeLast('.')
                     val rawArtist = cursor.getString(artistCol) ?: ""
                     val rawAlbum = cursor.getString(albumCol) ?: ""
@@ -95,6 +98,7 @@ object HarmoniaMediaScanner {
                             artist = cleanArtist,
                             album = if (rawAlbum.equals("<unknown>", true)) "" else rawAlbum,
                             durationMs = duration,
+                            dateAddedSec = dateAdded,
                             uri = uri,
                             path = path,
                             extension = ext.uppercase(),
@@ -107,7 +111,7 @@ object HarmoniaMediaScanner {
             }
         } catch (_: Throwable) {}
 
-        return list.sortedBy { it.title.lowercase() }
+        list.sortedBy { it.title.lowercase() }
     }
 
     private fun cleanTrackMetadata(rawTitle: String, rawArtist: String, displayName: String): Pair<String, String> {
