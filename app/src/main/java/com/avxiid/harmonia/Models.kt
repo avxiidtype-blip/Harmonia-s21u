@@ -88,7 +88,8 @@ enum class SettingsSubpage {
     AUDIO_EQ,
     DEVICE_OUTPUT,
     APPEARANCE,
-    ANIMATIONS
+    ANIMATIONS,
+    WIDGET
 }
 
 data class AudioTrack(
