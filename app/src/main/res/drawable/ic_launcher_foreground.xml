@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer soft ring -->
+    <path
+        android:pathData="M54,30c13.25,0 24,10.75 24,24s-10.75,24 -24,24 -24,-10.75 -24,-24 10.75,-24 24,-24z"
+        android:strokeWidth="4.5"
+        android:strokeColor="#FFD8C8FF"
+        android:fillColor="#00000000" />
+    <!-- Centered soundwave bars -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M40,49a2.5,2.5 0 0,1 5,0v10a2.5,2.5 0 0,1 -5,0z" />
+    <path
+        android:fillColor="#FFE9DFFF"
+        android:pathData="M47.5,42a2.5,2.5 0 0,1 5,0v24a2.5,2.5 0 0,1 -5,0z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M55,46a2.5,2.5 0 0,1 5,0v16a2.5,2.5 0 0,1 -5,0z" />
+    <path
+        android:fillColor="#FFD8C8FF"
+        android:pathData="M62.5,49a2.5,2.5 0 0,1 5,0v10a2.5,2.5 0 0,1 -5,0z" />
+</vector>
