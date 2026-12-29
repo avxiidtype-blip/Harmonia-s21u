@@ -6,6 +6,7 @@ import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import java.nio.ByteBuffer
 import kotlin.math.PI
+import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.exp
 import kotlin.math.pow
@@ -14,22 +15,21 @@ import kotlin.math.sqrt
 import kotlin.math.tanh
 
 enum class HarmoniaReverbPreset(val labelRu: String, val labelUk: String, val labelEn: String, val feedback: Float, val damp: Float) {
-    ROOM("Комната", "Кімната", "Room", 0.72f, 0.38f),
-    STUDIO("Студия", "Студія", "Studio", 0.80f, 0.28f),
-    HALL("Зал", "Зал", "Hall", 0.88f, 0.20f)
+    ROOM("Комната", "Кімната", "Room", 0.70f, 0.42f),
+    STUDIO("Студия", "Студія", "Studio", 0.78f, 0.30f),
+    HALL("Зал", "Зал", "Hall", 0.86f, 0.22f)
 }
 
 @OptIn(UnstableApi::class)
 class HarmoniaAudioProcessor : BaseAudioProcessor() {
 
-    // Real-time thread-safe DSP parameters
     @Volatile var enabled: Boolean = false
-    @Volatile var preampDb: Float = 0f            // -12f .. +6f
-    @Volatile var subBassDb: Float = 0f           // 0f .. +10f
-    @Volatile var warmth: Float = 0f              // 0f .. 1f (tanh soft saturation)
-    @Volatile var stereoWidth: Float = 0f         // 0f .. 1f (Mid/Side expansion)
-    @Volatile var crossfeed: Float = 0f           // 0f .. 1f (speaker-like blend)
-    @Volatile var reverbMix: Float = 0f           // 0f .. 1f
+    @Volatile var preampDb: Float = -2.0f
+    @Volatile var subBassDb: Float = 0f
+    @Volatile var warmth: Float = 0f
+    @Volatile var stereoWidth: Float = 0f
+    @Volatile var crossfeed: Float = 0f
+    @Volatile var reverbMix: Float = 0f
     @Volatile var reverbPreset: HarmoniaReverbPreset = HarmoniaReverbPreset.STUDIO
     @Volatile var loudnessEnabled: Boolean = false
     @Volatile var monoEnabled: Boolean = false
@@ -38,7 +38,6 @@ class HarmoniaAudioProcessor : BaseAudioProcessor() {
     private var sampleRate: Int = 44100
     private var encoding: Int = C.ENCODING_PCM_16BIT
 
-    // Biquad coefficients & states (Low-Shelf Sub-Bass + High-Shelf Loudness)
     private var lsB0 = 1.0; private var lsB1 = 0.0; private var lsB2 = 0.0; private var lsA1 = 0.0; private var lsA2 = 0.0
     private var lsZ1L = 0.0; private var lsZ2L = 0.0; private var lsZ1R = 0.0; private var lsZ2R = 0.0
     private var hsB0 = 1.0; private var hsB1 = 0.0; private var hsB2 = 0.0; private var hsA1 = 0.0; private var hsA2 = 0.0
@@ -47,16 +46,13 @@ class HarmoniaAudioProcessor : BaseAudioProcessor() {
     private var lastSubGain = -999f
     private var lastLoudness = false
 
-    // Crossfeed 1-pole low-pass states
     private var cfCoeff = 0.9f
     private var cfL = 0f
     private var cfR = 0f
 
-    // Smooth play/resume fade-in (~120 ms)
     @Volatile private var fadeGain = 1f
     private var fadeStep = 0.0002f
 
-    // Lightweight Schroeder/Freeverb-style comb + allpass reverb (stereo)
     private var combL: Array<FloatArray> = emptyArray()
     private var combR: Array<FloatArray> = emptyArray()
     private var combIdxL = IntArray(4)
@@ -101,7 +97,7 @@ class HarmoniaAudioProcessor : BaseAudioProcessor() {
     }
 
     private fun updateFiltersIfNeeded() {
-        val effectiveSub = subBassDb + if (loudnessEnabled) 3.0f else 0f
+        val effectiveSub = (subBassDb + if (loudnessEnabled) 2.2f else 0f).coerceIn(0f, 10f)
         if (effectiveSub != lastSubGain) {
             lastSubGain = effectiveSub
             val A = 10.0.pow(effectiveSub / 40.0)
@@ -118,9 +114,9 @@ class HarmoniaAudioProcessor : BaseAudioProcessor() {
         }
         if (loudnessEnabled != lastLoudness) {
             lastLoudness = loudnessEnabled
-            val gainDb = if (loudnessEnabled) 2.2 else 0.0
+            val gainDb = if (loudnessEnabled) 2.0 else 0.0
             val A = 10.0.pow(gainDb / 40.0)
-            val w0 = 2.0 * PI * 10000.0 / sampleRate
+            val w0 = 2.0 * PI * 9800.0 / sampleRate
             val cosW = cos(w0)
             val alpha = sin(w0) / (2.0 * 0.7071)
             val twoSqrtAAlpha = 2.0 * sqrt(A) * alpha
@@ -133,6 +129,15 @@ class HarmoniaAudioProcessor : BaseAudioProcessor() {
         }
     }
 
+    // Transparent soft-knee limiter prevents harsh crackling on loud masters
+    private fun softLimit(x: Float): Float {
+        val ax = abs(x)
+        if (ax <= 0.84f) return x
+        val sign = if (x >= 0f) 1f else -1f
+        val excess = (ax - 0.84f) / 0.16f
+        return sign * (0.84f + 0.15f * tanh(excess.toDouble()).toFloat())
+    }
+
     override fun queueInput(inputBuffer: ByteBuffer) {
         val pos = inputBuffer.position()
         val limit = inputBuffer.limit()
@@ -140,17 +145,17 @@ class HarmoniaAudioProcessor : BaseAudioProcessor() {
         if (remaining <= 0) return
 
         val out = replaceOutputBuffer(remaining)
-        if (!enabled) {
-            // Instant click-free bypass when Harmonia Engine is OFF
-            if (fadeGain >= 0.999f) {
-                out.put(inputBuffer)
-                out.flip()
-                return
-            }
+        if (!enabled && fadeGain >= 0.999f) {
+            out.put(inputBuffer)
+            out.flip()
+            return
         }
 
         updateFiltersIfNeeded()
-        val preamp = if (enabled) 10.0.pow(preampDb / 20.0).toFloat() else 1f
+        // Automatic headroom guard: softens gain automatically when bass/loudness are boosted
+        val autoHeadroomDb = -((subBassDb * 0.42f) + (if (loudnessEnabled) 1.8f else 0f) + (warmth * 1.2f))
+        val effectivePreampDb = (preampDb + autoHeadroomDb).coerceIn(-16f, 2f)
+        val preamp = if (enabled) 10.0.pow(effectivePreampDb / 20.0).toFloat() else 1f
         val subActive = enabled && (subBassDb > 0.05f || loudnessEnabled)
         val loudActive = enabled && loudnessEnabled
         val width = if (enabled) stereoWidth else 0f
@@ -163,7 +168,7 @@ class HarmoniaAudioProcessor : BaseAudioProcessor() {
         val invDamp = 1f - damp
         val doSwap = enabled && swapChannels
         val doMono = enabled && monoEnabled
-        val warmDrive = 1f + warm * 1.8f
+        val warmDrive = 1f + warm * 1.25f
         val warmNorm = if (warm > 0.01f) tanh(warmDrive.toDouble()).toFloat() else 1f
 
         val bytesPerFrame = if (encoding == C.ENCODING_PCM_16BIT) 4 else 8
@@ -184,13 +189,9 @@ class HarmoniaAudioProcessor : BaseAudioProcessor() {
                 l *= preamp
                 r *= preamp
 
-                if (doSwap) {
-                    val tmp = l; l = r; r = tmp
-                }
-                if (doMono) {
-                    val m = (l + r) * 0.5f
-                    l = m; r = m
-                }
+                if (doSwap) { val tmp = l; l = r; r = tmp }
+                if (doMono) { val m = (l + r) * 0.5f; l = m; r = m }
+
                 if (subActive) {
                     val outL = lsB0 * l + lsZ1L
                     lsZ1L = lsB1 * l - lsA1 * outL + lsZ2L
@@ -216,7 +217,7 @@ class HarmoniaAudioProcessor : BaseAudioProcessor() {
                 if (cf > 0.01f) {
                     cfL = cfCoeff * cfL + (1f - cfCoeff) * r
                     cfR = cfCoeff * cfR + (1f - cfCoeff) * l
-                    val mix = cf * 0.35f
+                    val mix = cf * 0.34f
                     l = l * (1f - mix) + cfL * mix
                     r = r * (1f - mix) + cfR * mix
                 }
@@ -227,19 +228,16 @@ class HarmoniaAudioProcessor : BaseAudioProcessor() {
                     r = mid - side
                 }
                 if (revMix > 0.01f && combL.isNotEmpty()) {
-                    val revIn = (l + r) * 0.25f
-                    var accL = 0f
-                    var accR = 0f
+                    val revIn = (l + r) * 0.22f
+                    var accL = 0f; var accR = 0f
                     for (c in 0 until 4) {
-                        val bL = combL[c]; val iL = combIdxL[c]
-                        val oL = bL[iL]
+                        val bL = combL[c]; val iL = combIdxL[c]; val oL = bL[iL]
                         combFilterL[c] = oL * invDamp + combFilterL[c] * damp
                         bL[iL] = revIn + combFilterL[c] * fb
                         combIdxL[c] = if (iL + 1 >= bL.size) 0 else iL + 1
                         accL += oL
 
-                        val bR = combR[c]; val iR = combIdxR[c]
-                        val oR = bR[iR]
+                        val bR = combR[c]; val iR = combIdxR[c]; val oR = bR[iR]
                         combFilterR[c] = oR * invDamp + combFilterR[c] * damp
                         bR[iR] = revIn + combFilterR[c] * fb
                         combIdxR[c] = if (iR + 1 >= bR.size) 0 else iR + 1
@@ -259,16 +257,15 @@ class HarmoniaAudioProcessor : BaseAudioProcessor() {
                         apIdxR[a] = if (iR + 1 >= bR.size) 0 else iR + 1
                         accR = yR
                     }
-                    l = l * (1f - revMix * 0.35f) + accL * (revMix * 0.6f)
-                    r = r * (1f - revMix * 0.35f) + accR * (revMix * 0.6f)
+                    l = l * (1f - revMix * 0.30f) + accL * (revMix * 0.52f)
+                    r = r * (1f - revMix * 0.30f) + accR * (revMix * 0.52f)
                 }
                 if (warm > 0.01f) {
                     l = (1f - warm) * l + warm * (tanh((l * warmDrive).toDouble()).toFloat() / warmNorm)
                     r = (1f - warm) * r + warm * (tanh((r * warmDrive).toDouble()).toFloat() / warmNorm)
                 }
-                // Soft safety limiter so loud peaks never harshly clip
-                if (l > 0.92f || l < -0.92f) l = tanh(l.toDouble()).toFloat()
-                if (r > 0.92f || r < -0.92f) r = tanh(r.toDouble()).toFloat()
+                l = softLimit(l)
+                r = softLimit(r)
             }
 
             if (fadeGain < 1f) {
@@ -278,15 +275,13 @@ class HarmoniaAudioProcessor : BaseAudioProcessor() {
             }
 
             if (encoding == C.ENCODING_PCM_16BIT) {
-                out.putShort((l.coerceIn(-1f, 1f) * 32767f).toInt().toShort())
-                out.putShort((r.coerceIn(-1f, 1f) * 32767f).toInt().toShort())
+                out.putShort((l.coerceIn(-0.999f, 0.999f) * 32767f).toInt().toShort())
+                out.putShort((r.coerceIn(-0.999f, 0.999f) * 32767f).toInt().toShort())
             } else {
-                out.putFloat(l.coerceIn(-1f, 1f))
-                out.putFloat(r.coerceIn(-1f, 1f))
+                out.putFloat(l.coerceIn(-0.999f, 0.999f))
+                out.putFloat(r.coerceIn(-0.999f, 0.999f))
             }
         }
-
-        // Preserve any trailing odd bytes (safety)
         if (inputBuffer.hasRemaining()) out.put(inputBuffer)
         out.flip()
     }
