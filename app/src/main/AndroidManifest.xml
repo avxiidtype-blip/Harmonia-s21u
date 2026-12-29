@@ -16,7 +16,7 @@
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
-        android:label="Harmonia for S21U"
+        android:label="AvX Harmonia"
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
 
