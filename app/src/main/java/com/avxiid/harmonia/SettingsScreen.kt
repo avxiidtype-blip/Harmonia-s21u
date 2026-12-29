@@ -59,9 +59,15 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -74,6 +80,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.isActive
 import kotlin.math.PI
 import kotlin.math.roundToInt
 import kotlin.math.sin
@@ -100,10 +107,12 @@ fun SettingsScreen(
     dspActive: Boolean,
     realSessionId: Int,
     hasMicPerm: Boolean,
+    stereoBalanceEnabled: Boolean,
     topBalance: Float,
     bottomBalance: Float,
     eqBands: List<EqBand>,
     fftBars: FloatArray,
+    engine: HarmoniaEngineState,
     widgetStyle: String,
     widgetOpacity: Float,
     widgetCorner: Float,
@@ -122,9 +131,11 @@ fun SettingsScreen(
     onGrainChange: (Float) -> Unit,
     onBeatGradientChange: (Boolean) -> Unit,
     onWarmBassToggle: () -> Unit,
+    onStereoBalanceToggle: (Boolean) -> Unit,
     onBalanceChange: (Float, Float) -> Unit,
     onEqBandChange: (Int, Float) -> Unit,
     onEqPreset: (List<EqBand>) -> Unit,
+    onEngineChange: (HarmoniaEngineState) -> Unit,
     onRequestMic: () -> Unit,
     onWidgetStyleChange: (String) -> Unit,
     onWidgetOpacityChange: (Float) -> Unit,
@@ -161,7 +172,7 @@ fun SettingsScreen(
             when (page) {
                 SettingsSubpage.NONE -> {
                     Text(tr(lang, "Опции", "Опції", "Options"), style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onBackground)
-                    SettingsHubCard(Icons.Rounded.Equalizer, tr(lang, "Звук и эквалайзер", "Звук і еквалайзер", "Sound & Equalizer"), if (dspActive && warmBassEnabled) tr(lang, "DSP активно • Warm Bass включён", "DSP активно • Warm Bass увімкнено", "DSP active • Warm Bass on") else tr(lang, "Лёгкий FFT-спектр, пресеты и баланс", "Легкий FFT-спектр, пресети та баланс", "Light FFT spectrum, presets & balance"), if (dspActive) "ON" else null) { onNavigate(SettingsSubpage.AUDIO_EQ) }
+                    SettingsHubCard(Icons.Rounded.Equalizer, tr(lang, "Звук и Harmonia Engine", "Звук і Harmonia Engine", "Sound & Harmonia Engine"), if (engine.enabled) tr(lang, "32-bit float Engine активен • эффекты и EQ", "32-bit float Engine активний • ефекти та EQ", "32-bit float Engine active • FX & EQ") else tr(lang, "Эквалайзер, Reverb, Stereo, Sub-Bass и спектр", "Еквалайзер, Reverb, Stereo, Sub-Bass і спектр", "EQ, Reverb, Stereo, Sub-Bass & FFT"), if (engine.enabled) "ON" else if (dspActive) "DSP" else null) { onNavigate(SettingsSubpage.AUDIO_EQ) }
                     SettingsHubCard(Icons.Rounded.Speaker, tr(lang, "Устройство и вывод", "Пристрій і вивід", "Device & Output"), if (isS21U) tr(lang, "Galaxy S21 Ultra • виброотклик и движки BETA", "Galaxy S21 Ultra • вібровідгук і рушії BETA", "Galaxy S21 Ultra • haptics & BETA engines") else tr(lang, "Профиль S21U заблокирован • вибро и вывод", "Профіль S21U заблоковано • вібро і вивід", "S21U locked • haptics & output"), if (warmBassEnabled && isS21U) "WARM" else null) { onNavigate(SettingsSubpage.DEVICE_OUTPUT) }
                     SettingsHubCard(Icons.Rounded.Palette, tr(lang, "Внешний вид", "Зовнішній вигляд", "Appearance"), tr(lang, "12 цветов, системная тема, 6 кнопок и дорожек", "12 кольорів, системна тема, 6 кнопок і доріжок", "12 colors, system theme, 6 styles w/ previews")) { onNavigate(SettingsSubpage.APPEARANCE) }
                     SettingsHubCard(Icons.Rounded.AutoAwesome, tr(lang, "Анимации и физика", "Анімації і фізика", "Animations & Physics"), tr(lang, "Режимы блюра, зернистость и 6 пресетов", "Режими блюру, зернистість і 6 пресетів", "Blur modes, grain & 6 motion presets")) { onNavigate(SettingsSubpage.ANIMATIONS) }
@@ -232,6 +243,42 @@ fun SettingsScreen(
                 }
 
                 SettingsSubpage.AUDIO_EQ -> {
+                    // NEW: Full 32-bit float Harmonia Engine inside ExoPlayer!
+                    ExpressiveSectionCard(tr(lang, "Harmonia Engine (32-bit Float)", "Harmonia Engine (32-bit Float)", "Harmonia Engine (32-bit Float)")) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(tr(lang, "Включить Harmonia Engine", "Увімкнути Harmonia Engine", "Enable Harmonia Engine"), style = MaterialTheme.typography.titleSmall)
+                                Text(tr(lang, "Обработка звука в реальном времени без root", "Обробка звуку в реальному часі без root", "Real-time pure Kotlin DSP path"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Switch(checked = engine.enabled, onCheckedChange = { onEngineChange(engine.copy(enabled = it)) }, colors = SwitchDefaults.colors(checkedTrackColor = accent))
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Column(modifier = Modifier.fillMaxWidth().alpha(if (engine.enabled) 1f else 0.45f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            EngineSliderRow(tr(lang, "Preamp", "Preamp", "Preamp"), tr(lang, "Запас громкости перед обработкой, убирает хрип", "Запас гучності перед обробкою, прибирає хрип", "Headroom before DSP to avoid clipping"), "%+.1f dB".format(engine.preampDb), engine.preampDb, -12f..6f, accent) { onEngineChange(engine.copy(preampDb = it)) }
+                            EngineSliderRow(tr(lang, "Sub-Bass (85 Hz)", "Sub-Bass (85 Hz)", "Sub-Bass (85 Hz)"), tr(lang, "Глубокий нижний бас через Low-Shelf фильтр", "Глибокий нижній бас через Low-Shelf фільтр", "Deep low-end via biquad low-shelf"), "+%.1f dB".format(engine.subBassDb), engine.subBassDb, 0f..10f, accent) { onEngineChange(engine.copy(subBassDb = it)) }
+                            EngineSliderRow(tr(lang, "Warmth (Лампа)", "Warmth (Лампа)", "Warmth (Tube)"), tr(lang, "Мягкое tanh-насыщение и защитный лимитер", "М’яке tanh-насичення і захисний лімітер", "Warm tanh saturation & soft limiter"), "${(engine.warmth * 100).roundToInt()}%", engine.warmth, 0f..1f, accent) { onEngineChange(engine.copy(warmth = it)) }
+                            EngineSliderRow(tr(lang, "Расширенное стерео", "Розширене стерео", "Stereo Widener"), tr(lang, "Делает сцену шире через Mid/Side матрицу", "Робить сцену ширшою через Mid/Side матрицю", "Widens soundstage via Mid/Side"), "${(engine.stereoWidth * 100).roundToInt()}%", engine.stereoWidth, 0f..1f, accent) { onEngineChange(engine.copy(stereoWidth = it)) }
+                            EngineSliderRow(tr(lang, "Crossfeed", "Crossfeed", "Crossfeed"), tr(lang, "Мягкое смешение каналов для ощущения колонок", "М’яке змішування каналів для ефекту колонок", "Speaker-like blend for headphones"), "${(engine.crossfeed * 100).roundToInt()}%", engine.crossfeed, 0f..1f, accent) { onEngineChange(engine.copy(crossfeed = it)) }
+                            EngineSliderRow(tr(lang, "Реверберация (Reverb)", "Реверберація (Reverb)", "Reverb"), tr(lang, "Объёмное эхо помещения и акустика пространства", "Об’ємна луна приміщення і акустика простору", "Spatial room/studio/hall ambience"), "${(engine.reverbMix * 100).roundToInt()}%", engine.reverbMix, 0f..1f, accent) { onEngineChange(engine.copy(reverbMix = it)) }
+                            SegmentedChoiceRow(HarmoniaReverbPreset.entries.map { it to tr(lang, it.labelRu, it.labelUk, it.labelEn) }, engine.reverbPreset, accent) { onEngineChange(engine.copy(reverbPreset = it)) }
+                            Spacer(Modifier.height(4.dp))
+                            EngineSwitchRow(tr(lang, "Тонкомпенсация (Loudness)", "Тонкомпенсація (Loudness)", "Loudness Compensation"), tr(lang, "Усиливает бас и верха на тихой громкости", "Підсилює бас і верхи на тихій гучності", "Boosts lows & highs at low volume"), engine.loudnessEnabled, accent) { onEngineChange(engine.copy(loudnessEnabled = it)) }
+                            EngineSwitchRow(tr(lang, "Моно-режим (Mono)", "Моно-режим (Mono)", "Mono Mode"), tr(lang, "Сводит левый и правый каналы в один", "Зводить лівий і правий канали в один", "Folds stereo into centered mono"), engine.monoEnabled, accent) { onEngineChange(engine.copy(monoEnabled = it)) }
+                            EngineSwitchRow(tr(lang, "Смена каналов (L ↔ R)", "Зміна каналів (L ↔ R)", "Swap L ↔ R"), tr(lang, "Меняет левый и правый каналы местами", "Міняє лівий і правий канали місцями", "Flips left and right stereo channels"), engine.swapChannels, accent) { onEngineChange(engine.copy(swapChannels = it)) }
+                        }
+                    }
+
+                    // Speed, Pitch & Sleep Timer
+                    ExpressiveSectionCard(tr(lang, "Скорость, тон и таймер сна", "Швидкість, тон і таймер сну", "Speed, Pitch & Sleep Timer")) {
+                        EngineSliderRow(tr(lang, "Скорость (Speed)", "Швидкість (Speed)", "Speed"), tr(lang, "Ускорение или замедление без искажений", "Прискорення або уповільнення без спотворень", "Time-stretched playback speed"), "%.2f×".format(engine.speed), engine.speed, 0.5f..2.0f, accent) { onEngineChange(engine.copy(speed = it)) }
+                        EngineSliderRow(tr(lang, "Высота тона (Pitch)", "Висота тону (Pitch)", "Pitch"), tr(lang, "Сдвиг тональности трека и вокала", "Зсув тональності треку та вокалу", "Shift pitch of track and vocals"), "%.2f×".format(engine.pitch), engine.pitch, 0.5f..2.0f, accent) { onEngineChange(engine.copy(pitch = it)) }
+                        Spacer(Modifier.height(6.dp))
+                        Text(tr(lang, "Таймер сна (плавное затухание 10 с)", "Таймер сну (плавне згасання 10 с)", "Sleep timer (10 s smooth fade-out)"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.height(6.dp))
+                        SegmentedChoiceRow(listOf(0 to tr(lang, "Выкл", "Вимк", "Off"), 15 to "15м", 30 to "30м", 45 to "45м", 60 to "60м"), engine.sleepTimerMin, accent) { onEngineChange(engine.copy(sleepTimerMin = it)) }
+                    }
+
+                    // Smooth EMA-interpolated FFT Spectrum (no lag!)
                     ExpressiveSectionCard(tr(lang, "Лёгкий спектр (FFT)", "Легкий спектр (FFT)", "Light Spectrum (FFT)")) {
                         if (!hasMicPerm) {
                             Text(tr(lang, "Для живых частот Android требует разрешение RECORD_AUDIO (запись звука не ведётся).", "Для живих частот Android потребує дозвіл RECORD_AUDIO (запис звуку не ведеться).", "Android requires RECORD_AUDIO permission for live frequencies."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -242,15 +289,10 @@ fun SettingsScreen(
                                 Text(tr(lang, "Разрешить спектр", "Дозволити спектр", "Enable spectrum"), color = MaterialTheme.colorScheme.onPrimary)
                             }
                         } else {
-                            Canvas(modifier = Modifier.fillMaxWidth().height(76.dp)) {
-                                val count = 12; val gap = 10f; val bw = ((size.width - gap * (count - 1)) / count).coerceAtLeast(6f)
-                                for (i in 0 until count) {
-                                    val v = if (fftBars.isNotEmpty()) fftBars[(i * fftBars.size) / count].coerceIn(0.08f, 1f) else 0.08f
-                                    drawRoundRect(accent.copy(0.35f + v * 0.65f), Offset(i * (bw + gap), size.height - size.height * v), Size(bw, size.height * v), CornerRadius(bw / 2f, bw / 2f))
-                                }
-                            }
+                            SmoothSpectrumBarCanvas(fftBars = fftBars, accent = accent)
                         }
                     }
+
                     ExpressiveSectionCard(tr(lang, "Пресеты эквалайзера", "Пресети еквалайзера", "EQ Presets")) {
                         Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilterPill("S21U Warm", outputProfile == OutputProfile.S21U_SPEAKERS) { onEqPreset(defaultS21UltraBands()) }
@@ -269,16 +311,27 @@ fun SettingsScreen(
                             }
                         }
                     }
+
+                    // Stereo balance OFF by default (100% / 100%)
                     ExpressiveSectionCard(tr(lang, "Баланс стереодинамиков", "Баланс стереодинаміків", "Stereo Speaker Balance")) {
-                        Text("${tr(lang, "Верхний", "Верхній", "Top")}: ${(topBalance * 100).roundToInt()}%", style = MaterialTheme.typography.labelLarge)
-                        M3ExpressiveSlider(topBalance, 0.5f..1.35f, accent) { onBalanceChange(it, bottomBalance) }
-                        Text("${tr(lang, "Нижний", "Нижній", "Bottom")}: ${(bottomBalance * 100).roundToInt()}%", style = MaterialTheme.typography.labelLarge)
-                        M3ExpressiveSlider(bottomBalance, 0.5f..1.35f, accent) { onBalanceChange(topBalance, it) }
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(tr(lang, "Ручной баланс динамиков", "Ручний баланс динаміків", "Manual speaker balance"), style = MaterialTheme.typography.titleSmall)
+                                Text(tr(lang, "По умолчанию выключен (100% / 100%)", "За замовчуванням вимкнено (100% / 100%)", "Disabled by default (100% / 100%)"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Switch(checked = stereoBalanceEnabled, onCheckedChange = onStereoBalanceToggle, colors = SwitchDefaults.colors(checkedTrackColor = accent))
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Column(modifier = Modifier.fillMaxWidth().alpha(if (stereoBalanceEnabled) 1f else 0.45f)) {
+                            Text("${tr(lang, "Верхний", "Верхній", "Top")}: ${(topBalance * 100).roundToInt()}%", style = MaterialTheme.typography.labelLarge)
+                            M3ExpressiveSlider(topBalance, 0.5f..1.35f, accent) { if (stereoBalanceEnabled) onBalanceChange(it, bottomBalance) }
+                            Text("${tr(lang, "Нижний", "Нижній", "Bottom")}: ${(bottomBalance * 100).roundToInt()}%", style = MaterialTheme.typography.labelLarge)
+                            M3ExpressiveSlider(bottomBalance, 0.5f..1.35f, accent) { if (stereoBalanceEnabled) onBalanceChange(topBalance, it) }
+                        }
                     }
                 }
 
                 SettingsSubpage.DEVICE_OUTPUT -> {
-                    // Acoustic looping pulse replacing the old S21U silhouette + hardware lock!
                     ExpressiveSectionCard(if (isS21U) tr(lang, "Galaxy S21 Ultra • Без root", "Galaxy S21 Ultra • Без root", "Galaxy S21 Ultra • No Root") else tr(lang, "Режим S21 Ultra (ограничен)", "Режим S21 Ultra (обмежений)", "S21 Ultra Mode (Locked)")) {
                         Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             AcousticPulseAnimation(accent = accent, active = warmBassEnabled && isS21U)
@@ -350,7 +403,6 @@ fun SettingsScreen(
                             }
                         }
                         Spacer(Modifier.height(14.dp))
-                        // Clean 2-row grid so all 12 colors incl. B/W monochrome are ALWAYS visible!
                         accentSwatches.chunked(6).forEachIndexed { rowIdx, rowColors ->
                             Row(modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                                 rowColors.forEachIndexed { colIdx, col ->
@@ -373,7 +425,6 @@ fun SettingsScreen(
                         PlayerStyle.entries.forEach { st -> OptionRowCard(st.label, tr(lang, st.descRu, st.descUk, st.descEn), st == playerStyle, accent) { onPlayerStyleChange(st) } }
                     }
 
-                    // 6 Button styles with live mini-previews!
                     ExpressiveSectionCard(tr(lang, "Стиль кнопок (6 вариантов)", "Стиль кнопок (6 варіантів)", "Button Style (6 options)")) {
                         ButtonStyle.entries.forEach { st ->
                             val sel = st == buttonStyle
@@ -391,7 +442,6 @@ fun SettingsScreen(
                         }
                     }
 
-                    // 6 Seekbar styles with live mini-previews!
                     ExpressiveSectionCard(tr(lang, "Стиль дорожки (6 вариантов)", "Стиль доріжки (6 варіантів)", "Seekbar Style (6 options)")) {
                         SeekbarStyle.entries.forEach { st ->
                             val sel = st == seekbarStyle
@@ -442,7 +492,59 @@ fun SettingsScreen(
                     }
                 }
             }
-            Spacer(Modifier.height(16.dp))
+            Spacer(Modifier.height(148.dp))
+        }
+    }
+}
+
+@Composable
+private fun EngineSliderRow(title: String, desc: String, valueText: String, value: Float, range: ClosedFloatingPointRange<Float>, accent: Color, onChange: (Float) -> Unit) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(title, style = MaterialTheme.typography.labelLarge)
+            Text(valueText, style = MaterialTheme.typography.labelMedium, color = accent)
+        }
+        Text(desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        M3ExpressiveSlider(value, range, accent, onChange)
+    }
+}
+
+@Composable
+private fun EngineSwitchRow(title: String, desc: String, checked: Boolean, accent: Color, onChange: (Boolean) -> Unit) {
+    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Switch(checked = checked, onCheckedChange = onChange, colors = SwitchDefaults.colors(checkedTrackColor = accent))
+    }
+}
+
+@Composable
+private fun SmoothSpectrumBarCanvas(fftBars: FloatArray, accent: Color) {
+    val smoothed = remember { FloatArray(12) { 0.08f } }
+    var frameTick by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (isActive) {
+            withFrameNanos {
+                val src = fftBars
+                for (i in 0 until 12) {
+                    val target = if (src.isNotEmpty()) src[(i * src.size) / 12].coerceIn(0.06f, 1f) else 0.06f
+                    // Fast attack, silky smooth release
+                    val factor = if (target > smoothed[i]) 0.34f else 0.14f
+                    smoothed[i] = smoothed[i] + (target - smoothed[i]) * factor
+                }
+                frameTick++
+            }
+        }
+    }
+    Canvas(modifier = Modifier.fillMaxWidth().height(76.dp)) {
+        val _t = frameTick // read tick to redraw only this Canvas at display refresh rate
+        val count = 12; val gap = 10f; val bw = ((size.width - gap * (count - 1)) / count).coerceAtLeast(6f)
+        for (i in 0 until count) {
+            val v = smoothed[i].coerceIn(0.06f, 1f)
+            val bh = size.height * v
+            drawRoundRect(accent.copy((0.35f + v * 0.65f).coerceIn(0f, 1f)), Offset(i * (bw + gap), size.height - bh), Size(bw, bh), CornerRadius(bw / 2f, bw / 2f))
         }
     }
 }
