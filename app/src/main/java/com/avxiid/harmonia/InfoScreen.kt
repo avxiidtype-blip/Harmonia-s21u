@@ -282,7 +282,7 @@ private data class ChangelogEntry(
 
 private val FullChangelog = listOf(
     ChangelogEntry(
-        "v9.6 • Polish & Roadmap",
+        "v9.8 • Polish & Roadmap",
         listOf(
             "Исправлен сдвиг фона в меню сортировки (чистый GPU-слой с крупным зерном)",
             "Точная привязка центра AGSL-волны лайка к кнопке сердца на любых стилях",
@@ -404,11 +404,13 @@ fun InfoScreen(
                                 if (isPremium) {
                                     HarmoniaPremiumTitle(isDark = isDark, fontSize = 27.sp)
                                 } else {
-                                    Text(
-                                        "Harmonia for S21U",
-                                        style = MaterialTheme.typography.displaySmall,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        textAlign = TextAlign.Center
+                                    AvxHarmoniaWordmark(
+                                        prefix = "by AvX",
+                                        mainText = "Harmonia",
+                                        mainColor = MaterialTheme.colorScheme.onSurface,
+                                        prefixColor = heroAccent,
+                                        mainSize = 30.sp,
+                                        prefixSize = 13.sp
                                     )
                                 }
                                 Spacer(Modifier.height(8.dp))
@@ -453,9 +455,9 @@ fun InfoScreen(
                                 Text(
                                     tr(
                                         lang,
-                                        "Разработано одним человеком • Полностью бесплатный • v9.6",
-                                        "Розроблено однією людиною • Повністю безкоштовний • v9.6",
-                                        "Built solo by one developer • Completely free • v9.6"
+                                        "Разработано одним человеком • Полностью бесплатный • v9.8",
+                                        "Розроблено однією людиною • Повністю безкоштовний • v9.8",
+                                        "Built solo by one developer • Completely free • v9.8"
                                     ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,

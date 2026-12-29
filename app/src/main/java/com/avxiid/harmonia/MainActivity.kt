@@ -189,6 +189,27 @@ object HarmoniaHaptics {
         } catch (_: Throwable) {}
     }
 
+    fun softThud(context: Context, level: Int) {
+        if (level <= 0) return
+        try {
+            val v = vibrator(context); if (!v.hasVibrator()) return
+            val scale = when (level) { 1 -> 0.34f; 2 -> 0.56f; else -> 0.78f }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && v.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_THUD)) {
+                fire(v, VibrationEffect.startComposition().addPrimitive(VibrationEffect.Composition.PRIMITIVE_THUD, scale).compose()); return
+            }
+            fire(v, VibrationEffect.createOneShot(18L, (72f * scale).toInt().coerceIn(22, 95)))
+        } catch (_: Throwable) {}
+    }
+
+    fun byStyle(context: Context, level: Int, style: HapticStyle) {
+        when (style) {
+            HapticStyle.THUD -> softThud(context, level)
+            HapticStyle.DUBSTEP -> softSwell(context, level)
+            HapticStyle.VELVET -> tick(context, level, heavy = false)
+            HapticStyle.CRISP -> tick(context, (level + 1).coerceAtMost(3), heavy = false)
+        }
+    }
+
     fun tick(context: Context, level: Int, heavy: Boolean = false) {
         if (level <= 0) return
         try {
@@ -310,6 +331,7 @@ fun HarmoniaRootApp() {
     var outputProfile by remember { mutableStateOf(OutputProfile.entries.firstOrNull { it.id == prefs.getString("output_profile", "s21u") } ?: OutputProfile.S21U_SPEAKERS) }
     var trackSort by remember { mutableStateOf(TrackSort.entries.firstOrNull { it.id == prefs.getString("track_sort", "recent") } ?: TrackSort.RECENT) }
     var hapticLevel by remember { mutableIntStateOf(prefs.getInt("haptic_level", 1)) }
+    var hapticStyle by remember { mutableStateOf(HapticStyle.entries.firstOrNull { it.id == prefs.getString("haptic_style", "thud") } ?: HapticStyle.THUD) }
     var blurIntensity by remember { mutableFloatStateOf(prefs.getFloat("blur_dp", 28f)) }
     var grainIntensity by remember { mutableFloatStateOf(prefs.getFloat("grain_lvl", 0.62f)) }
     var beatGradientEnabled by remember { mutableStateOf(prefs.getBoolean("beat_gradient", true)) }
@@ -374,7 +396,7 @@ fun HarmoniaRootApp() {
         hasMicPerm = granted; if (granted && visMode != VisualizerMode.OFF) HarmoniaAudioHub.startVisualizer(true)
     }
 
-    LaunchedEffect(Unit) { delay(760L); showSplash = false }
+    LaunchedEffect(Unit) { delay(1050L); showSplash = false }
     LaunchedEffect(showSplash, onboardingDone) {
         if (!showSplash && onboardingDone) {
             val needed = mutableListOf<String>()
@@ -499,7 +521,7 @@ fun HarmoniaRootApp() {
     }
 
     LaunchedEffect(lang, themeMode, accentIndex, onboardingDone, playerStyle, buttonStyle, seekbarStyle, blurMode, animPreset, visMode, outputProfile, trackSort, hapticLevel, blurIntensity, grainIntensity, beatGradientEnabled, warmBassEnabled, stereoBalanceEnabled, topBalance, bottomBalance) {
-        prefs.edit().putString("lang", lang.code).putString("theme", themeMode.id).putInt("accent_idx", accentIndex).putBoolean("onboarding_done_v76", onboardingDone).putString("player_style", playerStyle.id).putString("btn_style", buttonStyle.id).putString("seek_style", seekbarStyle.id).putString("blur_mode", blurMode.id).putString("anim_preset", animPreset.id).putString("vis_mode", visMode.id).putString("output_profile", outputProfile.id).putString("track_sort", trackSort.id).putInt("haptic_level", hapticLevel).putFloat("blur_dp", blurIntensity).putFloat("grain_lvl", grainIntensity).putBoolean("beat_gradient", beatGradientEnabled).putBoolean("warm_bass", warmBassEnabled).putBoolean("stereo_bal_on", stereoBalanceEnabled).putFloat("top_bal", topBalance).putFloat("bot_bal", bottomBalance).apply()
+        prefs.edit().putString("lang", lang.code).putString("theme", themeMode.id).putInt("accent_idx", accentIndex).putBoolean("onboarding_done_v76", onboardingDone).putString("player_style", playerStyle.id).putString("btn_style", buttonStyle.id).putString("seek_style", seekbarStyle.id).putString("blur_mode", blurMode.id).putString("anim_preset", animPreset.id).putString("vis_mode", visMode.id).putString("output_profile", outputProfile.id).putString("track_sort", trackSort.id).putInt("haptic_level", hapticLevel).putString("haptic_style", hapticStyle.id).putFloat("blur_dp", blurIntensity).putFloat("grain_lvl", grainIntensity).putBoolean("beat_gradient", beatGradientEnabled).putBoolean("warm_bass", warmBassEnabled).putBoolean("stereo_bal_on", stereoBalanceEnabled).putFloat("top_bal", topBalance).putFloat("bot_bal", bottomBalance).apply()
     }
 
     fun playTrack(track: AudioTrack, autoPlay: Boolean = true) {
@@ -517,7 +539,7 @@ fun HarmoniaRootApp() {
         val mc = controller ?: return
         if (mc.mediaItemCount == 0 && tracks.isNotEmpty()) playTrack(currentTrack ?: tracks.first(), true)
         else if (mc.isPlaying) mc.pause() else mc.play()
-        HarmoniaHaptics.softSwell(context, hapticLevel)
+        HarmoniaHaptics.softThud(context, hapticLevel)
     }
 
     fun skipNext() { controller?.takeIf { it.mediaItemCount > 0 }?.seekToNextMediaItem(); HarmoniaHaptics.tick(context, hapticLevel) }
@@ -612,7 +634,7 @@ fun HarmoniaRootApp() {
                                         onThemeChange = { themeMode = it }, onAccentChange = { accentIndex = it }, onPlayerStyleChange = { playerStyle = it },
                                         onButtonStyleChange = { buttonStyle = it }, onSeekbarStyleChange = { seekbarStyle = it }, onBlurModeChange = { blurMode = it },
                                         onAnimPresetChange = { animPreset = it }, onOutputChange = { profile -> HarmoniaPrefs.saveEngineForProfile(context, outputProfile.id, engineState); outputProfile = profile; eqBands = HarmoniaPrefs.loadEqBandsForProfile(context, profile); engineState = HarmoniaPrefs.loadEngineForProfile(context, profile.id, engineState) },
-                                        onHapticChange = { hapticLevel = it; HarmoniaHaptics.softSwell(context, it) }, onBlurChange = { blurIntensity = it },
+                                        onHapticChange = { hapticLevel = it; HarmoniaHaptics.byStyle(context, it, hapticStyle) }, onBlurChange = { blurIntensity = it },
                                         onGrainChange = { grainIntensity = it }, onBeatGradientChange = { beatGradientEnabled = it },
                                         onWarmBassToggle = { warmBassEnabled = !warmBassEnabled; HarmoniaHaptics.softSwell(context, hapticLevel) },
                                         onStereoBalanceToggle = { stereoBalanceEnabled = it; HarmoniaHaptics.tick(context, hapticLevel) },
@@ -625,7 +647,9 @@ fun HarmoniaRootApp() {
                                         onWidgetShowArtistChange = { widgetShowArtist = it }, onRefreshWidget = { HarmoniaWidget.refreshAll(context); HarmoniaHaptics.softSwell(context, hapticLevel) },
                                         onSliderResetHaptic = { HarmoniaHaptics.softSwell(context, hapticLevel) },
                                         isPlaying = isPlaying,
-                                        resolvedAccent = accent
+                                        resolvedAccent = accent,
+                                        hapticStyle = hapticStyle,
+                                        onHapticStyleChange = { hapticStyle = it; HarmoniaHaptics.byStyle(context, hapticLevel, it) }
                                     )
                                     else -> InfoScreen(
                                         lang = lang,
@@ -680,7 +704,7 @@ fun HarmoniaRootApp() {
                                     if (isFakePremium) {
                                         HarmoniaPremiumTitle(isDark = isDarkTheme, fontSize = 18.sp)
                                     } else {
-                                        Text("Harmonia for S21U", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                        AvxHarmoniaWordmark(mainColor = MaterialTheme.colorScheme.onBackground, mainSize = 18.sp)
                                     }
                                     val rightLabel = if (outputProfile == OutputProfile.S21U_SPEAKERS) "Speakers" else outputProfile.label
                                     Text("$friendlyDevice × $rightLabel", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -714,7 +738,8 @@ fun HarmoniaRootApp() {
                                         { target -> closeFullPlayer(); activeTab = MainTab.SETTINGS; settingsSubpage = target },
                                         { delta -> scope.launch { sheetProgress.snapTo((sheetProgress.value - delta).coerceIn(0f, 1f)) } },
                                         { if (sheetProgress.value < 0.72f) closeFullPlayer() else openFullPlayer() },
-                                        onSoftHaptic = { HarmoniaHaptics.softSwell(context, hapticLevel) }
+                                        onSoftHaptic = { HarmoniaHaptics.softSwell(context, hapticLevel) },
+                                        onPlayHaptic = { HarmoniaHaptics.softThud(context, hapticLevel) }
                                     )
                                 }
                             }

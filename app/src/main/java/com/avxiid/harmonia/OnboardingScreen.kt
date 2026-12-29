@@ -71,6 +71,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlin.math.PI
 import kotlin.math.cos
@@ -120,10 +121,9 @@ fun HarmoniaSplashScreen(lang: AppLang, accent: Color) {
                 }
             }
             Spacer(Modifier.height(20.dp))
-            Text(
-                "Harmonia for S21U",
-                style = MaterialTheme.typography.headlineSmall,
-                color = MaterialTheme.colorScheme.onBackground
+            AvxHarmoniaWordmark(
+                mainColor = MaterialTheme.colorScheme.onBackground,
+                mainSize = 26.sp
             )
             Spacer(Modifier.height(6.dp))
             Text(

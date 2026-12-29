@@ -144,7 +144,9 @@ fun SettingsScreen(
     onRefreshWidget: () -> Unit,
     onSliderResetHaptic: () -> Unit = {},
     isPlaying: Boolean = true,
-    resolvedAccent: Color? = null
+    resolvedAccent: Color? = null,
+    hapticStyle: HapticStyle = HapticStyle.THUD,
+    onHapticStyleChange: (HapticStyle) -> Unit = {}
 ) {
     val accent = resolvedAccent ?: accentSwatches[accentIndex]
     val isS21U = isRealGalaxyS21Ultra()
@@ -329,8 +331,16 @@ fun SettingsScreen(
                             Text(if (!isS21U) tr(lang, "Доступно только на S21 Ultra", "Доступно лише на S21 Ultra", "Galaxy S21 Ultra only") else if (warmBassEnabled) tr(lang, "S21 Ultra Warm Bass — Активно", "S21 Ultra Warm Bass — Активно", "S21 Ultra Warm Bass — Active") else tr(lang, "Включить S21 Ultra Warm Bass", "Увімкнути S21 Ultra Warm Bass", "Enable S21 Ultra Warm Bass"), style = MaterialTheme.typography.labelLarge, color = if (!isS21U) MaterialTheme.colorScheme.onSurfaceVariant else if (warmBassEnabled) Color.White else MaterialTheme.colorScheme.onPrimary)
                         }
                     }
-                    ExpressiveSectionCard(tr(lang, "Виброотклик", "Вібровідгук", "Haptics")) {
+                    ExpressiveSectionCard(tr(lang, "Виброотклик и стиль", "Вібровідгук і стиль", "Haptics & Feel")) {
                         SegmentedChoiceRow(listOf(0 to tr(lang, "Выкл", "Вимк", "Off"), 1 to tr(lang, "Мягко", "М’яко", "Soft"), 2 to tr(lang, "Средне", "Середньо", "Med"), 3 to tr(lang, "Чётко", "Чітко", "Crisp")), hapticLevel, accent, onHapticChange)
+                        Spacer(Modifier.height(10.dp))
+                        Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            HapticStyle.entries.forEach { hs ->
+                                FilterPill(tr(lang, hs.ru, hs.uk, hs.en), hs == hapticStyle) { onHapticStyleChange(hs) }
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                        Text(tr(lang, "Лайк и регулировка вейвформ всегда используют мягкий Dubstep Swell; пауза — глухой стук.", "Лайк і вейвформа завжди використовують м'який Dubstep Swell; пауза — глухий стук.", "Favorite & waveform always use soft Dubstep Swell; Play/Pause uses Soft Thud."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     ExpressiveSectionCard(tr(lang, "Аудиовыход и движки", "Аудіовивід і рушії", "Audio Output & Engines")) {
                         OutputProfile.entries.forEach { p ->

@@ -71,6 +71,8 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.TextUnit
@@ -147,24 +149,80 @@ object HarmoniaPremiumPalette {
 }
 
 /**
- * Готовый заголовок "Harmonia Premium" с дорогим золотым градиентом для шапки списка треков.
+ * Готовый заголовок "AvX Harmonia Premium" с дорогим золотым градиентом для шапки списка треков.
  */
+@Composable
+fun AvxHarmoniaWordmark(
+    modifier: Modifier = Modifier,
+    prefix: String = "AvX",
+    mainText: String = "Harmonia",
+    mainColor: Color = MaterialTheme.colorScheme.onBackground,
+    prefixColor: Color = mainColor.copy(alpha = 0.72f),
+    mainSize: TextUnit = 18.sp,
+    prefixSize: TextUnit = (mainSize.value * 0.62f).sp,
+    brush: Brush? = null
+) {
+    Row(modifier = modifier, verticalAlignment = Alignment.Bottom) {
+        Text(
+            text = prefix,
+            maxLines = 1,
+            style = if (brush != null) {
+                TextStyle(
+                    brush = brush,
+                    fontFamily = FontFamily.Serif,
+                    fontStyle = FontStyle.Italic,
+                    fontWeight = FontWeight.Light,
+                    fontSize = prefixSize,
+                    letterSpacing = 1.6.sp
+                )
+            } else {
+                TextStyle(
+                    color = prefixColor,
+                    fontFamily = FontFamily.Serif,
+                    fontStyle = FontStyle.Italic,
+                    fontWeight = FontWeight.Light,
+                    fontSize = prefixSize,
+                    letterSpacing = 1.6.sp
+                )
+            },
+            modifier = Modifier.padding(end = 5.dp, bottom = 1.dp)
+        )
+        Text(
+            text = mainText,
+            maxLines = 1,
+            style = if (brush != null) {
+                TextStyle(
+                    brush = brush,
+                    fontFamily = FontFamily.SansSerif,
+                    fontWeight = FontWeight.Black,
+                    fontSize = mainSize,
+                    letterSpacing = (-0.5).sp
+                )
+            } else {
+                TextStyle(
+                    color = mainColor,
+                    fontFamily = FontFamily.SansSerif,
+                    fontWeight = FontWeight.Black,
+                    fontSize = mainSize,
+                    letterSpacing = (-0.5).sp
+                )
+            }
+        )
+    }
+}
+
 @Composable
 fun HarmoniaPremiumTitle(
     isDark: Boolean,
     modifier: Modifier = Modifier,
     fontSize: TextUnit = 19.sp
 ) {
-    Text(
-        text = "Harmonia Premium",
+    AvxHarmoniaWordmark(
         modifier = modifier,
-        maxLines = 1,
-        style = TextStyle(
-            brush = HarmoniaPremiumPalette.headerBrush(isDark),
-            fontSize = fontSize,
-            fontWeight = FontWeight.ExtraBold,
-            letterSpacing = (-0.3).sp
-        )
+        prefix = "AvX",
+        mainText = "Harmonia Premium",
+        mainSize = fontSize,
+        brush = HarmoniaPremiumPalette.headerBrush(isDark)
     )
 }
 
@@ -186,7 +244,7 @@ private data class PremiumCopy(
 private fun getPremiumCopy(langCode: String): PremiumCopy = when (langCode.lowercase()) {
     "uk" -> PremiumCopy(
         eyebrow = "HARMONIA • SPECIAL EDITION",
-        title = "Harmonia Premium",
+        title = "AvX Harmonia Premium",
         subtitle = "Ексклюзивне оформлення для тих, хто помітив більше за інших.",
         price = "2 400 ₴",
         priceCaption = "Разовий платіж • Назавжди",
@@ -205,7 +263,7 @@ private fun getPremiumCopy(langCode: String): PremiumCopy = when (langCode.lower
     )
     "en" -> PremiumCopy(
         eyebrow = "HARMONIA • SPECIAL EDITION",
-        title = "Harmonia Premium",
+        title = "AvX Harmonia Premium",
         subtitle = "Exclusive gold styling for those who look a little closer.",
         price = "$53.22",
         priceCaption = "One-time purchase • Forever",
@@ -224,7 +282,7 @@ private fun getPremiumCopy(langCode: String): PremiumCopy = when (langCode.lower
     )
     else -> PremiumCopy(
         eyebrow = "HARMONIA • SPECIAL EDITION",
-        title = "Harmonia Premium",
+        title = "AvX Harmonia Premium",
         subtitle = "Эксклюзивное оформление для тех, кто смотрит внимательнее остальных.",
         price = "4 364 ₽",
         priceCaption = "Разовый платёж • Навсегда",

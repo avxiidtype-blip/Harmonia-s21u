@@ -242,3 +242,11 @@ fun resolveFriendlyDeviceName(rawModel: String): String {
         rawModel.ifBlank { "Android Device" }
     }
 }
+
+
+enum class HapticStyle(val id: String, val ru: String, val uk: String, val en: String) {
+    THUD("thud", "Глухой стук", "Глухий стук", "Soft Thud"),
+    VELVET("velvet", "Бархат", "Оксамит", "Velvet"),
+    DUBSTEP("dubstep", "Dubstep Swell", "Dubstep Swell", "Dubstep Swell"),
+    CRISP("crisp", "Чёткий", "Чіткий", "Crisp")
+}

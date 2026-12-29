@@ -63,7 +63,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -92,6 +94,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.roundToInt
@@ -173,7 +176,8 @@ fun FullPlayerScreen(
     onQuickOpenSettings: (SettingsSubpage) -> Unit,
     onDragFraction: (Float) -> Unit,
     onDragEnd: () -> Unit,
-    onSoftHaptic: () -> Unit = {}
+    onSoftHaptic: () -> Unit = {},
+    onPlayHaptic: () -> Unit = onSoftHaptic
 ) {
     val scope = rememberCoroutineScope()
     var realHeightPx by remember { mutableFloatStateOf(2000f) }
@@ -257,7 +261,7 @@ fun FullPlayerScreen(
                 val w = size.width; val h = size.height
                 drawRect(baseBg)
                 val c1 = Offset(w * (0.28f + 0.16f * cos(bgPhase)), h * (0.20f + 0.08f * sin(bgPhase)))
-                val c2 = Offset(w * (0.78f + 0.14f * sin(bgPhase * 0.7f)), h * (0.68f + 0.10f * cos(bgPhase * 0.7f)))
+                val c2 = Offset(w * (0.76f - 0.15f * sin(bgPhase)), h * (0.70f - 0.10f * cos(bgPhase)))
                 drawCircle(
                     brush = Brush.radialGradient(
                         colors = listOf(accent.copy(alpha = 0.38f * bgIntensity), Color.Transparent),
@@ -303,15 +307,36 @@ fun FullPlayerScreen(
                 ) {
                     AnimatedContent(targetState = Pair(track.id, bitmap), transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(180)) }, label = "cover_swap") { (_, bmp) ->
                         if (bmp != null) Image(bmp.asImageBitmap(), track.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().graphicsLayer { if (playerStyle == PlayerStyle.VINYL && isPlaying) rotationZ = vinylAngle })
-                        else Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Canvas(modifier = Modifier.size(96.dp).graphicsLayer { if (playerStyle == PlayerStyle.VINYL && isPlaying) rotationZ = vinylAngle }) { val gap = size.width * 0.14f; val bw = (size.width - gap * 3) / 4f; val hs = floatArrayOf(0.42f, 0.96f, 0.68f, 0.36f); for (i in 0 until 4) { val h = size.height * hs[i]; drawRoundRect(accent.copy(alpha = 0.86f), Offset(i * (bw + gap), (size.height - h) / 2f), Size(bw, h), CornerRadius(bw / 2f, bw / 2f)) } } }
+                        else if (visMode == VisualizerMode.OFF || playerStyle == PlayerStyle.VINYL) Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Canvas(modifier = Modifier.size(96.dp).graphicsLayer { if (playerStyle == PlayerStyle.VINYL && isPlaying) rotationZ = vinylAngle }) { val gap = size.width * 0.14f; val bw = (size.width - gap * 3) / 4f; val hs = floatArrayOf(0.42f, 0.96f, 0.68f, 0.36f); for (i in 0 until 4) { val h = size.height * hs[i]; drawRoundRect(accent.copy(alpha = 0.86f), Offset(i * (bw + gap), (size.height - h) / 2f), Size(bw, h), CornerRadius(bw / 2f, bw / 2f)) } } }
                     }
 
                     if (visMode != VisualizerMode.OFF && playerStyle != PlayerStyle.VINYL) {
+                        val smoothBars = remember { FloatArray(12) { 0.08f } }
+                        val latestFft by rememberUpdatedState(fftBars)
+                        var visTick by remember { mutableIntStateOf(0) }
+                        LaunchedEffect(isPlaying, visMode) {
+                            while (isActive) {
+                                var moving = false
+                                withFrameNanos {
+                                    val srcArr = latestFft
+                                    for (i in 0 until 12) {
+                                        val target = if (isPlaying && srcArr.isNotEmpty()) srcArr[(i * srcArr.size) / 12].coerceIn(0.08f, 1f) else 0.08f
+                                        val rate = if (target > smoothBars[i]) 0.30f else 0.12f
+                                        val next = smoothBars[i] + (target - smoothBars[i]) * rate
+                                        if (kotlin.math.abs(next - smoothBars[i]) > 0.004f || next > 0.088f) moving = true
+                                        smoothBars[i] = if (!isPlaying && next < 0.088f) 0.08f else next
+                                    }
+                                    visTick++
+                                }
+                                if (!isPlaying && !moving) break
+                            }
+                        }
                         Canvas(modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 20.dp)) {
+                            val _vt = visTick
                             when (visMode) {
-                                VisualizerMode.SPECTRUM -> { val count = 12; val step = size.width / count; for (i in 0 until count) { val src = (i * fftBars.size) / count; val v = if (isPlaying && fftBars.isNotEmpty()) fftBars[src].coerceAtLeast(0.08f) else 0.08f; val bh = size.height * 0.42f * v; drawRoundRect(Color.White.copy(0.78f), Offset(i * step + step * 0.22f, size.height * 0.52f - bh / 2f), Size(step * 0.56f, bh), CornerRadius(12f, 12f)) } }
-                                VisualizerMode.WAVE -> { val p = Path(); for (i in 0..36) { val x = size.width * (i / 36f); val amp = if (isPlaying && fftBars.isNotEmpty()) (fftBars[i % fftBars.size] * 36f + 10f) else 10f; val y = size.height * 0.5f + sin(i * 0.45f) * amp; if (i == 0) p.moveTo(x, y) else p.lineTo(x, y) }; drawPath(p, Color.White.copy(0.85f), style = Stroke(5f, cap = StrokeCap.Round)) }
-                                VisualizerMode.AURA -> { val avg = if (isPlaying && fftBars.isNotEmpty()) fftBars.average().toFloat() else 0.1f; drawCircle(Brush.radialGradient(listOf(accent.copy(0.42f + avg * 0.35f), Color.Transparent)), radius = size.minDimension * (0.28f + avg * 0.24f)) }
+                                VisualizerMode.SPECTRUM -> { val count = 12; val step = size.width / count; for (i in 0 until count) { val v = smoothBars[i]; val bh = size.height * 0.44f * v; drawRoundRect(Color.White.copy(0.82f), Offset(i * step + step * 0.22f, size.height * 0.48f - bh / 2f), Size(step * 0.56f, bh), CornerRadius(12f, 12f)) } }
+                                VisualizerMode.WAVE -> { val p = Path(); for (i in 0..36) { val x = size.width * (i / 36f); val amp = smoothBars[i % 12] * 38f + 6f; val y = size.height * 0.48f + sin(i * 0.45f) * amp; if (i == 0) p.moveTo(x, y) else p.lineTo(x, y) }; drawPath(p, Color.White.copy(0.86f), style = Stroke(5f, cap = StrokeCap.Round)) }
+                                VisualizerMode.AURA -> { var sum = 0f; for (v in smoothBars) sum += v; val avg = sum / 12f; drawCircle(Brush.radialGradient(listOf(accent.copy(0.42f + avg * 0.35f), Color.Transparent)), radius = size.minDimension * (0.28f + avg * 0.24f)) }
                                 VisualizerMode.OFF -> Unit
                             }
                         }
@@ -377,7 +402,7 @@ fun FullPlayerScreen(
 
                 TransportControls(
                     isPlaying, shuffleEnabled, repeatEnabled, buttonStyle, accent,
-                    onTogglePlay = { onSoftHaptic(); onTogglePlay(); scope.launch { pauseImpulse.snapTo(1f); pauseImpulse.animateTo(0f, tween(300, easing = FastOutSlowInEasing)) } },
+                    onTogglePlay = { onPlayHaptic(); onTogglePlay(); scope.launch { pauseImpulse.snapTo(1f); pauseImpulse.animateTo(0f, tween(300, easing = FastOutSlowInEasing)) } },
                     onNext, onPrev,
                     onToggleShuffle = { onSoftHaptic(); onToggleShuffle() },
                     onToggleRepeat = { onSoftHaptic(); onToggleRepeat() }
@@ -403,7 +428,7 @@ private fun QuickSpecCard(modifier: Modifier = Modifier, label: String, value: S
         modifier = modifier.scale(pop.value).clip(RoundedCornerShape(22.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                 onSoftHaptic()
-                scope.launch { pop.animateTo(0.91f, tween(80)); pop.animateTo(1.04f, spring(0.58f, 420f)); pop.animateTo(1f, spring(0.75f, 360f)); onClick() }
+                onClick(); scope.launch { pop.animateTo(0.91f, tween(70)); pop.animateTo(1.0f, spring(0.62f, 420f)) }
             }.padding(vertical = 12.dp, horizontal = 8.dp),
         contentAlignment = Alignment.Center
     ) {
@@ -424,7 +449,7 @@ private fun HarmoniaPrecisionSeekbar(positionProvider: () -> Long, durationMs: L
     val zoom by animateFloatAsState(if (isDragging) 1f else 0f, spring(0.78f, 340f), label = "seek_zoom")
 
     // LTPO-friendly: wavy phase only runs when WAVY style is active AND music is playing!
-    val wavePhase = if (style == SeekbarStyle.WAVY && isPlaying) {
+    val wavePhase = if ((style == SeekbarStyle.WAVY || (style == SeekbarStyle.WAVEFORM && (waveform == null || waveform.isEmpty()))) && isPlaying) {
         rememberInfiniteTransition(label = "m3wave").animateFloat(0f, (2 * PI).toFloat(), infiniteRepeatable(tween(2200, easing = LinearEasing), RepeatMode.Restart), label = "m3phase").value
     } else 0f
 
@@ -465,7 +490,15 @@ private fun HarmoniaPrecisionSeekbar(positionProvider: () -> Long, durationMs: L
                                 }
                             }
                             drawRoundRect(accent, Offset(size.width / 2f - 2.5f, midY - size.height * 0.44f), Size(5f, size.height * 0.88f), CornerRadius(4f, 4f))
-                        } else drawWavyM3(displayProgress, wavePhase, accent, inactive)
+                        } else {
+                            val total = 44; val barSpacing = size.width / total; val barW = (barSpacing * 0.54f).coerceIn(3f, 8f)
+                            for (i in 0 until total) {
+                                val t = i / (total - 1f)
+                                val shimmer = 0.22f + 0.32f * kotlin.math.abs(sin(t * 7.5f + wavePhase))
+                                val h = size.height * shimmer
+                                drawRoundRect(if (t <= displayProgress) accent.copy(0.75f) else inactive, Offset(i * barSpacing, midY - h / 2f), Size(barW, h), CornerRadius(barW / 2f, barW / 2f))
+                            }
+                        }
                     }
                     SeekbarStyle.WAVY -> drawWavyM3(displayProgress, wavePhase, accent, inactive)
                     SeekbarStyle.PILL -> { val h = 14f + zoom * 6f; drawRoundRect(inactive, Offset(0f, midY - h / 2f), Size(size.width, h), CornerRadius(h, h)); drawRoundRect(accent, Offset(0f, midY - h / 2f), Size(size.width * displayProgress, h), CornerRadius(h, h)); drawRoundRect(accent, Offset(size.width * displayProgress - 5f, midY - h - 8f), Size(10f, h * 2 + 16f), CornerRadius(6f, 6f)) }
