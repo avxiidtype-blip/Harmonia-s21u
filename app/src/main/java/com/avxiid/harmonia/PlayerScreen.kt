@@ -195,7 +195,6 @@ fun FullPlayerScreen(
         } else null
     }
 
-    // Seamless morph directly into the Mini-Player anchor instead of flying off-screen!
     val collapse = (1f - sheetProgress).coerceIn(0f, 1f)
     val morphCornerDp = (collapse * 34f).dp
 
@@ -203,7 +202,6 @@ fun FullPlayerScreen(
         modifier = Modifier
             .fillMaxSize()
             .graphicsLayer {
-                // Anchor morph directly at the mini-player slot
                 transformOrigin = TransformOrigin(0.5f, 0.88f)
                 val imp = pauseImpulse.value
                 val morphScale = (0.80f + sheetProgress * 0.20f) * (1f - imp * 0.015f)
@@ -242,8 +240,22 @@ fun FullPlayerScreen(
                 Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
                     Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 9.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         val rightName = if (outputProfile == OutputProfile.S21U_SPEAKERS) "Speakers" else outputProfile.label
-                        Text("$friendlyDevice × $rightName", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
-                        Text("${track.extension} · ${track.qualityLabel}", style = MaterialTheme.typography.labelMedium, color = accent)
+                        Text(
+                            "$friendlyDevice × $rightName",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            "${track.extension} · ${track.qualityLabel}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = accent,
+                            maxLines = 1,
+                            softWrap = false
+                        )
                     }
                 }
 
