@@ -51,8 +51,9 @@ class PlaybackService : MediaSessionService() {
                 enableFloatOutput: Boolean,
                 enableAudioTrackPlaybackParams: Boolean
             ): AudioSink {
+                // Keep output sink PCM 16-bit for exact speed/pitch; HarmoniaAudioProcessor computes internally in 32-bit float
                 return DefaultAudioSink.Builder(context)
-                    .setEnableFloatOutput(true)
+                    .setEnableFloatOutput(false)
                     .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
                     .setAudioProcessors(arrayOf(HarmoniaEngineBridge.processor))
                     .build()
