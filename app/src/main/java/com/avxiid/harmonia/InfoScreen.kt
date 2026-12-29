@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -50,11 +49,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
-import kotlin.math.cos
 import kotlin.math.sin
 
 @Composable
@@ -74,16 +73,27 @@ private fun GeminiSparkIcon(accent: Color, modifier: Modifier = Modifier) {
     }
 }
 
+/**
+ * Recognizable interlocking 6-petal OpenAI / ChatGPT hexagonal knot mark.
+ */
 @Composable
 private fun ChatGptHexIcon(accent: Color, modifier: Modifier = Modifier) {
     Canvas(modifier = modifier.size(18.dp)) {
-        val c = Offset(size.width / 2f, size.height / 2f)
-        val r = size.minDimension * 0.34f
+        val cx = size.width / 2f
+        val cy = size.height / 2f
+        val petalW = size.width * 0.36f
+        val petalH = size.height * 0.50f
+        val sw = (size.minDimension * 0.085f).coerceAtLeast(1.5f)
         for (k in 0 until 6) {
-            val a = k * (PI / 3.0)
-            val px = c.x + (cos(a) * r * 0.55f).toFloat()
-            val py = c.y + (sin(a) * r * 0.55f).toFloat()
-            drawCircle(color = accent, radius = r * 0.72f, center = Offset(px, py), style = Stroke(width = 2.0f))
+            rotate(degrees = k * 60f, pivot = Offset(cx, cy)) {
+                drawRoundRect(
+                    color = accent,
+                    topLeft = Offset(cx - petalW * 0.18f, cy - petalH * 0.86f),
+                    size = Size(petalW, petalH),
+                    cornerRadius = CornerRadius(petalW * 0.48f, petalW * 0.48f),
+                    style = Stroke(width = sw, cap = StrokeCap.Round)
+                )
+            }
         }
     }
 }
@@ -93,10 +103,8 @@ private fun HeroAudioTrackAnimation(accent: Color) {
     val phase by rememberInfiniteTransition(label = "hero_wave").animateFloat(0f, (2 * PI).toFloat(), infiniteRepeatable(tween(4200, easing = LinearEasing), RepeatMode.Restart), label = "hero_phase")
 
     Canvas(modifier = Modifier.fillMaxWidth().height(108.dp).padding(horizontal = 8.dp)) {
-        val midY = size.height / 2f
-        val barCount = 22
-        val gap = size.width / (barCount * 2.2f)
-        val bw = (size.width - gap * (barCount - 1)) / barCount
+        val midY = size.height / 2f; val barCount = 22
+        val gap = size.width / (barCount * 2.2f); val bw = (size.width - gap * (barCount - 1)) / barCount
         for (i in 0 until barCount) {
             val t = i / (barCount - 1f); val env = sin(t * PI).toFloat()
             val wave = (0.45f + 0.55f * sin(phase * 2f + i * 0.55f)) * env
@@ -120,34 +128,12 @@ private data class ChangelogEntry(val version: String, val itemsRu: List<String>
 private val FullChangelog = listOf(
     ChangelogEntry(
         "v8.0",
-        listOf("Свой 32-bit float аудиодвижок Harmonia Engine (BETA) с пресетами", "Модуль анимаций HarmoniaMotion.kt и толстые вейвформ-ползунки", "Авто-компенсация headroom против хрипа + soft-knee лимитер", "Ускоренное переключение треков и GPU-анимация сортировки", "Расширенный раздел «Инфо» и новые превью в онбординге"),
-        listOf("Власний 32-bit float аудіорушій Harmonia Engine (BETA) з пресетами", "Модуль анімацій HarmoniaMotion.kt і товсті вейвформ-повзунки", "Авто-компенсація headroom проти хрипу + soft-knee лімітер", "Прискорене перемикання треків і GPU-анімація сортування", "Розширений розділ «Інфо» і нові прев’ю в онбордингу"),
-        listOf("Custom 32-bit float Harmonia Engine (BETA) with presets", "Unified HarmoniaMotion.kt module & thick waveform sliders", "Auto headroom guard against clipping + soft-knee limiter", "Faster track skips & GPU-accelerated sort sheet", "Expanded Info tab & new onboarding engine previews")
+        listOf("Свой 32-bit float аудиодвижок Harmonia Engine (BETA) с пресетами", "Модуль анимаций HarmoniaMotion.kt и толстые вейвформ-ползунки", "Мягкое втягивающееся вибро S21 Ultra (PRIMITIVE_SLOW_RISE)", "Ускоренное переключение треков и GPU-анимация сортировки", "Расширенный раздел «Инфо» и новые превью в онбординге"),
+        listOf("Власний 32-bit float аудіорушій Harmonia Engine (BETA) з пресетами", "Модуль анімацій HarmoniaMotion.kt і товсті вейвформ-повзунки", "М’яке вібро S21 Ultra (PRIMITIVE_SLOW_RISE)", "Прискорене перемикання треків і GPU-анімація сортування", "Розширений розділ «Інфо» і нові прев’ю в онбордингу"),
+        listOf("Custom 32-bit float Harmonia Engine (BETA) with presets", "Unified HarmoniaMotion.kt module & thick waveform sliders", "Velvety S21 Ultra swell haptics (PRIMITIVE_SLOW_RISE)", "Faster track skips & GPU-accelerated sort sheet", "Expanded Info tab & new onboarding engine previews")
     ),
-    ChangelogEntry(
-        "v7.7",
-        listOf("Адаптивный виджет Music 11 (2×2 / 4×1 / 4×2)", "Отдельная вкладка «Виджет» с превью и настройками", "Круглый клик на сердечке и вкладка «Изменения»"),
-        listOf("Адаптивний віджет Music 11 (2×2 / 4×1 / 4×2)", "Окрема вкладка «Віджет» з прев’ю та налаштуваннями", "Круглий клік на сердечку і вкладка «Зміни»"),
-        listOf("Adaptive Music 11 widget (2×2 / 4×1 / 4×2)", "Dedicated Widget settings tab with live preview", "Circular heart ripple & full Changelog tab")
-    ),
-    ChangelogEntry(
-        "v7.6",
-        listOf("Полноэкранный онбординг с векторными флагами", "Отложенный запрос разрешений после настройки", "Мягкий Splash-экран при каждом полном запуске"),
-        listOf("Повноекранний онбординг з векторними прапорами", "Відкладений запит дозволів після налаштування", "М’який Splash-екран при кожному повному запуску"),
-        listOf("Full-screen onboarding with vector flags", "Permissions deferred until after setup", "Smooth Splash screen on cold launch")
-    ),
-    ChangelogEntry(
-        "v7.5",
-        listOf("Матовое размытие с зернистостью и ползунком", "Облегчённый спектр (по умолчанию Выкл)", "Растяжение Next/Prev и мягкая смена обложки"),
-        listOf("Матове розмиття з зернистістю та повзунком", "Полегшений спектр (за замовчуванням Вимк)", "Розтягнення Next/Prev і м’яка зміна обкладинки"),
-        listOf("Matte frosted grain overlay with slider", "Lightweight spectrum (defaults to Off)", "M3 stretch on Next/Prev & soft cover crossfade")
-    ),
-    ChangelogEntry(
-        "v7.0 – v7.4",
-        listOf("Release-сборка R8 (~2–5 МБ, 120 Гц), DynamicsProcessing DSP", "Кэшированная RMS-волна, сохранение EQ по устройствам"),
-        listOf("Release-збірка R8 (~2–5 МБ, 120 Гц), DynamicsProcessing DSP", "Кешована RMS-хвиля, збереження EQ по пристроях"),
-        listOf("Release R8 build (~2–5 MB, 120 Hz), DynamicsProcessing DSP", "Cached RMS waveform & per-device EQ persistence")
-    )
+    ChangelogEntry("v7.7", listOf("Адаптивный виджет Music 11 (2×2 / 4×1 / 4×2)", "Отдельная вкладка «Виджет» с превью и настройками", "Круглый клик на сердечке и вкладка «Изменения»"), listOf("Адаптивний віджет Music 11 (2×2 / 4×1 / 4×2)", "Окрема вкладка «Віджет» з прев’ю та налаштуваннями", "Круглий клік на сердечку і вкладка «Зміни»"), listOf("Adaptive Music 11 widget (2×2 / 4×1 / 4×2)", "Dedicated Widget settings tab with live preview", "Circular heart ripple & full Changelog tab")),
+    ChangelogEntry("v7.0 – v7.6", listOf("Release-сборка R8, DynamicsProcessing DSP, кэш RMS-волны", "Полноэкранный онбординг, матовое зерно, профили EQ"), listOf("Release-збірка R8, DynamicsProcessing DSP, кеш RMS-хвилі", "Повноекранний онбординг, матове зерно, профілі EQ"), listOf("Release R8 build, DynamicsProcessing DSP, cached RMS", "Onboarding, matte grain & per-device EQ profiles"))
 )
 
 @Composable
@@ -190,7 +176,6 @@ fun InfoScreen(
                         }
                     }
 
-                    // Authors + Developer contact directly underneath inside the same card!
                     Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             Text(tr(lang, "Авторы и о проекте", "Автори та про проєкт", "Credits & Project"), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
@@ -205,10 +190,14 @@ fun InfoScreen(
                             }
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.clip(RoundedCornerShape(14.dp)).clickable { onOpenThanksInstagram() }.padding(vertical = 4.dp)
+                                modifier = Modifier.clip(RoundedCornerShape(14.dp)).clickable { onOpenThanksInstagram() }.padding(vertical = 2.dp)
                             ) {
                                 Text(tr(lang, "Отдельное спасибо: ", "Окрема подяка: ", "Special thanks: "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text("@why_maks.im", style = MaterialTheme.typography.bodyMedium, color = accent, fontWeight = FontWeight.ExtraBold)
+                            }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(tr(lang, "Спасибо: ", "Дякую: ", "Thanks: "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("@gogy19", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.ExtraBold)
                             }
 
                             Spacer(Modifier.height(2.dp))
