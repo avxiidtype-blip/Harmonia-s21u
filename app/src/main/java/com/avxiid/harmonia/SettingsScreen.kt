@@ -2,6 +2,7 @@ package com.avxiid.harmonia
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -14,6 +15,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -38,6 +40,7 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -64,11 +67,16 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import kotlin.math.PI
 import kotlin.math.roundToInt
+import kotlin.math.sin
 
 @Composable
 fun SettingsScreen(
@@ -81,6 +89,7 @@ fun SettingsScreen(
     playerStyle: PlayerStyle,
     buttonStyle: ButtonStyle,
     seekbarStyle: SeekbarStyle,
+    blurMode: BlurMode,
     animPreset: AnimPreset,
     outputProfile: OutputProfile,
     hapticLevel: Int,
@@ -105,6 +114,7 @@ fun SettingsScreen(
     onPlayerStyleChange: (PlayerStyle) -> Unit,
     onButtonStyleChange: (ButtonStyle) -> Unit,
     onSeekbarStyleChange: (SeekbarStyle) -> Unit,
+    onBlurModeChange: (BlurMode) -> Unit,
     onAnimPresetChange: (AnimPreset) -> Unit,
     onOutputChange: (OutputProfile) -> Unit,
     onHapticChange: (Int) -> Unit,
@@ -124,6 +134,7 @@ fun SettingsScreen(
     onRefreshWidget: () -> Unit
 ) {
     val accent = accentSwatches[accentIndex]
+    val isS21U = isRealGalaxyS21Ultra()
 
     AnimatedContent(
         targetState = subpage,
@@ -151,14 +162,13 @@ fun SettingsScreen(
                 SettingsSubpage.NONE -> {
                     Text(tr(lang, "Опции", "Опції", "Options"), style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onBackground)
                     SettingsHubCard(Icons.Rounded.Equalizer, tr(lang, "Звук и эквалайзер", "Звук і еквалайзер", "Sound & Equalizer"), if (dspActive && warmBassEnabled) tr(lang, "DSP активно • Warm Bass включён", "DSP активно • Warm Bass увімкнено", "DSP active • Warm Bass on") else tr(lang, "Лёгкий FFT-спектр, пресеты и баланс", "Легкий FFT-спектр, пресети та баланс", "Light FFT spectrum, presets & balance"), if (dspActive) "ON" else null) { onNavigate(SettingsSubpage.AUDIO_EQ) }
-                    SettingsHubCard(Icons.Rounded.Speaker, tr(lang, "Устройство и вывод", "Пристрій і вивід", "Device & Output"), tr(lang, "Galaxy S21 Ultra • виброотклик и движки BETA", "Galaxy S21 Ultra • вібровідгук і рушії BETA", "Galaxy S21 Ultra • haptics & BETA engines"), if (warmBassEnabled) "WARM" else null) { onNavigate(SettingsSubpage.DEVICE_OUTPUT) }
-                    SettingsHubCard(Icons.Rounded.Palette, tr(lang, "Внешний вид", "Зовнішній вигляд", "Appearance"), tr(lang, "Тема, акценты, стиль плеера, кнопок и дорожки", "Тема, акценти, стиль плеєра, кнопок і доріжки", "Theme, accents, player, buttons & seekbar")) { onNavigate(SettingsSubpage.APPEARANCE) }
-                    SettingsHubCard(Icons.Rounded.AutoAwesome, tr(lang, "Анимации и физика", "Анімації і фізика", "Animations & Physics"), tr(lang, "Матовость, зернистость, блюр и волна", "Матовість, зернистість, блюр і хвиля", "Matte grain, blur & liquid wave")) { onNavigate(SettingsSubpage.ANIMATIONS) }
+                    SettingsHubCard(Icons.Rounded.Speaker, tr(lang, "Устройство и вывод", "Пристрій і вивід", "Device & Output"), if (isS21U) tr(lang, "Galaxy S21 Ultra • виброотклик и движки BETA", "Galaxy S21 Ultra • вібровідгук і рушії BETA", "Galaxy S21 Ultra • haptics & BETA engines") else tr(lang, "Профиль S21U заблокирован • вибро и вывод", "Профіль S21U заблоковано • вібро і вивід", "S21U locked • haptics & output"), if (warmBassEnabled && isS21U) "WARM" else null) { onNavigate(SettingsSubpage.DEVICE_OUTPUT) }
+                    SettingsHubCard(Icons.Rounded.Palette, tr(lang, "Внешний вид", "Зовнішній вигляд", "Appearance"), tr(lang, "12 цветов, системная тема, 6 кнопок и дорожек", "12 кольорів, системна тема, 6 кнопок і доріжок", "12 colors, system theme, 6 styles w/ previews")) { onNavigate(SettingsSubpage.APPEARANCE) }
+                    SettingsHubCard(Icons.Rounded.AutoAwesome, tr(lang, "Анимации и физика", "Анімації і фізика", "Animations & Physics"), tr(lang, "Режимы блюра, зернистость и 6 пресетов", "Режими блюру, зернистість і 6 пресетів", "Blur modes, grain & 6 motion presets")) { onNavigate(SettingsSubpage.ANIMATIONS) }
                     SettingsHubCard(Icons.Rounded.Widgets, tr(lang, "Виджет", "Віджет", "Widget"), tr(lang, "Адаптивный Music 11 (2×2 / 4×1 / 4×2)", "Адаптивний Music 11 (2×2 / 4×1 / 4×2)", "Adaptive Music 11 (2×2 / 4×1 / 4×2)"), "NEW") { onNavigate(SettingsSubpage.WIDGET) }
                 }
 
                 SettingsSubpage.WIDGET -> {
-                    // Live interactive Music 11 widget preview
                     ExpressiveSectionCard(tr(lang, "Предпросмотр Music 11", "Попередній перегляд Music 11", "Music 11 Preview")) {
                         val previewBg = when (widgetStyle) {
                             "accent" -> accent.copy(alpha = widgetOpacity)
@@ -167,28 +177,15 @@ fun SettingsScreen(
                         }
                         val onPrev = if (widgetStyle == "accent" || widgetStyle == "cover") Color.White else MaterialTheme.colorScheme.onSurface
                         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                            Surface(
-                                shape = RoundedCornerShape(widgetCorner.dp),
-                                color = previewBg,
-                                modifier = Modifier.size(width = 210.dp, height = 190.dp)
-                            ) {
-                                Column(
-                                    modifier = Modifier.fillMaxSize().padding(18.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.SpaceBetween
-                                ) {
+                            Surface(shape = RoundedCornerShape(widgetCorner.dp), color = previewBg, modifier = Modifier.size(width = 210.dp, height = 190.dp)) {
+                                Column(modifier = Modifier.fillMaxSize().padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                         Text("Not Like Us", style = MaterialTheme.typography.titleMedium, color = onPrev, maxLines = 1)
-                                        if (widgetShowArtist) {
-                                            Text("Kendrick Lamar", style = MaterialTheme.typography.bodySmall, color = onPrev.copy(0.7f), maxLines = 1)
-                                        }
+                                        if (widgetShowArtist) Text("Kendrick Lamar", style = MaterialTheme.typography.bodySmall, color = onPrev.copy(0.7f), maxLines = 1)
                                     }
                                     Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Icon(Icons.Rounded.SkipPrevious, null, tint = onPrev, modifier = Modifier.size(26.dp))
-                                        Box(
-                                            modifier = Modifier.size(48.dp).clip(CircleShape).background(if (widgetStyle == "accent" || widgetStyle == "cover") Color.White else accent),
-                                            contentAlignment = Alignment.Center
-                                        ) {
+                                        Box(modifier = Modifier.size(48.dp).clip(CircleShape).background(if (widgetStyle == "accent" || widgetStyle == "cover") Color.White else accent), contentAlignment = Alignment.Center) {
                                             Icon(Icons.Rounded.PlayArrow, null, tint = if (widgetStyle == "accent" || widgetStyle == "cover") Color.Black else MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(28.dp))
                                         }
                                         Icon(Icons.Rounded.SkipNext, null, tint = onPrev, modifier = Modifier.size(26.dp))
@@ -199,45 +196,30 @@ fun SettingsScreen(
                                             drawRoundRect(fill.copy(0.28f), size = size, cornerRadius = CornerRadius(size.height / 2f, size.height / 2f))
                                             drawRoundRect(fill, size = Size(size.width * 0.42f, size.height), cornerRadius = CornerRadius(size.height / 2f, size.height / 2f))
                                         }
-                                    } else {
-                                        Spacer(Modifier.height(6.dp))
-                                    }
+                                    } else Spacer(Modifier.height(6.dp))
                                 }
                             }
                         }
                     }
-
                     ExpressiveSectionCard(tr(lang, "Стиль и форма", "Стиль і форма", "Style & Shape")) {
-                        SegmentedChoiceRow(
-                            items = listOf(
-                                "music11" to tr(lang, "Тема", "Тема", "Theme"),
-                                "cover" to tr(lang, "Обложка", "Обкладинка", "Cover"),
-                                "accent" to tr(lang, "Градиент", "Градієнт", "Gradient")
-                            ),
-                            selected = widgetStyle,
-                            accent = accent,
-                            onSelect = onWidgetStyleChange
-                        )
+                        SegmentedChoiceRow(listOf("music11" to tr(lang, "Тема", "Тема", "Theme"), "cover" to tr(lang, "Обложка", "Обкладинка", "Cover"), "accent" to tr(lang, "Градиент", "Градієнт", "Gradient")), widgetStyle, accent, onWidgetStyleChange)
                         Spacer(Modifier.height(12.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(tr(lang, "Прозрачность / матовость", "Прозорість / матовість", "Opacity / frosted"), style = MaterialTheme.typography.titleSmall)
                             Text("${(widgetOpacity * 100).roundToInt()}%", style = MaterialTheme.typography.labelLarge, color = accent)
                         }
                         M3ExpressiveSlider(widgetOpacity, 0.25f..1f, accent, onWidgetOpacityChange)
-                        Spacer(Modifier.height(6.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(tr(lang, "Скругление углов", "Заокруглення кутів", "Corner radius"), style = MaterialTheme.typography.titleSmall)
                             Text("${widgetCorner.roundToInt()} dp", style = MaterialTheme.typography.labelLarge, color = accent)
                         }
                         M3ExpressiveSlider(widgetCorner, 10f..44f, accent, onWidgetCornerChange)
                     }
-
                     ExpressiveSectionCard(tr(lang, "Элементы виджета", "Елементи віджета", "Widget Elements")) {
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text(tr(lang, "Показывать артиста", "Показувати виконавця", "Show artist"), style = MaterialTheme.typography.titleSmall)
                             Switch(checked = widgetShowArtist, onCheckedChange = onWidgetShowArtistChange, colors = SwitchDefaults.colors(checkedTrackColor = accent))
                         }
-                        Spacer(Modifier.height(6.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Text(tr(lang, "Полоса прогресса", "Смуга прогресу", "Progress bar"), style = MaterialTheme.typography.titleSmall)
                             Switch(checked = widgetShowProg, onCheckedChange = onWidgetShowProgChange, colors = SwitchDefaults.colors(checkedTrackColor = accent))
@@ -246,19 +228,13 @@ fun SettingsScreen(
                         Button(onClick = onRefreshWidget, shape = CircleShape, colors = ButtonDefaults.buttonColors(containerColor = accent), modifier = Modifier.fillMaxWidth().height(48.dp)) {
                             Text(tr(lang, "Обновить виджет на экране", "Оновити віджет на екрані", "Refresh home widget"), color = MaterialTheme.colorScheme.onPrimary)
                         }
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            tr(lang, "Добавляется с рабочего стола → Виджеты → Harmonia. Можно растягивать сетку (2×2, 4×1, 4×2).", "Додається з робочого столу → Віджети → Harmonia. Можна розтягувати сітку (2×2, 4×1, 4×2).", "Add from Home Screen → Widgets → Harmonia. Resizable (2×2, 4×1, 4×2)."),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                     }
                 }
 
                 SettingsSubpage.AUDIO_EQ -> {
                     ExpressiveSectionCard(tr(lang, "Лёгкий спектр (FFT)", "Легкий спектр (FFT)", "Light Spectrum (FFT)")) {
                         if (!hasMicPerm) {
-                            Text(tr(lang, "Для живых частот Android требует разрешение RECORD_AUDIO (запись звука не ведётся).", "Для живих частот Android потребує дозвіл RECORD_AUDIO (запис звуку не ведеться).", "Android requires RECORD_AUDIO permission for live frequencies (no audio is recorded)."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(tr(lang, "Для живых частот Android требует разрешение RECORD_AUDIO (запись звука не ведётся).", "Для живих частот Android потребує дозвіл RECORD_AUDIO (запис звуку не ведеться).", "Android requires RECORD_AUDIO permission for live frequencies."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Spacer(Modifier.height(10.dp))
                             Button(onClick = onRequestMic, shape = CircleShape, colors = ButtonDefaults.buttonColors(containerColor = accent)) {
                                 Icon(Icons.Rounded.Mic, null, modifier = Modifier.size(18.dp))
@@ -267,19 +243,14 @@ fun SettingsScreen(
                             }
                         } else {
                             Canvas(modifier = Modifier.fillMaxWidth().height(76.dp)) {
-                                val count = 12
-                                val gap = 10f
-                                val bw = ((size.width - gap * (count - 1)) / count).coerceAtLeast(6f)
+                                val count = 12; val gap = 10f; val bw = ((size.width - gap * (count - 1)) / count).coerceAtLeast(6f)
                                 for (i in 0 until count) {
-                                    val src = (i * fftBars.size) / count
-                                    val v = if (fftBars.isNotEmpty()) fftBars[src].coerceIn(0.08f, 1f) else 0.08f
-                                    val h = size.height * v
-                                    drawRoundRect(accent.copy(0.35f + v * 0.65f), Offset(i * (bw + gap), size.height - h), Size(bw, h), CornerRadius(bw / 2f, bw / 2f))
+                                    val v = if (fftBars.isNotEmpty()) fftBars[(i * fftBars.size) / count].coerceIn(0.08f, 1f) else 0.08f
+                                    drawRoundRect(accent.copy(0.35f + v * 0.65f), Offset(i * (bw + gap), size.height - size.height * v), Size(bw, size.height * v), CornerRadius(bw / 2f, bw / 2f))
                                 }
                             }
                         }
                     }
-
                     ExpressiveSectionCard(tr(lang, "Пресеты эквалайзера", "Пресети еквалайзера", "EQ Presets")) {
                         Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             FilterPill("S21U Warm", outputProfile == OutputProfile.S21U_SPEAKERS) { onEqPreset(defaultS21UltraBands()) }
@@ -298,30 +269,52 @@ fun SettingsScreen(
                             }
                         }
                     }
-
                     ExpressiveSectionCard(tr(lang, "Баланс стереодинамиков", "Баланс стереодинаміків", "Stereo Speaker Balance")) {
                         Text("${tr(lang, "Верхний", "Верхній", "Top")}: ${(topBalance * 100).roundToInt()}%", style = MaterialTheme.typography.labelLarge)
                         M3ExpressiveSlider(topBalance, 0.5f..1.35f, accent) { onBalanceChange(it, bottomBalance) }
-                        Spacer(Modifier.height(6.dp))
                         Text("${tr(lang, "Нижний", "Нижній", "Bottom")}: ${(bottomBalance * 100).roundToInt()}%", style = MaterialTheme.typography.labelLarge)
                         M3ExpressiveSlider(bottomBalance, 0.5f..1.35f, accent) { onBalanceChange(topBalance, it) }
                     }
                 }
 
                 SettingsSubpage.DEVICE_OUTPUT -> {
-                    ExpressiveSectionCard(tr(lang, "Galaxy S21 Ultra • Без root", "Galaxy S21 Ultra • Без root", "Galaxy S21 Ultra • No Root")) {
+                    // Acoustic looping pulse replacing the old S21U silhouette + hardware lock!
+                    ExpressiveSectionCard(if (isS21U) tr(lang, "Galaxy S21 Ultra • Без root", "Galaxy S21 Ultra • Без root", "Galaxy S21 Ultra • No Root") else tr(lang, "Режим S21 Ultra (ограничен)", "Режим S21 Ultra (обмежений)", "S21 Ultra Mode (Locked)")) {
                         Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                            S21UltraPairSilhouette(accent = accent, showStereoArcs = warmBassEnabled)
-                            Surface(shape = CircleShape, color = if (warmBassEnabled && dspActive) Color(0xFF10B981).copy(0.2f) else MaterialTheme.colorScheme.surfaceVariant) {
-                                Text(if (warmBassEnabled && dspActive) tr(lang, "● Активно", "● Активно", "● Active") else if (warmBassEnabled) tr(lang, "● Ожидает трек", "● Очікує трек", "● Waiting track") else tr(lang, "○ Выкл", "○ Вимк", "○ Off"), color = if (warmBassEnabled && dspActive) Color(0xFF10B981) else MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp))
+                            AcousticPulseAnimation(accent = accent, active = warmBassEnabled && isS21U)
+                            Surface(shape = CircleShape, color = if (!isS21U) MaterialTheme.colorScheme.surfaceVariant else if (warmBassEnabled && dspActive) Color(0xFF10B981).copy(0.2f) else MaterialTheme.colorScheme.surfaceVariant) {
+                                Text(
+                                    text = if (!isS21U) tr(lang, "🔒 Только для Galaxy S21 Ultra", "🔒 Лише для Galaxy S21 Ultra", "🔒 Galaxy S21 Ultra only")
+                                    else if (warmBassEnabled && dspActive) tr(lang, "● Активно", "● Активно", "● Active")
+                                    else if (warmBassEnabled) tr(lang, "● Ожидает трек", "● Очікує трек", "● Waiting track")
+                                    else tr(lang, "○ Выкл", "○ Вимк", "○ Off"),
+                                    color = if (isS21U && warmBassEnabled && dspActive) Color(0xFF10B981) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                                )
                             }
                             Text("Session #$realSessionId • ${tr(lang, "Бас 135 Hz • Лимитер ВКЛ", "Бас 135 Hz • Лімітер УВІМК", "Bass 135 Hz • Limiter ON")}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Spacer(Modifier.height(14.dp))
-                        Button(onClick = onWarmBassToggle, shape = CircleShape, colors = ButtonDefaults.buttonColors(containerColor = if (warmBassEnabled) Color(0xFF10B981) else accent), modifier = Modifier.fillMaxWidth().height(52.dp)) {
-                            Icon(if (warmBassEnabled) Icons.Rounded.Check else Icons.Rounded.GraphicEq, null, tint = if (warmBassEnabled) Color.White else MaterialTheme.colorScheme.onPrimary)
+                        Button(
+                            onClick = { if (isS21U) onWarmBassToggle() },
+                            enabled = isS21U,
+                            shape = CircleShape,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = if (warmBassEnabled && isS21U) Color(0xFF10B981) else accent,
+                                disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant
+                            ),
+                            modifier = Modifier.fillMaxWidth().height(52.dp)
+                        ) {
+                            Icon(if (!isS21U) Icons.Rounded.Lock else if (warmBassEnabled) Icons.Rounded.Check else Icons.Rounded.GraphicEq, null, tint = if (!isS21U) MaterialTheme.colorScheme.onSurfaceVariant else if (warmBassEnabled) Color.White else MaterialTheme.colorScheme.onPrimary)
                             Spacer(Modifier.width(8.dp))
-                            Text(if (warmBassEnabled) tr(lang, "S21 Ultra Warm Bass — Активно", "S21 Ultra Warm Bass — Активно", "S21 Ultra Warm Bass — Active") else tr(lang, "Включить S21 Ultra Warm Bass", "Увімкнути S21 Ultra Warm Bass", "Enable S21 Ultra Warm Bass"), style = MaterialTheme.typography.labelLarge, color = if (warmBassEnabled) Color.White else MaterialTheme.colorScheme.onPrimary)
+                            Text(
+                                if (!isS21U) tr(lang, "Доступно только на S21 Ultra", "Доступно лише на S21 Ultra", "Galaxy S21 Ultra only")
+                                else if (warmBassEnabled) tr(lang, "S21 Ultra Warm Bass — Активно", "S21 Ultra Warm Bass — Активно", "S21 Ultra Warm Bass — Active")
+                                else tr(lang, "Включить S21 Ultra Warm Bass", "Увімкнути S21 Ultra Warm Bass", "Enable S21 Ultra Warm Bass"),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (!isS21U) MaterialTheme.colorScheme.onSurfaceVariant else if (warmBassEnabled) Color.White else MaterialTheme.colorScheme.onPrimary
+                            )
                         }
                     }
 
@@ -350,53 +343,99 @@ fun SettingsScreen(
                 }
 
                 SettingsSubpage.APPEARANCE -> {
-                    ExpressiveSectionCard(tr(lang, "Тема и акценты", "Тема та акценти", "Theme & Accents")) {
-                        SegmentedChoiceRow(AppThemeMode.entries.map { it to tr(lang, it.labelRu, it.labelUk, it.labelEn) }, themeMode, accent, onThemeChange)
+                    ExpressiveSectionCard(tr(lang, "Тема и 12 акцентов (включая ч/б)", "Тема та 12 акцентів (включно з ч/б)", "Theme & 12 Accents (incl. B/W)")) {
+                        Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            AppThemeMode.entries.forEach { m ->
+                                FilterPill(tr(lang, m.labelRu, m.labelUk, m.labelEn), m == themeMode) { onThemeChange(m) }
+                            }
+                        }
                         Spacer(Modifier.height(14.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                            accentSwatches.forEachIndexed { i, col ->
-                                val sel = i == accentIndex
-                                Box(modifier = Modifier.size(36.dp).clip(CircleShape).background(col).clickable { onAccentChange(i) }, contentAlignment = Alignment.Center) {
-                                    if (sel) Icon(Icons.Rounded.Check, null, tint = if (col == Color.White) Color.Black else Color.White, modifier = Modifier.size(18.dp))
+                        // Clean 2-row grid so all 12 colors incl. B/W monochrome are ALWAYS visible!
+                        accentSwatches.chunked(6).forEachIndexed { rowIdx, rowColors ->
+                            Row(modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                                rowColors.forEachIndexed { colIdx, col ->
+                                    val idx = rowIdx * 6 + colIdx
+                                    val sel = idx == accentIndex
+                                    Box(
+                                        modifier = Modifier.size(40.dp).clip(CircleShape).background(col)
+                                            .border(if (sel) 2.5.dp else 1.dp, if (sel) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant.copy(0.28f), CircleShape)
+                                            .clickable { onAccentChange(idx) },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        if (sel) Icon(Icons.Rounded.Check, null, tint = if (col == Color.White) Color.Black else Color.White, modifier = Modifier.size(18.dp))
+                                    }
                                 }
                             }
                         }
                     }
+
                     ExpressiveSectionCard(tr(lang, "Стиль плеера", "Стиль плеєра", "Player Style")) {
                         PlayerStyle.entries.forEach { st -> OptionRowCard(st.label, tr(lang, st.descRu, st.descUk, st.descEn), st == playerStyle, accent) { onPlayerStyleChange(st) } }
                     }
-                    ExpressiveSectionCard(tr(lang, "Стиль кнопок", "Стиль кнопок", "Button Style")) {
-                        ButtonStyle.entries.forEach { st -> OptionRowCard(st.label, tr(lang, st.descRu, st.descUk, st.descEn), st == buttonStyle, accent) { onButtonStyleChange(st) } }
+
+                    // 6 Button styles with live mini-previews!
+                    ExpressiveSectionCard(tr(lang, "Стиль кнопок (6 вариантов)", "Стиль кнопок (6 варіантів)", "Button Style (6 options)")) {
+                        ButtonStyle.entries.forEach { st ->
+                            val sel = st == buttonStyle
+                            Surface(onClick = { onButtonStyleChange(st) }, shape = RoundedCornerShape(22.dp), color = if (sel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(0.5f), modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                                Row(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    ButtonStyleMiniPreview(st, accent)
+                                    Spacer(Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(st.label, style = MaterialTheme.typography.titleSmall, color = if (sel) accent else MaterialTheme.colorScheme.onSurface)
+                                        Text(tr(lang, st.descRu, st.descUk, st.descEn), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                    if (sel) Icon(Icons.Rounded.Check, null, tint = accent, modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        }
                     }
-                    ExpressiveSectionCard(tr(lang, "Стиль дорожки перемотки", "Стиль доріжки перемотування", "Seekbar Style")) {
-                        SeekbarStyle.entries.forEach { st -> OptionRowCard(st.label, tr(lang, st.descRu, st.descUk, st.descEn), st == seekbarStyle, accent) { onSeekbarStyleChange(st) } }
+
+                    // 6 Seekbar styles with live mini-previews!
+                    ExpressiveSectionCard(tr(lang, "Стиль дорожки (6 вариантов)", "Стиль доріжки (6 варіантів)", "Seekbar Style (6 options)")) {
+                        SeekbarStyle.entries.forEach { st ->
+                            val sel = st == seekbarStyle
+                            Surface(onClick = { onSeekbarStyleChange(st) }, shape = RoundedCornerShape(22.dp), color = if (sel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(0.5f), modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                                Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(st.label, style = MaterialTheme.typography.titleSmall, color = if (sel) accent else MaterialTheme.colorScheme.onSurface)
+                                            Text(tr(lang, st.descRu, st.descUk, st.descEn), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                        if (sel) Icon(Icons.Rounded.Check, null, tint = accent, modifier = Modifier.size(18.dp))
+                                    }
+                                    Spacer(Modifier.height(6.dp))
+                                    SeekbarStyleMiniPreview(st, accent)
+                                }
+                            }
+                        }
                     }
                 }
 
                 SettingsSubpage.ANIMATIONS -> {
-                    ExpressiveSectionCard(tr(lang, "Физика и пресеты движения", "Фізика і пресети руху", "Physics & Motion Presets")) {
+                    ExpressiveSectionCard(tr(lang, "Физика и пресеты (6 вариантов)", "Фізика і пресети (6 варіантів)", "Motion Presets (6 options)")) {
                         AnimPreset.entries.forEach { p -> OptionRowCard(p.label, tr(lang, p.descRu, p.descUk, p.descEn), p == animPreset, accent) { onAnimPresetChange(p) } }
                         Spacer(Modifier.height(10.dp))
                         AnimationPreviewCard(animPreset, accent)
                     }
-
-                    ExpressiveSectionCard(tr(lang, "Эффекты, блюр и зернистость", "Ефекти, блюр і зернистість", "Effects, Blur & Grain")) {
+                    ExpressiveSectionCard(tr(lang, "Режимы блюра и зернистость", "Режими блюру та зернистість", "Blur Modes & Grain")) {
+                        SegmentedChoiceRow(BlurMode.entries.map { it to tr(lang, it.ru, it.uk, it.en) }, blurMode, accent, onBlurModeChange)
+                        Spacer(Modifier.height(12.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(tr(lang, "Сила блюра и жидкости", "Сила блюру та рідини", "Blur & liquid strength"), style = MaterialTheme.typography.titleSmall)
                             Text("${blurIntensity.roundToInt()} dp", style = MaterialTheme.typography.labelLarge, color = accent)
                         }
-                        M3ExpressiveSlider(blurIntensity, 4f..32f, accent, onBlurChange)
-                        Spacer(Modifier.height(8.dp))
+                        M3ExpressiveSlider(blurIntensity, 4f..36f, accent, onBlurChange)
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                             Text(tr(lang, "Матовость и зернистость", "Матовість і зернистість", "Matte frosted grain"), style = MaterialTheme.typography.titleSmall)
                             Text("${(grainIntensity * 100).roundToInt()}%", style = MaterialTheme.typography.labelLarge, color = accent)
                         }
                         M3ExpressiveSlider(grainIntensity, 0f..1f, accent, onGrainChange)
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(8.dp))
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(tr(lang, "Градиент в такт музыке", "Градієнт в такт музиці", "Beat-reactive gradient"), style = MaterialTheme.typography.titleSmall)
-                                Text(tr(lang, "Реагирует на бас, середину и верха (FFT)", "Реагує на бас, середину та верхи (FFT)", "Reacts to bass, mids & highs (FFT)"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(tr(lang, "Реагирует на бас, середину и верха", "Реагує на бас, середину та верхи", "Reacts to bass, mids & highs"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
                             Switch(checked = beatGradientEnabled, onCheckedChange = onBeatGradientChange, colors = SwitchDefaults.colors(checkedTrackColor = accent))
                         }
@@ -409,6 +448,74 @@ fun SettingsScreen(
 }
 
 @Composable
+private fun AcousticPulseAnimation(accent: Color, active: Boolean) {
+    val phase by rememberInfiniteTransition(label = "ac_pulse").animateFloat(0f, (2 * PI).toFloat(), infiniteRepeatable(tween(2400, easing = LinearEasing), RepeatMode.Restart), label = "ac_ph")
+    Canvas(modifier = Modifier.fillMaxWidth().height(72.dp)) {
+        val midY = size.height / 2f; val bars = 18; val gap = 10f; val bw = ((size.width - gap * (bars - 1)) / bars).coerceAtLeast(6f)
+        for (i in 0 until bars) {
+            val t = i / (bars - 1f); val env = sin(t * PI).toFloat()
+            val amp = if (active) (0.35f + 0.65f * sin(phase * 2f + i * 0.55f)) * env else 0.25f * env + 0.1f
+            val h = (size.height * 0.78f * amp).coerceAtLeast(10f)
+            drawRoundRect(if (active) accent.copy(0.35f + 0.65f * amp) else MaterialTheme.colorScheme.onSurfaceVariant.copy(0.28f), Offset(i * (bw + gap), midY - h / 2f), Size(bw, h), CornerRadius(bw / 2f, bw / 2f))
+        }
+    }
+}
+
+@Composable
+private fun ButtonStyleMiniPreview(style: ButtonStyle, accent: Color) {
+    val shape: Shape = when (style) {
+        ButtonStyle.SOFT -> RoundedCornerShape(12.dp)
+        ButtonStyle.SQUIRCLE -> RoundedCornerShape(9.dp)
+        else -> CircleShape
+    }
+    val bg = if (style == ButtonStyle.OUTLINED || style == ButtonStyle.MINIMAL) Color.Transparent else accent
+    val fg = if (style == ButtonStyle.OUTLINED || style == ButtonStyle.MINIMAL) accent else MaterialTheme.colorScheme.onPrimary
+    val borderMod = if (style == ButtonStyle.OUTLINED) Modifier.border(2.dp, accent, shape) else Modifier
+    Box(modifier = Modifier.size(38.dp).clip(shape).then(borderMod).background(bg), contentAlignment = Alignment.Center) {
+        Icon(Icons.Rounded.PlayArrow, null, tint = fg, modifier = Modifier.size(20.dp))
+    }
+}
+
+@Composable
+private fun SeekbarStyleMiniPreview(style: SeekbarStyle, accent: Color) {
+    Canvas(modifier = Modifier.fillMaxWidth().height(18.dp)) {
+        val midY = size.height / 2f; val inactive = accent.copy(0.24f); val p = 0.58f
+        when (style) {
+            SeekbarStyle.WAVEFORM -> {
+                val n = 26; val step = size.width / n
+                for (i in 0 until n) {
+                    val h = (0.35f + 0.6f * kotlin.math.abs(sin(i * 0.65f))) * size.height
+                    drawRoundRect(if (i / n.toFloat() <= p) accent else inactive, Offset(i * step + 1f, midY - h / 2f), Size(step * 0.55f, h), CornerRadius(3f, 3f))
+                }
+            }
+            SeekbarStyle.WAVY -> {
+                val path = Path()
+                for (i in 0..40) { val x = size.width * p * (i / 40f); val y = midY + sin(x * 0.14f) * 5f; if (i == 0) path.moveTo(x, y) else path.lineTo(x, y) }
+                drawPath(path, accent, style = Stroke(4.5f, cap = StrokeCap.Round))
+                drawLine(inactive, Offset(size.width * p + 4f, midY), Offset(size.width, midY), 4.5f, StrokeCap.Round)
+            }
+            SeekbarStyle.PILL -> {
+                drawRoundRect(inactive, Offset(0f, midY - 5f), Size(size.width, 10f), CornerRadius(5f, 5f))
+                drawRoundRect(accent, Offset(0f, midY - 5f), Size(size.width * p, 10f), CornerRadius(5f, 5f))
+            }
+            SeekbarStyle.THIN -> {
+                drawLine(inactive, Offset(0f, midY), Offset(size.width, midY), 3.5f, StrokeCap.Round)
+                drawLine(accent, Offset(0f, midY), Offset(size.width * p, midY), 3.5f, StrokeCap.Round)
+                drawCircle(accent, 6f, Offset(size.width * p, midY))
+            }
+            SeekbarStyle.BLOCKS -> {
+                val n = 18; val gap = 4f; val sw = (size.width - gap * (n - 1)) / n
+                for (i in 0 until n) drawRoundRect(if (i / n.toFloat() <= p) accent else inactive, Offset(i * (sw + gap), midY - 5f), Size(sw, 10f), CornerRadius(3f, 3f))
+            }
+            SeekbarStyle.DOTTED -> {
+                val n = 18; val step = size.width / (n - 1)
+                for (i in 0 until n) drawCircle(if (i / (n - 1f) <= p) accent else inactive, 4f, Offset(i * step, midY))
+            }
+        }
+    }
+}
+
+@Composable
 private fun SettingsHubCard(icon: ImageVector, title: String, subtitle: String, badge: String? = null, onClick: () -> Unit) {
     Surface(onClick = onClick, shape = RoundedCornerShape(26.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
         Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -416,14 +523,8 @@ private fun SettingsHubCard(icon: ImageVector, title: String, subtitle: String, 
                 Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
             }
             Spacer(Modifier.width(14.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleMedium)
-                Spacer(Modifier.height(2.dp))
-                Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (badge != null) Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary) {
-                Text(badge, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp))
-            }
+            Column(modifier = Modifier.weight(1f)) { Text(title, style = MaterialTheme.typography.titleMedium); Spacer(Modifier.height(2.dp)); Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (badge != null) Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary) { Text(badge, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)) }
         }
     }
 }
@@ -431,11 +532,7 @@ private fun SettingsHubCard(icon: ImageVector, title: String, subtitle: String, 
 @Composable
 private fun ExpressiveSectionCard(title: String, content: @Composable () -> Unit) {
     Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-            Spacer(Modifier.height(10.dp))
-            content()
-        }
+        Column(modifier = Modifier.padding(16.dp)) { Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface); Spacer(Modifier.height(10.dp)); content() }
     }
 }
 
@@ -443,13 +540,8 @@ private fun ExpressiveSectionCard(title: String, content: @Composable () -> Unit
 private fun OptionRowCard(title: String, desc: String, selected: Boolean, accent: Color, onClick: () -> Unit) {
     Surface(onClick = onClick, shape = RoundedCornerShape(22.dp), color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(0.5f), modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
         Row(modifier = Modifier.padding(horizontal = 14.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.titleSmall, color = if (selected) accent else MaterialTheme.colorScheme.onSurface)
-                Text(desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (selected) Box(modifier = Modifier.size(26.dp).clip(CircleShape).background(accent), contentAlignment = Alignment.Center) {
-                Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(16.dp))
-            }
+            Column(modifier = Modifier.weight(1f)) { Text(title, style = MaterialTheme.typography.titleSmall, color = if (selected) accent else MaterialTheme.colorScheme.onSurface); Text(desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            if (selected) Box(modifier = Modifier.size(26.dp).clip(CircleShape).background(accent), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(16.dp)) }
         }
     }
 }
@@ -488,10 +580,9 @@ private fun AnimationPreviewCard(preset: AnimPreset, accent: Color) {
     Surface(shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth().height(64.dp)) {
         Box(contentAlignment = Alignment.CenterStart, modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
             Canvas(modifier = Modifier.fillMaxSize()) {
-                val x = (size.width - 36f) * t + 18f
-                val y = size.height / 2f
-                drawLine(accent.copy(0.22f), Offset(18f, y), Offset(size.width - 18f, y), strokeWidth = 10f, cap = StrokeCap.Round)
-                drawCircle(accent, radius = 16f, center = Offset(x, y))
+                val x = (size.width - 36f) * t + 18f; val y = size.height / 2f
+                drawLine(accent.copy(0.22f), Offset(18f, y), Offset(size.width - 18f, y), 10f, StrokeCap.Round)
+                drawCircle(accent, 16f, Offset(x, y))
             }
         }
     }
