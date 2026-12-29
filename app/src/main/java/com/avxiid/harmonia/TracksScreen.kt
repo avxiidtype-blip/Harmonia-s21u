@@ -23,7 +23,6 @@ import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -32,7 +31,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -80,25 +78,19 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onGloballyPositioned
-import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.IntOffset
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.lerp as lerpDp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
 import kotlin.random.Random
 
 @Composable
@@ -166,7 +158,7 @@ fun TracksScreen(
     lang: AppLang,
     accent: Color,
     grainIntensity: Float,
-    blurIntensity: Float = 20f,
+    motionProfile: HarmoniaMotionProfile,
     onSortChange: (TrackSort) -> Unit,
     onToggleSearch: () -> Unit,
     onSearchChange: (String) -> Unit,
@@ -175,21 +167,15 @@ fun TracksScreen(
     onToggleFavorite: (AudioTrack) -> Unit
 ) {
     val context = LocalContext.current
-    val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     var sortMenuOpen by remember { mutableStateOf(false) }
 
-    var rootPos by remember { mutableStateOf(Offset.Zero) }
-    var pillPos by remember { mutableStateOf(Offset.Zero) }
-    var pillSize by remember { mutableStateOf(IntSize(240, 96)) }
-
     val sortExpandRaw by animateFloatAsState(
         targetValue = if (sortMenuOpen) 1f else 0f,
-        animationSpec = if (sortMenuOpen) HarmoniaMotion.sortOpenSpec else HarmoniaMotion.sortCloseSpec,
-        label = "sort_morph"
+        animationSpec = if (sortMenuOpen) motionProfile.sortOpenSpec else motionProfile.sortCloseSpec,
+        label = "sort_gpu_morph"
     )
-    // CRITICAL FIX: clamp fraction strictly to 0f..1f so lerp(Color) & blur never crash on overshoot!
-    val safeExpand = HarmoniaMotion.clamp01(sortExpandRaw)
+    val safeExpand = sortExpandRaw.coerceIn(0f, 1f)
 
     val filtered = remember(tracks.size, showFavoritesOnly, searchQuery, favoriteIds, trackSort) {
         val base = tracks.filter { t ->
@@ -209,20 +195,15 @@ fun TracksScreen(
     }
 
     val blurModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && safeExpand > 0.01f) {
-        Modifier.blur((safeExpand * (blurIntensity * 0.55f).coerceIn(6f, 20f)).dp)
+        Modifier.blur((safeExpand * motionProfile.effectiveBlurDp).dp)
     } else Modifier
 
     val sortLabel = if (trackSort == TrackSort.RECENT) tr(lang, "Новые", "Нові", "Recent") else tr(lang, trackSort.ru, trackSort.uk, trackSort.en)
 
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .onGloballyPositioned { rootPos = it.positionInRoot() }
-    ) {
-        val maxW = maxWidth
+    Box(modifier = Modifier.fillMaxSize()) {
         Column(modifier = Modifier.fillMaxSize().then(blurModifier)) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 74.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(modifier = Modifier.weight(1f)) {
@@ -232,11 +213,7 @@ fun TracksScreen(
 
                 Box(
                     modifier = Modifier
-                        .onGloballyPositioned {
-                            pillPos = it.positionInRoot() - rootPos
-                            pillSize = it.size
-                        }
-                        .alpha(if (safeExpand > 0.01f) 0f else 1f)
+                        .alpha((1f - safeExpand * 2.2f).coerceIn(0f, 1f))
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.surfaceVariant)
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { sortMenuOpen = true }
@@ -261,12 +238,12 @@ fun TracksScreen(
 
             AnimatedVisibility(
                 visible = showSearch,
-                enter = expandVertically(animationSpec = HarmoniaMotion.searchExpandSpec) +
-                    expandHorizontally(expandFrom = Alignment.End, animationSpec = HarmoniaMotion.searchExpandSpec) +
-                    fadeIn(tween(220)),
-                exit = shrinkHorizontally(shrinkTowards = Alignment.End, animationSpec = HarmoniaMotion.searchCollapseSpec) +
-                    shrinkVertically(animationSpec = HarmoniaMotion.searchCollapseSpec) +
-                    fadeOut(tween(150))
+                enter = expandVertically(animationSpec = motionProfile.searchExpandSpec) +
+                    expandHorizontally(expandFrom = Alignment.End, animationSpec = motionProfile.searchExpandSpec) +
+                    fadeIn(motionProfile.fadeInSpec),
+                exit = shrinkHorizontally(shrinkTowards = Alignment.End, animationSpec = motionProfile.searchCollapseSpec) +
+                    shrinkVertically(animationSpec = motionProfile.searchCollapseSpec) +
+                    fadeOut(motionProfile.fadeOutSpec)
             ) {
                 OutlinedTextField(
                     value = searchQuery,
@@ -297,7 +274,7 @@ fun TracksScreen(
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 148.dp),
+                    contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 168.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     items(items = filtered, key = { it.id }, contentType = { "track_row" }) { track ->
@@ -343,7 +320,7 @@ fun TracksScreen(
             }
         }
 
-        // Single-container seamless morph: "Новые" pill <-> frosted blurred mini-list
+        // Pure GPU-accelerated frosted Sort sheet (zero relayout, zero jitter, zero crash!)
         if (safeExpand > 0.005f) {
             Box(
                 modifier = Modifier
@@ -353,79 +330,43 @@ fun TracksScreen(
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { sortMenuOpen = false }
             )
 
-            val startW = with(density) { pillSize.width.toDp() }.coerceAtLeast(88.dp)
-            val startH = with(density) { pillSize.height.toDp() }.coerceAtLeast(36.dp)
-            val endW = 240.dp
-            val endH = 296.dp
-            val endX = with(density) { (maxW - endW - 16.dp).toPx() }.coerceAtLeast(16f)
-            val startX = pillPos.x.coerceAtLeast(0f)
-            val startY = pillPos.y.coerceAtLeast(0f)
-            val endY = (startY + 4f).coerceAtLeast(8f)
-
-            val curX = startX + (endX - startX) * safeExpand
-            val curY = startY + (endY - startY) * safeExpand
-            val curW = lerpDp(startW, endW, safeExpand)
-            val curH = lerpDp(startH, endH, safeExpand)
-            val curCorner = lerpDp(22.dp, 28.dp, safeExpand)
-            val curBg = lerp(
-                MaterialTheme.colorScheme.surfaceVariant,
-                MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
-                safeExpand
-            )
-
-            val pillContentAlpha = (1f - safeExpand * 3.2f).coerceIn(0f, 1f)
-            val listContentAlpha = ((safeExpand - 0.22f) / 0.78f).coerceIn(0f, 1f)
-
             Box(
                 modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 74.dp, end = 16.dp)
                     .zIndex(10f)
-                    .offset { IntOffset(curX.roundToInt(), curY.roundToInt()) }
-                    .size(width = curW, height = curH)
-                    .clip(RoundedCornerShape(curCorner))
-                    .background(curBg)
-                    .border(1.dp, Color.White.copy(alpha = (0.14f * safeExpand).coerceIn(0f, 1f)), RoundedCornerShape(curCorner))
-                    .matteGrainOverlay((grainIntensity.coerceAtLeast(0.35f) * safeExpand).coerceIn(0f, 1f), MaterialTheme.colorScheme.surfaceVariant)
-            ) {
-                if (pillContentAlpha > 0.01f) {
-                    Row(
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .alpha(pillContentAlpha)
-                            .padding(horizontal = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(Icons.Rounded.Sort, null, tint = accent, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(5.dp))
-                        Text(sortLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+                    .graphicsLayer {
+                        val s = 0.56f + 0.44f * safeExpand
+                        scaleX = s
+                        scaleY = 0.40f + 0.60f * safeExpand
+                        alpha = (safeExpand * 1.35f).coerceIn(0f, 1f)
+                        transformOrigin = TransformOrigin(0.76f, 0f)
                     }
-                }
-
-                if (listContentAlpha > 0.01f) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .alpha(listContentAlpha)
-                            .padding(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)
-                    ) {
-                        TrackSort.entries.forEach { s ->
-                            val active = s == trackSort
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(20.dp))
-                                    .background(if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
-                                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                                        onSortChange(s)
-                                        sortMenuOpen = false
-                                    }
-                                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(tr(lang, s.ru, s.uk, s.en), style = MaterialTheme.typography.titleSmall, color = if (active) accent else MaterialTheme.colorScheme.onSurface, maxLines = 1)
-                                if (active) Icon(Icons.Rounded.Check, null, tint = accent, modifier = Modifier.size(18.dp))
-                            }
+                    .width(236.dp)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = motionProfile.glassAlpha.coerceAtLeast(0.84f)))
+                    .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(28.dp))
+                    .matteGrainOverlay(grainIntensity.coerceAtLeast(0.35f), MaterialTheme.colorScheme.surfaceVariant)
+                    .padding(8.dp)
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    TrackSort.entries.forEach { s ->
+                        val active = s == trackSort
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                                    onSortChange(s)
+                                    sortMenuOpen = false
+                                }
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(tr(lang, s.ru, s.uk, s.en), style = MaterialTheme.typography.titleSmall, color = if (active) accent else MaterialTheme.colorScheme.onSurface, maxLines = 1)
+                            if (active) Icon(Icons.Rounded.Check, null, tint = accent, modifier = Modifier.size(18.dp))
                         }
                     }
                 }
@@ -442,6 +383,7 @@ fun MiniPlayerBar(
     progressProvider: () -> Float,
     accent: Color,
     grainIntensity: Float,
+    glassAlpha: Float = 0.86f,
     onOpen: () -> Unit,
     onTogglePlay: () -> Unit,
     onNext: () -> Unit,
@@ -454,7 +396,7 @@ fun MiniPlayerBar(
     Surface(
         onClick = onOpen,
         shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.86f),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = glassAlpha),
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 14.dp, vertical = 6.dp)
@@ -511,6 +453,7 @@ fun HarmoniaBottomNav(
     favCount: Int,
     lang: AppLang,
     grainIntensity: Float = 0.4f,
+    glassAlpha: Float = 0.86f,
     onSelectIndex: (Int) -> Unit
 ) {
     var dragAccum by remember { mutableFloatStateOf(0f) }
@@ -521,7 +464,7 @@ fun HarmoniaBottomNav(
             .navigationBarsPadding()
             .padding(horizontal = 16.dp, vertical = 8.dp)
             .clip(RoundedCornerShape(32.dp))
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.86f))
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = glassAlpha))
             .border(1.dp, Color.White.copy(0.10f), RoundedCornerShape(32.dp))
             .matteGrainOverlay(grainIntensity, MaterialTheme.colorScheme.surfaceVariant)
             .pointerInput(currentNavIndex) {
