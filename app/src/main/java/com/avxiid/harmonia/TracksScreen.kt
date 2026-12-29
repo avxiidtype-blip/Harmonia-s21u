@@ -74,7 +74,6 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
@@ -108,10 +107,7 @@ fun Modifier.matteGrainOverlay(intensity: Float, tintColor: Color): Modifier {
             drawRect(color = tintColor.copy(alpha = strength * 0.08f))
             val dotColor = Color.White.copy(alpha = (strength * 0.07f).coerceAtMost(0.08f))
             var i = 0
-            while (i + 1 < points.size) {
-                drawCircle(dotColor, 1.1f, Offset(points[i] * size.width, points[i + 1] * size.height))
-                i += 2
-            }
+            while (i + 1 < points.size) { drawCircle(dotColor, 1.1f, Offset(points[i] * size.width, points[i + 1] * size.height)); i += 2 }
         }
     }
 }
@@ -164,8 +160,6 @@ fun TracksScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var sortMenuOpen by remember { mutableStateOf(false) }
-
-    // Back button closes Sort menu before leaving the screen/app
     BackHandler(enabled = sortMenuOpen) { sortMenuOpen = false }
 
     val sortExpandRaw by animateFloatAsState(
@@ -175,7 +169,6 @@ fun TracksScreen(
     )
     val safeExpand = sortExpandRaw.coerceIn(0f, 1f)
 
-    // Snapshot tracks list so content replacements with the same count still update immediately!
     val tracksSnapshot = tracks.toList()
     val filtered = remember(tracksSnapshot, showFavoritesOnly, searchQuery, favoriteIds, trackSort) {
         val base = tracksSnapshot.filter { t ->
@@ -207,12 +200,8 @@ fun TracksScreen(
                     Text(if (showFavoritesOnly) tr(lang, "Избранное", "Обране", "Favorites") else tr(lang, "Все треки", "Всі треки", "All tracks"), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
                     Text("${filtered.size}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
-
                 Box(
-                    modifier = Modifier
-                        .graphicsLayer { alpha = (1f - safeExpand * 2.2f).coerceIn(0f, 1f) }
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                    modifier = Modifier.graphicsLayer { alpha = (1f - safeExpand * 2.2f).coerceIn(0f, 1f) }.clip(CircleShape).background(MaterialTheme.colorScheme.surfaceVariant)
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { sortMenuOpen = true }
                         .padding(horizontal = 12.dp, vertical = 9.dp)
                 ) {
@@ -234,12 +223,10 @@ fun TracksScreen(
                 exit = shrinkHorizontally(shrinkTowards = Alignment.End, animationSpec = motionProfile.searchCollapseSpec) + shrinkVertically(motionProfile.searchCollapseSpec) + fadeOut(motionProfile.fadeOutSpec)
             ) {
                 OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = onSearchChange,
+                    value = searchQuery, onValueChange = onSearchChange,
                     placeholder = { Text(tr(lang, "Поиск треков...", "Пошук треків...", "Search tracks...")) },
                     leadingIcon = { Icon(Icons.Rounded.Search, null, tint = accent) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(24.dp),
+                    singleLine = true, shape = RoundedCornerShape(24.dp),
                     colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = accent, unfocusedBorderColor = MaterialTheme.colorScheme.surfaceVariant, focusedContainerColor = MaterialTheme.colorScheme.surface.copy(0.92f), unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(0.86f)),
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
                 )
@@ -266,9 +253,7 @@ fun TracksScreen(
                             onClick = { onTrackClick(track) },
                             shape = RoundedCornerShape(24.dp),
                             color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .animateItemPlacement(animationSpec = spring(dampingRatio = 0.84f, stiffness = 360f))
+                            modifier = Modifier.fillMaxWidth().animateItemPlacement(spring(dampingRatio = 0.84f, stiffness = 360f))
                         ) {
                             Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                                 TrackCoverArt(track, rowBmp, 52, 16)
@@ -301,48 +286,24 @@ fun TracksScreen(
         }
 
         if (safeExpand > 0.005f) {
+            Box(modifier = Modifier.fillMaxSize().zIndex(5f).background(Color.Black.copy(alpha = (0.24f * safeExpand).coerceIn(0f, 1f))).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { sortMenuOpen = false })
             Box(
-                modifier = Modifier.fillMaxSize().zIndex(5f)
-                    .background(Color.Black.copy(alpha = (0.24f * safeExpand).coerceIn(0f, 1f)))
-                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { sortMenuOpen = false }
-            )
-
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(top = 74.dp, end = 16.dp)
-                    .zIndex(10f)
-                    .graphicsLayer {
-                        scaleX = 0.58f + 0.42f * safeExpand
-                        scaleY = 0.42f + 0.58f * safeExpand
-                        alpha = (safeExpand * 1.35f).coerceIn(0f, 1f)
-                        transformOrigin = TransformOrigin(0.76f, 0f)
-                    }
-                    .width(236.dp)
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(MaterialTheme.colorScheme.surface.copy(alpha = motionProfile.glassAlpha.coerceAtLeast(0.88f)))
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = 74.dp, end = 16.dp).zIndex(10f)
+                    .graphicsLayer { scaleX = 0.58f + 0.42f * safeExpand; scaleY = 0.42f + 0.58f * safeExpand; alpha = (safeExpand * 1.35f).coerceIn(0f, 1f); transformOrigin = TransformOrigin(0.76f, 0f) }
+                    .width(236.dp).clip(RoundedCornerShape(28.dp)).background(MaterialTheme.colorScheme.surface.copy(alpha = motionProfile.glassAlpha.coerceAtLeast(0.88f)))
                     .border(1.dp, Color.White.copy(alpha = 0.16f), RoundedCornerShape(28.dp))
-                    .matteGrainOverlay(grainIntensity.coerceAtLeast(0.32f), MaterialTheme.colorScheme.surfaceVariant)
-                    .padding(8.dp)
+                    .matteGrainOverlay(grainIntensity.coerceAtLeast(0.32f), MaterialTheme.colorScheme.surfaceVariant).padding(8.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     TrackSort.entries.forEachIndexed { idx, s ->
                         val active = s == trackSort
-                        // Subtle GPU-only staggered reveal per sort item
                         val itemProgress = ((safeExpand - idx * 0.055f) / 0.65f).coerceIn(0f, 1f)
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .graphicsLayer {
-                                    alpha = itemProgress
-                                    translationY = (1f - itemProgress) * 14f
-                                }
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                            modifier = Modifier.fillMaxWidth().graphicsLayer { alpha = itemProgress; translationY = (1f - itemProgress) * 14f }
+                                .clip(RoundedCornerShape(20.dp)).background(if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
                                 .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onSortChange(s); sortMenuOpen = false }
                                 .padding(horizontal = 14.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
+                            horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(tr(lang, s.ru, s.uk, s.en), style = MaterialTheme.typography.titleSmall, color = if (active) accent else MaterialTheme.colorScheme.onSurface, maxLines = 1)
                             if (active) Icon(Icons.Rounded.Check, null, tint = accent, modifier = Modifier.size(18.dp))
@@ -355,35 +316,16 @@ fun TracksScreen(
 }
 
 @Composable
-fun MiniPlayerBar(
-    track: AudioTrack,
-    bitmap: Bitmap?,
-    isPlaying: Boolean,
-    progressProvider: () -> Float,
-    accent: Color,
-    grainIntensity: Float,
-    glassAlpha: Float = 0.95f,
-    onOpen: () -> Unit,
-    onTogglePlay: () -> Unit,
-    onNext: () -> Unit,
-    onPrev: () -> Unit
-) {
+fun MiniPlayerBar(track: AudioTrack, bitmap: Bitmap?, isPlaying: Boolean, progressProvider: () -> Float, accent: Color, grainIntensity: Float, glassAlpha: Float = 0.95f, onOpen: () -> Unit, onTogglePlay: () -> Unit, onNext: () -> Unit, onPrev: () -> Unit) {
     var dragAccum by remember { mutableFloatStateOf(0f) }
     val playPop = remember { Animatable(1f) }
     val scope = rememberCoroutineScope()
 
     Surface(
-        onClick = onOpen,
-        shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = glassAlpha),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 6.dp)
-            .border(1.dp, Color.White.copy(0.14f), RoundedCornerShape(28.dp))
+        onClick = onOpen, shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = glassAlpha),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp).border(1.dp, Color.White.copy(0.14f), RoundedCornerShape(28.dp))
             .matteGrainOverlay(grainIntensity, MaterialTheme.colorScheme.surface)
-            .pointerInput(track.id) {
-                detectHorizontalDragGestures(onDragStart = { dragAccum = 0f }, onHorizontalDrag = { _, d -> dragAccum += d }, onDragEnd = { when { dragAccum < -90f -> onNext(); dragAccum > 90f -> onPrev() }; dragAccum = 0f })
-            }
+            .pointerInput(track.id) { detectHorizontalDragGestures(onDragStart = { dragAccum = 0f }, onHorizontalDrag = { _, d -> dragAccum += d }, onDragEnd = { when { dragAccum < -90f -> onNext(); dragAccum > 90f -> onPrev() }; dragAccum = 0f }) }
     ) {
         Column {
             Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -394,20 +336,13 @@ fun MiniPlayerBar(
                     Text(track.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Spacer(Modifier.width(8.dp))
-                Box(
-                    modifier = Modifier.size(40.dp).scale(playPop.value).clip(CircleShape).background(accent)
-                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                            onTogglePlay()
-                            scope.launch { playPop.animateTo(0.86f, tween(90)); playPop.animateTo(1f, spring(0.6f, 460f)) }
-                        },
-                    contentAlignment = Alignment.Center
-                ) { Icon(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(22.dp)) }
+                Box(modifier = Modifier.size(40.dp).scale(playPop.value).clip(CircleShape).background(accent).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onTogglePlay(); scope.launch { playPop.animateTo(0.86f, tween(90)); playPop.animateTo(1f, spring(0.6f, 460f)) } }, contentAlignment = Alignment.Center) {
+                    Icon(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(22.dp))
+                }
                 Spacer(Modifier.width(4.dp))
-                Box(
-                    modifier = Modifier.size(38.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surface.copy(0.95f))
-                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onNext() },
-                    contentAlignment = Alignment.Center
-                ) { Icon(Icons.Rounded.SkipNext, null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp)) }
+                Box(modifier = Modifier.size(38.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surface.copy(0.95f)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onNext() }, contentAlignment = Alignment.Center) {
+                    Icon(Icons.Rounded.SkipNext, null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
+                }
             }
             Canvas(modifier = Modifier.fillMaxWidth().height(3.dp)) {
                 val p = progressProvider().coerceIn(0f, 1f)
@@ -419,56 +354,27 @@ fun MiniPlayerBar(
 }
 
 @Composable
-fun HarmoniaBottomNav(
-    currentNavIndex: Int,
-    favCount: Int,
-    lang: AppLang,
-    grainIntensity: Float = 0.4f,
-    glassAlpha: Float = 0.95f,
-    onSelectIndex: (Int) -> Unit
-) {
+fun HarmoniaBottomNav(currentNavIndex: Int, favCount: Int, lang: AppLang, grainIntensity: Float = 0.4f, glassAlpha: Float = 0.95f, onSelectIndex: (Int) -> Unit) {
     var dragAccum by remember { mutableFloatStateOf(0f) }
 
     BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxWidth()
-            .navigationBarsPadding()
-            .padding(horizontal = 16.dp, vertical = 8.dp)
-            .clip(RoundedCornerShape(32.dp))
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = glassAlpha))
-            .border(1.dp, Color.White.copy(0.14f), RoundedCornerShape(32.dp))
-            .matteGrainOverlay(grainIntensity, MaterialTheme.colorScheme.surfaceVariant)
+        modifier = Modifier.fillMaxWidth().navigationBarsPadding().padding(horizontal = 16.dp, vertical = 8.dp)
+            .clip(RoundedCornerShape(32.dp)).background(MaterialTheme.colorScheme.surface.copy(alpha = glassAlpha))
+            .border(1.dp, Color.White.copy(0.14f), RoundedCornerShape(32.dp)).matteGrainOverlay(grainIntensity, MaterialTheme.colorScheme.surfaceVariant)
             .pointerInput(currentNavIndex) {
-                detectHorizontalDragGestures(
-                    onDragStart = { dragAccum = 0f },
-                    onHorizontalDrag = { _, d -> dragAccum += d },
-                    onDragEnd = {
-                        when {
-                            dragAccum < -60f && currentNavIndex < 3 -> onSelectIndex(currentNavIndex + 1)
-                            dragAccum > 60f && currentNavIndex > 0 -> onSelectIndex(currentNavIndex - 1)
-                        }
-                        dragAccum = 0f
-                    }
-                )
+                detectHorizontalDragGestures(onDragStart = { dragAccum = 0f }, onHorizontalDrag = { _, d -> dragAccum += d }, onDragEnd = { when { dragAccum < -60f && currentNavIndex < 3 -> onSelectIndex(currentNavIndex + 1); dragAccum > 60f && currentNavIndex > 0 -> onSelectIndex(currentNavIndex - 1) }; dragAccum = 0f })
             }
     ) {
         val innerPadding = 6.dp
         val slotW = ((maxWidth - innerPadding * 2) / 4f).coerceAtLeast(48.dp)
-        // Smooth shared gliding pill capsule across all 4 tabs!
         val pillX by animateDpAsState(targetValue = innerPadding + slotW * currentNavIndex.coerceIn(0, 3), animationSpec = spring(dampingRatio = 0.78f, stiffness = 360f), label = "nav_glide_x")
+        val favLabel = when { favCount > 99 -> "99+"; favCount > 0 -> "$favCount"; else -> tr(lang, "Любимые", "Обране", "Fav") }
 
         Box(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-            Box(
-                modifier = Modifier
-                    .offset(x = pillX)
-                    .width(slotW)
-                    .height(38.dp)
-                    .clip(CircleShape)
-                    .background(MaterialTheme.colorScheme.primaryContainer)
-            )
+            Box(modifier = Modifier.offset(x = pillX).width(slotW).height(38.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer))
             Row(modifier = Modifier.fillMaxWidth().padding(horizontal = innerPadding), verticalAlignment = Alignment.CenterVertically) {
                 NavSlot(Modifier.width(slotW), Icons.Rounded.MusicNote, tr(lang, "Треки", "Треки", "Tracks"), currentNavIndex == 0) { onSelectIndex(0) }
-                NavSlot(Modifier.width(slotW), Icons.Rounded.Favorite, if (favCount > 0) "$favCount" else tr(lang, "Любимые", "Обране", "Fav"), currentNavIndex == 1) { onSelectIndex(1) }
+                NavSlot(Modifier.width(slotW), Icons.Rounded.Favorite, favLabel, currentNavIndex == 1) { onSelectIndex(1) }
                 NavSlot(Modifier.width(slotW), Icons.Rounded.Tune, tr(lang, "Опции", "Опції", "Options"), currentNavIndex == 2) { onSelectIndex(2) }
                 NavSlot(Modifier.width(slotW), Icons.Rounded.Info, tr(lang, "Инфо", "Інфо", "Info"), currentNavIndex == 3) { onSelectIndex(3) }
             }
@@ -481,20 +387,13 @@ private fun NavSlot(modifier: Modifier, icon: ImageVector, label: String, select
     val tint by animateColorAsState(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, tween(220), label = "nav_tint")
     val scale by animateFloatAsState(if (selected) 1.08f else 0.96f, spring(0.68f, 400f), label = "nav_scale")
 
-    Box(
-        modifier = modifier
-            .height(38.dp)
-            .scale(scale)
-            .clip(CircleShape)
-            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onClick() },
-        contentAlignment = Alignment.Center
-    ) {
+    Box(modifier = modifier.height(38.dp).scale(scale).clip(CircleShape).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onClick() }, contentAlignment = Alignment.Center) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
             Icon(icon, null, tint = tint, modifier = Modifier.size(19.dp))
             AnimatedVisibility(visible = selected, enter = fadeIn(tween(180)), exit = fadeOut(tween(120))) {
                 Row {
                     Spacer(Modifier.width(4.dp))
-                    Text(label, style = MaterialTheme.typography.labelSmall, color = tint, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(label, style = MaterialTheme.typography.labelSmall, color = tint, maxLines = 1, softWrap = false, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
