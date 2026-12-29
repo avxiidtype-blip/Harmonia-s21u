@@ -439,24 +439,12 @@ fun TracksScreen(
                     .clip(sortShape)
                     .border(1.dp, accent.copy(alpha = 0.24f), sortShape)
             ) {
-                // Separate background layer so Haze blur NEVER covers the sort menu items!
+                // Pure GPU frosted surface + photographic grain (avoids Haze 0.7.3 coordinate-offset bug under scaleX/scaleY!)
                 Box(
                     modifier = Modifier
                         .matchParentSize()
-                        .then(
-                            if (hazeState != null && motionProfile.effectiveBlurDp > 0.1f) {
-                                Modifier.hazeChild(
-                                    state = hazeState,
-                                    shape = sortShape,
-                                    style = HazeStyle(
-                                        tint = MaterialTheme.colorScheme.surface.copy(alpha = motionProfile.glassAlpha.coerceIn(0.45f, 0.85f)),
-                                        blurRadius = motionProfile.effectiveBlurDp.coerceAtLeast(16f).dp,
-                                        noiseFactor = motionProfile.hazeNoiseFactor
-                                    )
-                                )
-                            } else Modifier.background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f))
-                        )
-                        .matteGrainOverlay(grainIntensity.coerceAtLeast(0.45f), MaterialTheme.colorScheme.surfaceVariant)
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.93f))
+                        .matteGrainOverlay(grainIntensity.coerceAtLeast(0.55f), MaterialTheme.colorScheme.surfaceVariant)
                 )
                 Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     TrackSort.entries.forEachIndexed { idx, s ->

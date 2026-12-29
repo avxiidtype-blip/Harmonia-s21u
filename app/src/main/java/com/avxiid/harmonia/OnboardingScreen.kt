@@ -137,21 +137,16 @@ fun HarmoniaSplashScreen(lang: AppLang, accent: Color) {
 
 @Composable
 private fun OnboardingAmbientBackground(accent: Color) {
-    val drift by rememberInfiniteTransition(label = "onb_mesh").animateFloat(
-        initialValue = 0f,
-        targetValue = (2f * PI).toFloat(),
-        animationSpec = infiniteRepeatable(tween(14_000, easing = LinearEasing), RepeatMode.Restart),
-        label = "onb_mesh_phase"
-    )
+    // Static lush radial mesh backdrop so step transitions stay locked at 120 Hz with zero jank
     val bgColor = MaterialTheme.colorScheme.background
     val softSecondary = MaterialTheme.colorScheme.primaryContainer
 
     Canvas(modifier = Modifier.fillMaxSize().background(bgColor)) {
         val w = size.width
         val h = size.height
-        val c1 = Offset(w * (0.20f + 0.12f * cos(drift)), h * (0.14f + 0.06f * sin(drift)))
-        val c2 = Offset(w * (0.86f + 0.08f * sin(drift * 0.8f)), h * (0.42f + 0.08f * cos(drift * 0.8f)))
-        val c3 = Offset(w * (0.34f + 0.10f * sin(drift * 0.6f)), h * (0.88f + 0.05f * cos(drift * 0.6f)))
+        val c1 = Offset(w * 0.22f, h * 0.15f)
+        val c2 = Offset(w * 0.86f, h * 0.44f)
+        val c3 = Offset(w * 0.34f, h * 0.88f)
 
         drawCircle(
             brush = Brush.radialGradient(

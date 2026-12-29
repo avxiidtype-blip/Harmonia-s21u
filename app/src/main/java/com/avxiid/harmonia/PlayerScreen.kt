@@ -85,7 +85,9 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -175,6 +177,11 @@ fun FullPlayerScreen(
 ) {
     val scope = rememberCoroutineScope()
     var realHeightPx by remember { mutableFloatStateOf(2000f) }
+    var realWidthPx by remember { mutableFloatStateOf(1080f) }
+    var rootTopLeftX by remember { mutableFloatStateOf(0f) }
+    var rootTopLeftY by remember { mutableFloatStateOf(0f) }
+    var heartNormX by remember { mutableFloatStateOf(0.84f) }
+    var heartNormY by remember { mutableFloatStateOf(0.56f) }
 
     // LTPO-friendly: vinyl rotation only runs when VINYL style is visible AND playing!
     val vinylAngle = if (playerStyle == PlayerStyle.VINYL && isPlaying) {
@@ -198,7 +205,8 @@ fun FullPlayerScreen(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .onSizeChanged { if (it.height > 0) realHeightPx = it.height.toFloat() }
+            .onSizeChanged { if (it.height > 0) realHeightPx = it.height.toFloat(); if (it.width > 0) realWidthPx = it.width.toFloat() }
+            .onGloballyPositioned { c -> val p = c.positionInRoot(); rootTopLeftX = p.x; rootTopLeftY = p.y }
             .graphicsLayer {
                 val p = sheetProgressProvider().coerceIn(0f, 1f)
                 val collapse = (1f - p).coerceIn(0f, 1f)
@@ -213,7 +221,7 @@ fun FullPlayerScreen(
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && liquidActive && agslShader != null && size.width > 0f && size.height > 0f) {
                     agslShader.setFloatUniform("resolution", size.width, size.height)
-                    agslShader.setFloatUniform("center", 0.84f, 0.56f)
+                    agslShader.setFloatUniform("center", heartNormX.coerceIn(0.05f, 0.95f), heartNormY.coerceIn(0.05f, 0.95f))
                     agslShader.setFloatUniform("progress", liquidWave.value)
                     agslShader.setFloatUniform("strength", (if (liquidRemoving) 0.52f else 0.78f) * (blurIntensity / 22f) * blurMode.mult)
                     agslShader.setFloatUniform("radiusScale", 0.58f)
@@ -332,7 +340,19 @@ fun FullPlayerScreen(
                     Spacer(Modifier.width(12.dp))
                     val heartScale by animateFloatAsState(if (isFavorite) 1.1f else 1f, spring(0.6f, 360f), label = "heart_scale")
                     Box(
-                        modifier = Modifier.size(50.dp).scale(heartScale * heartExhale.value).clip(CircleShape)
+                        modifier = Modifier
+                            .size(50.dp)
+                            .onGloballyPositioned { c ->
+                                val pos = c.positionInRoot()
+                                val cx = (pos.x - rootTopLeftX) + c.size.width / 2f
+                                val cy = (pos.y - rootTopLeftY) + c.size.height / 2f
+                                if (realWidthPx > 1f && realHeightPx > 1f) {
+                                    heartNormX = (cx / realWidthPx).coerceIn(0.05f, 0.95f)
+                                    heartNormY = (cy / realHeightPx).coerceIn(0.05f, 0.95f)
+                                }
+                            }
+                            .scale(heartScale * heartExhale.value)
+                            .clip(CircleShape)
                             .background(if (isFavorite) accent.copy(0.24f) else MaterialTheme.colorScheme.surfaceVariant)
                             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                                 val adding = !isFavorite
