@@ -107,6 +107,23 @@ enum class SettingsSubpage {
     WIDGET
 }
 
+data class HarmoniaEngineState(
+    val enabled: Boolean = false,
+    val preampDb: Float = 0f,
+    val subBassDb: Float = 0f,
+    val warmth: Float = 0f,
+    val stereoWidth: Float = 0f,
+    val crossfeed: Float = 0f,
+    val reverbMix: Float = 0f,
+    val reverbPreset: HarmoniaReverbPreset = HarmoniaReverbPreset.STUDIO,
+    val loudnessEnabled: Boolean = false,
+    val monoEnabled: Boolean = false,
+    val swapChannels: Boolean = false,
+    val speed: Float = 1.0f,
+    val pitch: Float = 1.0f,
+    val sleepTimerMin: Int = 0
+)
+
 data class AudioTrack(
     val id: Long,
     val rawTitle: String,
@@ -133,10 +150,11 @@ data class EqBand(
 data class DspConfig(
     val warmBassEnabled: Boolean = false,
     val preampDb: Float = -2.0f,
-    val topGain: Float = 1.18f,
-    val bottomGain: Float = 0.96f,
+    val topGain: Float = 1.0f,
+    val bottomGain: Float = 1.0f,
     val limiterEnabled: Boolean = true,
-    val eqBands: List<EqBand> = defaultS21UltraBands()
+    val eqBands: List<EqBand> = defaultS21UltraBands(),
+    val stereoBalanceEnabled: Boolean = false
 )
 
 fun defaultS21UltraBands(): List<EqBand> = listOf(
