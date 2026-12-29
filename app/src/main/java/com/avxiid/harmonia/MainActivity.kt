@@ -21,7 +21,6 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -242,7 +241,6 @@ fun HarmoniaRootApp() {
     var beatGradientEnabled by remember { mutableStateOf(prefs.getBoolean("beat_gradient", true)) }
     var warmBassEnabled by remember { mutableStateOf(if (isRealGalaxyS21Ultra()) prefs.getBoolean("warm_bass", false) else false) }
 
-    // Stereo speaker balance OFF by default (neutral 100% / 100%)
     var stereoBalanceEnabled by remember { mutableStateOf(prefs.getBoolean("stereo_bal_on", false)) }
     var topBalance by remember { mutableFloatStateOf(prefs.getFloat("top_bal", 1.0f)) }
     var bottomBalance by remember { mutableFloatStateOf(prefs.getFloat("bot_bal", 1.0f)) }
@@ -351,7 +349,6 @@ fun HarmoniaRootApp() {
         onDispose { MediaController.releaseFuture(future) }
     }
 
-    // Apply Harmonia Engine state in real time + persist
     LaunchedEffect(engineState) {
         HarmoniaEngineBridge.apply(engineState)
         controller?.playbackParameters = PlaybackParameters(engineState.speed, engineState.pitch)
@@ -370,7 +367,6 @@ fun HarmoniaRootApp() {
             .apply()
     }
 
-    // Sleep timer with smooth 10-second fade-out
     LaunchedEffect(engineState.sleepTimerMin) {
         val mins = engineState.sleepTimerMin
         if (mins <= 0) {
@@ -527,7 +523,7 @@ fun HarmoniaRootApp() {
         if (target != currentNavIndex) {
             scope.launch {
                 navBlurPulse.snapTo((blurIntensity * 0.35f).coerceIn(3f, 10f))
-                navBlurPulse.animateTo(0f, tween(280, easing = FastOutSlowInEasing))
+                navBlurPulse.animateTo(0f, HarmoniaMotion.navBlurOutSpec)
             }
         }
         when (target) {
@@ -584,7 +580,6 @@ fun HarmoniaRootApp() {
                             Modifier.blur(navBlurPulse.value.dp)
                         } else Modifier
 
-                        // Content extends behind top header and bottom frosted glass!
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
@@ -596,11 +591,11 @@ fun HarmoniaRootApp() {
                                 targetState = currentNavIndex,
                                 transitionSpec = {
                                     val originX = when (targetState) { 0 -> 0.16f; 1 -> 0.39f; 2 -> 0.62f; else -> 0.84f }
-                                    (scaleIn(spring(0.82f, 320f), 0.78f, TransformOrigin(originX, 1f)) +
+                                    (scaleIn(HarmoniaMotion.tabScaleInSpec, 0.78f, TransformOrigin(originX, 1f)) +
                                         slideInVertically(spring(0.84f, 320f)) { it / 12 } +
-                                        fadeIn(tween(260))) togetherWith
-                                        (scaleOut(tween(220, easing = FastOutSlowInEasing), 0.92f, TransformOrigin(originX, 1f)) +
-                                            fadeOut(tween(170)))
+                                        fadeIn(HarmoniaMotion.tabFadeInSpec)) togetherWith
+                                        (scaleOut(HarmoniaMotion.tabScaleOutSpec, 0.92f, TransformOrigin(originX, 1f)) +
+                                            fadeOut(HarmoniaMotion.tabFadeOutSpec))
                                 },
                                 label = "nav_morph"
                             ) { navIdx ->
@@ -693,23 +688,26 @@ fun HarmoniaRootApp() {
                             HarmoniaBottomNav(currentNavIndex, favoriteIds.size, lang, grainIntensity) { navigateToNavIndex(it) }
                         }
 
+                        // CRITICAL FIX: zIndex(20f) keeps FullPlayerScreen cleanly above both header & mini-player/nav overlays!
                         if (isPlayerExpanded || sheetProgress.value > 0.01f) {
-                            currentTrack?.let { track ->
-                                FullPlayerScreen(
-                                    track, currentBitmap, currentWaveform, isPlaying, favoriteIds.contains(track.id),
-                                    shuffleEnabled, repeatEnabled, { positionMs }, durationMs, playerStyle, buttonStyle,
-                                    seekbarStyle, blurMode, visMode, fftBars, friendlyDevice, outputProfile, accent, dspActive,
-                                    warmBassEnabled, lang, blurIntensity, grainIntensity, sheetProgress.value, currentNavIndex,
-                                    favoriteIds.size, { navigateToNavIndex(it) }, { visMode = it },
-                                    { targetMs -> positionMs = targetMs; controller?.seekTo(targetMs) },
-                                    { togglePlayPause() }, { skipNext() }, { skipPrev() },
-                                    { shuffleEnabled = !shuffleEnabled; controller?.shuffleModeEnabled = shuffleEnabled },
-                                    { repeatEnabled = !repeatEnabled; controller?.repeatMode = if (repeatEnabled) Player.REPEAT_MODE_ALL else Player.REPEAT_MODE_OFF },
-                                    { toggleFavorite(track) }, { closeFullPlayer() },
-                                    { target -> closeFullPlayer(); activeTab = MainTab.SETTINGS; settingsSubpage = target },
-                                    { delta -> scope.launch { sheetProgress.snapTo((sheetProgress.value - delta).coerceIn(0f, 1f)) } },
-                                    { if (sheetProgress.value < 0.72f) closeFullPlayer() else openFullPlayer() }
-                                )
+                            Box(modifier = Modifier.fillMaxSize().zIndex(20f)) {
+                                currentTrack?.let { track ->
+                                    FullPlayerScreen(
+                                        track, currentBitmap, currentWaveform, isPlaying, favoriteIds.contains(track.id),
+                                        shuffleEnabled, repeatEnabled, { positionMs }, durationMs, playerStyle, buttonStyle,
+                                        seekbarStyle, blurMode, visMode, fftBars, friendlyDevice, outputProfile, accent, dspActive,
+                                        warmBassEnabled, lang, blurIntensity, grainIntensity, sheetProgress.value, currentNavIndex,
+                                        favoriteIds.size, { navigateToNavIndex(it) }, { visMode = it },
+                                        { targetMs -> positionMs = targetMs; controller?.seekTo(targetMs) },
+                                        { togglePlayPause() }, { skipNext() }, { skipPrev() },
+                                        { shuffleEnabled = !shuffleEnabled; controller?.shuffleModeEnabled = shuffleEnabled },
+                                        { repeatEnabled = !repeatEnabled; controller?.repeatMode = if (repeatEnabled) Player.REPEAT_MODE_ALL else Player.REPEAT_MODE_OFF },
+                                        { toggleFavorite(track) }, { closeFullPlayer() },
+                                        { target -> closeFullPlayer(); activeTab = MainTab.SETTINGS; settingsSubpage = target },
+                                        { delta -> scope.launch { sheetProgress.snapTo((sheetProgress.value - delta).coerceIn(0f, 1f)) } },
+                                        { if (sheetProgress.value < 0.72f) closeFullPlayer() else openFullPlayer() }
+                                    )
+                                }
                             }
                         }
                     }
