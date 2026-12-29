@@ -450,13 +450,15 @@ fun SettingsScreen(
 @Composable
 private fun AcousticPulseAnimation(accent: Color, active: Boolean) {
     val phase by rememberInfiniteTransition(label = "ac_pulse").animateFloat(0f, (2 * PI).toFloat(), infiniteRepeatable(tween(2400, easing = LinearEasing), RepeatMode.Restart), label = "ac_ph")
+    val inactiveColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(0.28f)
     Canvas(modifier = Modifier.fillMaxWidth().height(72.dp)) {
         val midY = size.height / 2f; val bars = 18; val gap = 10f; val bw = ((size.width - gap * (bars - 1)) / bars).coerceAtLeast(6f)
         for (i in 0 until bars) {
             val t = i / (bars - 1f); val env = sin(t * PI).toFloat()
             val amp = if (active) (0.35f + 0.65f * sin(phase * 2f + i * 0.55f)) * env else 0.25f * env + 0.1f
             val h = (size.height * 0.78f * amp).coerceAtLeast(10f)
-            drawRoundRect(if (active) accent.copy(0.35f + 0.65f * amp) else MaterialTheme.colorScheme.onSurfaceVariant.copy(0.28f), Offset(i * (bw + gap), midY - h / 2f), Size(bw, h), CornerRadius(bw / 2f, bw / 2f))
+            val alpha = (0.35f + 0.65f * amp).coerceIn(0f, 1f)
+            drawRoundRect(if (active) accent.copy(alpha = alpha) else inactiveColor, Offset(i * (bw + gap), midY - h / 2f), Size(bw, h), CornerRadius(bw / 2f, bw / 2f))
         }
     }
 }
