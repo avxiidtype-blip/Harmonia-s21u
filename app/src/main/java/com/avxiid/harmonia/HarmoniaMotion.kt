@@ -1,5 +1,6 @@
 package com.avxiid.harmonia
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -26,6 +27,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -49,6 +51,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -63,9 +67,9 @@ data class HarmoniaMotionProfile(
     val effectiveBlurDp: Float = (blurDp * blurMode.mult).coerceIn(2f, 28f)
     val navBlurPeakDp: Float = (effectiveBlurDp * 0.42f).coerceIn(2f, 12f)
     val glassAlpha: Float = when (blurMode) {
-        BlurMode.CRISP -> 0.94f
-        BlurMode.SOFT -> 0.84f
-        BlurMode.LIQUID -> 0.72f
+        BlurMode.CRISP -> 0.98f
+        BlurMode.SOFT -> 0.95f
+        BlurMode.LIQUID -> 0.91f
     }
     val durationMs: Int = preset.durationMs
     val tabScaleInSpec = spring<Float>(dampingRatio = preset.dampingRatio.coerceIn(0.55f, 1f), stiffness = preset.stiffness)
@@ -83,10 +87,6 @@ data class HarmoniaMotionProfile(
 fun rememberMotionProfile(preset: AnimPreset, blurMode: BlurMode, blurIntensity: Float): HarmoniaMotionProfile =
     remember(preset, blurMode, blurIntensity) { HarmoniaMotionProfile(preset, blurMode, blurIntensity) }
 
-/**
- * Толстый вейвформ-ползунок: увеличенная чувствительность, зум при зажатии,
- * плавающее значение и сброс по двойному тапу.
- */
 @Composable
 fun HarmoniaWaveformSlider(
     value: Float,
@@ -132,7 +132,6 @@ fun HarmoniaWaveformSlider(
                     onDragCancel = { dragging = false },
                     onHorizontalDrag = { change, dragAmount ->
                         change.consume()
-                        // Slightly damped precision drag for effortless fine-tuning on mobile
                         val delta = (dragAmount / widthPx) * span * 0.78f
                         currentOnChange((currentValue + delta).coerceIn(valueRange.start, valueRange.endInclusive))
                     }
@@ -161,7 +160,6 @@ fun HarmoniaWaveformSlider(
                     cornerRadius = CornerRadius(bw / 2f, bw / 2f)
                 )
             }
-            // Crisp tactile indicator thumb bar
             val thumbH = (size.height * if (dragging) 1.12f else 0.92f)
             drawRoundRect(
                 color = accent,
@@ -178,31 +176,19 @@ fun HarmoniaWaveformSlider(
                 color = accent,
                 modifier = Modifier.align(Alignment.TopStart).offset { IntOffset(xOff, -24) }
             ) {
-                Text(
-                    labelText,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onPrimary,
-                    fontWeight = FontWeight.ExtraBold,
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
-                )
+                Text(labelText, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
             }
         }
     }
 }
 
-/**
- * Бесшовная зацикленная анимация Harmonia Engine (используется и в онбординге, и в настройках).
- */
 @Composable
 fun HarmoniaEngineWaveBanner(accent: Color, active: Boolean) {
     val transition = rememberInfiniteTransition(label = "harmonia_engine_orb")
     val phase by transition.animateFloat(
         initialValue = 0f,
         targetValue = (2.0 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = if (active) 3600 else 6200, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        ),
+        animationSpec = infiniteRepeatable(tween(if (active) 3600 else 6200, easing = LinearEasing), RepeatMode.Restart),
         label = "engine_phase"
     )
     val surfaceBg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
@@ -252,38 +238,56 @@ fun HarmoniaEngineWaveBanner(accent: Color, active: Boolean) {
 }
 
 /**
- * Бесшовная премиум-презентация Harmonia Motion (используется и в онбординге, и в разделе «Анимации»).
+ * Живое превью РЕАЛЬНОЙ физики выбранного пресета (Spring / Smooth / Crisp / Expressive+ / Glide / Reduced).
  */
 @Composable
-fun HarmoniaMotionShowcaseBanner(accent: Color, durationMs: Int = 2200) {
-    val phase by rememberInfiniteTransition(label = "hm_showcase").animateFloat(
-        initialValue = 0f,
-        targetValue = (2.0 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(tween(durationMs.coerceIn(1100, 4000), easing = LinearEasing), RepeatMode.Restart),
-        label = "hm_phase"
-    )
-    val trackCol = MaterialTheme.colorScheme.surfaceVariant.copy(0.6f)
+fun HarmoniaMotionShowcaseBanner(accent: Color, preset: AnimPreset = AnimPreset.SPRING) {
+    val ballPos = remember { Animatable(0f) }
+
+    LaunchedEffect(preset) {
+        ballPos.snapTo(0f)
+        while (isActive) {
+            val target = if (ballPos.value < 0.5f) 1f else 0f
+            when (preset) {
+                AnimPreset.SMOOTH, AnimPreset.GLIDE, AnimPreset.REDUCED -> {
+                    ballPos.animateTo(target, tween(preset.durationMs, easing = FastOutSlowInEasing))
+                }
+                else -> {
+                    ballPos.animateTo(target, spring(dampingRatio = preset.dampingRatio, stiffness = preset.stiffness))
+                }
+            }
+            delay(if (preset == AnimPreset.REDUCED) 700L else 380L)
+        }
+    }
+
+    val trackCol = MaterialTheme.colorScheme.surfaceVariant.copy(0.65f)
+    val labelCol = MaterialTheme.colorScheme.onSurfaceVariant
+
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(82.dp)
+            .height(92.dp)
             .clip(RoundedCornerShape(22.dp))
             .background(trackCol)
-            .border(1.dp, accent.copy(0.20f), RoundedCornerShape(22.dp))
+            .border(1.dp, accent.copy(0.22f), RoundedCornerShape(22.dp))
+            .padding(horizontal = 14.dp, vertical = 10.dp)
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
+        Text(
+            text = "${preset.label} • ${preset.durationMs}ms • d=${preset.dampingRatio}",
+            style = MaterialTheme.typography.labelSmall,
+            color = labelCol,
+            modifier = Modifier.align(Alignment.TopStart)
+        )
+        Canvas(modifier = Modifier.fillMaxSize().padding(top = 14.dp)) {
             val midY = size.height / 2f
-            val pad = 34f
+            val pad = 28f
             val span = (size.width - pad * 2f).coerceAtLeast(10f)
-            val cx = pad + span * (0.5f + 0.45f * sin(phase.toDouble()).toFloat())
-            drawLine(accent.copy(0.18f), Offset(pad, midY), Offset(size.width - pad, midY), 10f, StrokeCap.Round)
-            // Soft trailing orbital echoes
-            for (k in 3 downTo 1) {
-                val p = phase - k * 0.22f
-                val tx = pad + span * (0.5f + 0.45f * sin(p.toDouble()).toFloat())
-                drawCircle(accent.copy(alpha = 0.20f / k), radius = 18f - k * 2.5f, center = Offset(tx, midY))
-            }
-            drawCircle(accent.copy(0.22f), radius = 26f, center = Offset(cx, midY))
+            val p = ballPos.value
+            val cx = (pad + span * p).coerceIn(10f, size.width - 10f)
+
+            drawLine(accent.copy(0.20f), Offset(pad, midY), Offset(size.width - pad, midY), 10f, StrokeCap.Round)
+            drawLine(accent.copy(0.55f), Offset(pad, midY), Offset(cx, midY), 10f, StrokeCap.Round)
+            drawCircle(accent.copy(0.24f), radius = 26f, center = Offset(cx, midY))
             drawCircle(accent, radius = 14f, center = Offset(cx, midY))
         }
     }
