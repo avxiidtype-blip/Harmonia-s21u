@@ -70,14 +70,25 @@ import kotlin.random.Random
  * Cached 128x128 tileable photographic grain shader (~0% GPU overhead vs drawing hundreds of circles per frame).
  */
 private object HarmoniaGrainCache {
+    // Coarser 2x2 photographic matte grain tile (256x256) for tactile frosted glass feel
     private val tileBitmap: Bitmap by lazy {
-        val size = 128
+        val size = 256
         val pixels = IntArray(size * size)
         val rng = Random(2026)
-        for (i in pixels.indices) {
-            val v = rng.nextInt(256)
-            val a = rng.nextInt(22, 68)
-            pixels[i] = (a shl 24) or (v shl 16) or (v shl 8) or v
+        var y = 0
+        while (y < size) {
+            var x = 0
+            while (x < size) {
+                val v = rng.nextInt(256)
+                val a = rng.nextInt(32, 108)
+                val px = (a shl 24) or (v shl 16) or (v shl 8) or v
+                pixels[y * size + x] = px
+                if (x + 1 < size) pixels[y * size + x + 1] = px
+                if (y + 1 < size) pixels[(y + 1) * size + x] = px
+                if (x + 1 < size && y + 1 < size) pixels[(y + 1) * size + x + 1] = px
+                x += 2
+            }
+            y += 2
         }
         Bitmap.createBitmap(pixels, size, size, Bitmap.Config.ARGB_8888)
     }
@@ -93,8 +104,8 @@ fun Modifier.matteGrainOverlay(intensity: Float, tintColor: Color): Modifier {
     return this.drawWithContent {
         drawContent()
         if (strength > 0.02f) {
-            drawRect(color = tintColor.copy(alpha = strength * 0.06f))
-            drawRect(brush = HarmoniaGrainCache.brush, alpha = (strength * 0.24f).coerceIn(0f, 0.26f))
+            drawRect(color = tintColor.copy(alpha = strength * 0.08f))
+            drawRect(brush = HarmoniaGrainCache.brush, alpha = (strength * 0.34f).coerceIn(0f, 0.38f))
         }
     }
 }
@@ -104,17 +115,17 @@ data class HarmoniaMotionProfile(
     val blurMode: BlurMode,
     val blurDp: Float
 ) {
-    val effectiveBlurDp: Float = (blurDp * blurMode.mult).coerceIn(0f, 28f)
+    val effectiveBlurDp: Float = (blurDp * blurMode.mult).coerceIn(0f, 44f)
     val navBlurPeakDp: Float = if (effectiveBlurDp <= 0.1f) 0f else (effectiveBlurDp * 0.42f).coerceIn(0f, 12f)
     val glassAlpha: Float = when (blurMode) {
-        BlurMode.CRISP -> 0.88f
-        BlurMode.SOFT -> 0.72f
-        BlurMode.LIQUID -> 0.58f
+        BlurMode.CRISP -> 0.78f
+        BlurMode.SOFT -> 0.56f
+        BlurMode.LIQUID -> 0.42f
     }
     val hazeNoiseFactor: Float = when (blurMode) {
-        BlurMode.CRISP -> 0.08f
-        BlurMode.SOFT -> 0.16f
-        BlurMode.LIQUID -> 0.24f
+        BlurMode.CRISP -> 0.14f
+        BlurMode.SOFT -> 0.24f
+        BlurMode.LIQUID -> 0.34f
     }
     val durationMs: Int = preset.durationMs
     private val usesTween: Boolean = preset == AnimPreset.SMOOTH || preset == AnimPreset.GLIDE || preset == AnimPreset.REDUCED

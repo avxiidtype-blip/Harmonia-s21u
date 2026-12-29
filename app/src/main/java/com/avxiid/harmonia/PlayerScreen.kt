@@ -203,13 +203,13 @@ fun FullPlayerScreen(
                 val p = sheetProgressProvider().coerceIn(0f, 1f)
                 val collapse = (1f - p).coerceIn(0f, 1f)
                 val imp = pauseImpulse.value
-                transformOrigin = TransformOrigin(0.5f, 0.88f)
-                scaleX = (0.90f + p * 0.10f) * (1f - imp * 0.015f)
-                scaleY = (0.80f + p * 0.20f) * (1f - imp * 0.015f)
-                translationY = collapse * realHeightPx * 0.045f
-                alpha = ((p - 0.08f) / 0.92f).coerceIn(0f, 1f)
-                shape = RoundedCornerShape((collapse * 34f).dp)
-                clip = collapse > 0.01f
+                transformOrigin = TransformOrigin(0.5f, 1f)
+                scaleX = (0.92f + p * 0.08f) * (1f - imp * 0.015f)
+                scaleY = (0.94f + p * 0.06f) * (1f - imp * 0.015f)
+                translationY = collapse * realHeightPx * 0.84f
+                alpha = ((p - 0.02f) / 0.24f).coerceIn(0f, 1f)
+                shape = RoundedCornerShape((collapse * 28f).dp)
+                clip = collapse > 0.005f
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && liquidActive && agslShader != null && size.width > 0f && size.height > 0f) {
                     agslShader.setFloatUniform("resolution", size.width, size.height)
@@ -219,7 +219,8 @@ fun FullPlayerScreen(
                     agslShader.setFloatUniform("radiusScale", 0.58f)
                     renderEffect = RenderEffect.createRuntimeShaderEffect(agslShader, "content").asComposeRenderEffect()
                 } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    val b = (collapse * 16f + imp * 5.8f) * (blurIntensity / 22f) * blurMode.mult
+                    val morphWave = kotlin.math.sin((p * PI).toDouble()).toFloat()
+                    val b = (morphWave * 14f + imp * 5.2f) * (blurIntensity / 22f) * blurMode.mult
                     renderEffect = if (blurIntensity > 0.1f && b > 0.35f) RenderEffect.createBlurEffect(b, b, Shader.TileMode.CLAMP).asComposeRenderEffect() else null
                 }
             }
@@ -242,7 +243,7 @@ fun FullPlayerScreen(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .matteGrainOverlay(grainIntensity.coerceAtLeast(0.40f), MaterialTheme.colorScheme.surfaceVariant)
+                .matteGrainOverlay(grainIntensity.coerceAtLeast(0.62f), MaterialTheme.colorScheme.surfaceVariant)
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val w = size.width; val h = size.height
@@ -251,7 +252,7 @@ fun FullPlayerScreen(
                 val c2 = Offset(w * (0.78f + 0.14f * sin(bgPhase * 0.7f)), h * (0.68f + 0.10f * cos(bgPhase * 0.7f)))
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(accent.copy(alpha = 0.28f * bgIntensity), Color.Transparent),
+                        colors = listOf(accent.copy(alpha = 0.38f * bgIntensity), Color.Transparent),
                         center = c1,
                         radius = w * 0.95f
                     ),
@@ -260,7 +261,7 @@ fun FullPlayerScreen(
                 )
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(accent.copy(alpha = 0.18f * bgIntensity), Color.Transparent),
+                        colors = listOf(accent.copy(alpha = 0.26f * bgIntensity), Color.Transparent),
                         center = c2,
                         radius = w * 0.88f
                     ),
@@ -282,7 +283,7 @@ fun FullPlayerScreen(
                     }
                 }
 
-                Spacer(Modifier.height(12.dp))
+                if (playerStyle == PlayerStyle.COMPACT) Spacer(Modifier.weight(1f)) else Spacer(Modifier.height(12.dp))
 
                 val artSizeMod = when (playerStyle) { PlayerStyle.FULL_BLEED -> Modifier.fillMaxWidth().aspectRatio(1.06f); PlayerStyle.COMPACT -> Modifier.size(200.dp); PlayerStyle.VINYL -> Modifier.size(252.dp); PlayerStyle.CLASSIC -> Modifier.fillMaxWidth().aspectRatio(1.12f) }
 
@@ -297,7 +298,7 @@ fun FullPlayerScreen(
                         else Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Canvas(modifier = Modifier.size(96.dp).graphicsLayer { if (playerStyle == PlayerStyle.VINYL && isPlaying) rotationZ = vinylAngle }) { val gap = size.width * 0.14f; val bw = (size.width - gap * 3) / 4f; val hs = floatArrayOf(0.42f, 0.96f, 0.68f, 0.36f); for (i in 0 until 4) { val h = size.height * hs[i]; drawRoundRect(accent.copy(alpha = 0.86f), Offset(i * (bw + gap), (size.height - h) / 2f), Size(bw, h), CornerRadius(bw / 2f, bw / 2f)) } } }
                     }
 
-                    if (visMode != VisualizerMode.OFF) {
+                    if (visMode != VisualizerMode.OFF && playerStyle != PlayerStyle.VINYL) {
                         Canvas(modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 20.dp)) {
                             when (visMode) {
                                 VisualizerMode.SPECTRUM -> { val count = 12; val step = size.width / count; for (i in 0 until count) { val src = (i * fftBars.size) / count; val v = if (isPlaying && fftBars.isNotEmpty()) fftBars[src].coerceAtLeast(0.08f) else 0.08f; val bh = size.height * 0.42f * v; drawRoundRect(Color.White.copy(0.78f), Offset(i * step + step * 0.22f, size.height * 0.52f - bh / 2f), Size(step * 0.56f, bh), CornerRadius(12f, 12f)) } }
@@ -308,7 +309,7 @@ fun FullPlayerScreen(
                         }
                     }
 
-                    Surface(shape = CircleShape, color = Color.Black.copy(0.60f), modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp)) {
+                    if (playerStyle != PlayerStyle.VINYL) Surface(shape = CircleShape, color = Color.Black.copy(0.60f), modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp)) {
                         Row(modifier = Modifier.padding(4.dp)) {
                             VisualizerMode.entries.forEach { m ->
                                 val active = m == visMode

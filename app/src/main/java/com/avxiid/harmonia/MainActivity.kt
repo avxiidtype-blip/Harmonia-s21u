@@ -194,7 +194,12 @@ object HarmoniaHaptics {
         try {
             val v = vibrator(context); if (!v.hasVibrator()) return
             if (heavy) { softSwell(context, level); return }
-            val effect = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) VibrationEffect.createPredefined(if (level == 3) VibrationEffect.EFFECT_CLICK else VibrationEffect.EFFECT_TICK) else VibrationEffect.createOneShot(10L, 48)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && v.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_LOW_TICK)) {
+                val scale = when (level) { 1 -> 0.28f; 2 -> 0.44f; else -> 0.62f }
+                fire(v, VibrationEffect.startComposition().addPrimitive(VibrationEffect.Composition.PRIMITIVE_LOW_TICK, scale).compose())
+                return
+            }
+            val effect = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) VibrationEffect.createPredefined(VibrationEffect.EFFECT_TICK) else VibrationEffect.createOneShot(8L, 32)
             fire(v, effect)
         } catch (_: Throwable) {}
     }
@@ -233,7 +238,11 @@ private fun buildColorScheme(effectiveMode: AppThemeMode, accent: Color, isPremi
                 surfaceVariant = Color(0xFF221B0F), onSurfaceVariant = Color(0xFFCBB991)
             )
         } else {
-            darkColorScheme(primary = accent, onPrimary = if (mono) Color.Black else Color.White, primaryContainer = accent.copy(if (mono) 0.16f else 0.24f), onPrimaryContainer = Color(0xFFF8F7FC), background = Color.Black, onBackground = Color(0xFFF8F7FC), surface = Color(0xFF0B0A10), onSurface = Color(0xFFF8F7FC), surfaceVariant = Color(0xFF171521), onSurfaceVariant = Color(0xFFBDB8CC))
+            if (mono) {
+                darkColorScheme(primary = Color.White, onPrimary = Color.Black, primaryContainer = Color(0xFF28282C), onPrimaryContainer = Color(0xFFF5F5F7), background = Color.Black, onBackground = Color(0xFFF5F5F7), surface = Color(0xFF0E0E10), onSurface = Color(0xFFF5F5F7), surfaceVariant = Color(0xFF1B1B1F), onSurfaceVariant = Color(0xFFA8A8B0))
+            } else {
+                darkColorScheme(primary = accent, onPrimary = Color.White, primaryContainer = accent.copy(0.24f), onPrimaryContainer = Color(0xFFF8F7FC), background = Color.Black, onBackground = Color(0xFFF8F7FC), surface = Color(0xFF0E0E12), onSurface = Color(0xFFF8F7FC), surfaceVariant = Color(0xFF1A1A20), onSurfaceVariant = Color(0xFFB6B6C2))
+            }
         }
     }
     AppThemeMode.TONAL -> {
@@ -247,7 +256,11 @@ private fun buildColorScheme(effectiveMode: AppThemeMode, accent: Color, isPremi
                 surfaceVariant = Color(0xFF2C2314), onSurfaceVariant = Color(0xFFCDBB94)
             )
         } else {
-            darkColorScheme(primary = accent, onPrimary = if (mono) Color.Black else Color.White, primaryContainer = accent.copy(if (mono) 0.18f else 0.28f), onPrimaryContainer = Color(0xFFF6F4FC), background = Color(0xFF13111C), onBackground = Color(0xFFF6F4FC), surface = Color(0xFF1B1826), onSurface = Color(0xFFF6F4FC), surfaceVariant = Color(0xFF262235), onSurfaceVariant = Color(0xFFC2BCD4))
+            if (mono) {
+                darkColorScheme(primary = Color.White, onPrimary = Color.Black, primaryContainer = Color(0xFF303036), onPrimaryContainer = Color(0xFFF5F5F7), background = Color(0xFF121214), onBackground = Color(0xFFF5F5F7), surface = Color(0xFF1A1A1E), onSurface = Color(0xFFF5F5F7), surfaceVariant = Color(0xFF26262C), onSurfaceVariant = Color(0xFFAEAEB6))
+            } else {
+                darkColorScheme(primary = accent, onPrimary = Color.White, primaryContainer = accent.copy(0.26f), onPrimaryContainer = Color(0xFFF6F6F8), background = Color(0xFF121216), onBackground = Color(0xFFF6F6F8), surface = Color(0xFF1A1A20), onSurface = Color(0xFFF6F6F8), surfaceVariant = Color(0xFF26262E), onSurfaceVariant = Color(0xFFB8B8C4))
+            }
         }
     }
     AppThemeMode.SEPIA -> lightColorScheme(primary = accent, onPrimary = Color.White, primaryContainer = accent.copy(0.16f), onPrimaryContainer = Color(0xFF221813), background = Color(0xFFF6EFE4), onBackground = Color(0xFF221813), surface = Color(0xFFFFFAF2), onSurface = Color(0xFF221813), surfaceVariant = Color(0xFFEBE0CE), onSurfaceVariant = Color(0xFF6B5A4E))
@@ -261,7 +274,12 @@ private fun buildColorScheme(effectiveMode: AppThemeMode, accent: Color, isPremi
                 surfaceVariant = Color(0xFFF0E6CD), onSurfaceVariant = Color(0xFF6D5A35)
             )
         } else {
-            lightColorScheme(primary = accent, onPrimary = Color.White, primaryContainer = accent.copy(0.14f), onPrimaryContainer = Color(0xFF14111E), background = Color(0xFFF7F5FB), onBackground = Color(0xFF14111E), surface = Color.White, onSurface = Color(0xFF14111E), surfaceVariant = Color(0xFFECE7F4), onSurfaceVariant = Color(0xFF564F68))
+            val mono = accent == Color(0xFF141416)
+            if (mono) {
+                lightColorScheme(primary = Color(0xFF141416), onPrimary = Color.White, primaryContainer = Color(0xFFE3E3E7), onPrimaryContainer = Color(0xFF141416), background = Color(0xFFF4F4F6), onBackground = Color(0xFF141416), surface = Color.White, onSurface = Color(0xFF141416), surfaceVariant = Color(0xFFEAEAEF), onSurfaceVariant = Color(0xFF52525B))
+            } else {
+                lightColorScheme(primary = accent, onPrimary = Color.White, primaryContainer = accent.copy(0.15f), onPrimaryContainer = Color(0xFF141418), background = Color(0xFFF5F5F7), onBackground = Color(0xFF141418), surface = Color.White, onSurface = Color(0xFF141418), surfaceVariant = Color(0xFFECECF0), onSurfaceVariant = Color(0xFF52525E))
+            }
         }
     }
 }
@@ -278,7 +296,7 @@ fun HarmoniaRootApp() {
 
     var lang by remember { mutableStateOf(AppLang.entries.firstOrNull { it.code == prefs.getString("lang", "ru") } ?: AppLang.RU) }
     var themeMode by remember { mutableStateOf(AppThemeMode.entries.firstOrNull { it.id == prefs.getString("theme", "auto") } ?: AppThemeMode.AUTO) }
-    var accentIndex by remember { mutableIntStateOf(prefs.getInt("accent_idx", 0).coerceIn(0, AccentSwatches.lastIndex)) }
+    var accentIndex by remember { mutableIntStateOf(prefs.getInt("accent_idx", AccentSwatches.lastIndex).coerceIn(0, AccentSwatches.lastIndex)) }
     var onboardingDone by remember { mutableStateOf(prefs.getBoolean("onboarding_done_v76", false)) }
     var isFakePremium by remember { mutableStateOf(prefs.getBoolean("fake_premium", false)) }
     var showPremiumDialog by remember { mutableStateOf(false) }
@@ -292,8 +310,8 @@ fun HarmoniaRootApp() {
     var outputProfile by remember { mutableStateOf(OutputProfile.entries.firstOrNull { it.id == prefs.getString("output_profile", "s21u") } ?: OutputProfile.S21U_SPEAKERS) }
     var trackSort by remember { mutableStateOf(TrackSort.entries.firstOrNull { it.id == prefs.getString("track_sort", "recent") } ?: TrackSort.RECENT) }
     var hapticLevel by remember { mutableIntStateOf(prefs.getInt("haptic_level", 1)) }
-    var blurIntensity by remember { mutableFloatStateOf(prefs.getFloat("blur_dp", 22f)) }
-    var grainIntensity by remember { mutableFloatStateOf(prefs.getFloat("grain_lvl", 0.45f)) }
+    var blurIntensity by remember { mutableFloatStateOf(prefs.getFloat("blur_dp", 28f)) }
+    var grainIntensity by remember { mutableFloatStateOf(prefs.getFloat("grain_lvl", 0.62f)) }
     var beatGradientEnabled by remember { mutableStateOf(prefs.getBoolean("beat_gradient", true)) }
     var warmBassEnabled by remember { mutableStateOf(if (isRealGalaxyS21Ultra()) prefs.getBoolean("warm_bass", false) else false) }
     var stereoBalanceEnabled by remember { mutableStateOf(prefs.getBoolean("stereo_bal_on", false)) }
@@ -554,7 +572,7 @@ fun HarmoniaRootApp() {
     }
 
     MaterialTheme(colorScheme = colors, typography = HarmoniaTypography) {
-        AnimatedContent(targetState = screenMode, transitionSpec = { fadeIn(tween(340)) togetherWith fadeOut(tween(240)) }, label = "root_gate") { mode ->
+        AnimatedContent(targetState = screenMode, transitionSpec = { (fadeIn(tween(360)) + scaleIn(spring(0.84f, 320f), initialScale = 0.96f)) togetherWith fadeOut(tween(220)) }, label = "root_gate") { mode ->
             when (mode) {
                 0 -> HarmoniaSplashScreen(lang, accent)
                 1 -> OnboardingScreen(lang, themeMode, accentIndex, dynamicSwatches, accent, friendlyDevice, { lang = it }, { themeMode = it }, { accentIndex = it }, { HarmoniaHaptics.softSwell(context, hapticLevel) }) { onboardingDone = true }
@@ -624,8 +642,25 @@ fun HarmoniaRootApp() {
                             }
                         }
 
-                        val topHazeMod = if (motionProfile.effectiveBlurDp > 0.1f) Modifier.hazeChild(state = hazeState, style = HazeStyle(tint = colors.background.copy(alpha = motionProfile.glassAlpha.coerceIn(0.62f, 0.90f)), blurRadius = motionProfile.effectiveBlurDp.dp, noiseFactor = motionProfile.hazeNoiseFactor)) else Modifier.background(colors.background.copy(0.92f))
-                        Box(modifier = Modifier.align(Alignment.TopCenter).zIndex(4f).fillMaxWidth().then(topHazeMod).matteGrainOverlay(grainIntensity * 0.65f, colors.surfaceVariant).statusBarsPadding().padding(bottom = 10.dp)) {
+                        Box(modifier = Modifier.align(Alignment.TopCenter).zIndex(4f).fillMaxWidth()) {
+                            Box(
+                                modifier = Modifier
+                                    .matchParentSize()
+                                    .then(
+                                        if (motionProfile.effectiveBlurDp > 0.1f) {
+                                            Modifier.hazeChild(
+                                                state = hazeState,
+                                                style = HazeStyle(
+                                                    tint = colors.background.copy(alpha = motionProfile.glassAlpha.coerceIn(0.46f, 0.82f)),
+                                                    blurRadius = motionProfile.effectiveBlurDp.coerceAtLeast(18f).dp,
+                                                    noiseFactor = motionProfile.hazeNoiseFactor
+                                                )
+                                            )
+                                        } else Modifier.background(colors.background.copy(0.90f))
+                                    )
+                                    .matteGrainOverlay((grainIntensity * 0.78f).coerceAtLeast(0.32f), colors.surfaceVariant)
+                            )
+                            Box(modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(bottom = 10.dp)) {
                             Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Box(
                                     modifier = Modifier
@@ -653,6 +688,7 @@ fun HarmoniaRootApp() {
                                 IconButtonCircle(Icons.Rounded.Language) { lang = AppLang.entries[(lang.ordinal + 1) % AppLang.entries.size]; HarmoniaHaptics.tick(context, hapticLevel) }
                                 Spacer(Modifier.width(8.dp))
                                 IconButtonCircle(if (effMode == AppThemeMode.LIGHT || effMode == AppThemeMode.SEPIA) Icons.Rounded.DarkMode else Icons.Rounded.LightMode) { themeMode = AppThemeMode.entries[(themeMode.ordinal + 1) % AppThemeMode.entries.size]; HarmoniaHaptics.tick(context, hapticLevel) }
+                            }
                             }
                         }
 

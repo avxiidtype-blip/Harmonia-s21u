@@ -29,6 +29,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -89,6 +90,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -282,8 +284,8 @@ fun TracksScreen(
 
             AnimatedVisibility(
                 visible = showSearch,
-                enter = expandVertically(motionProfile.searchExpandSpec) + expandHorizontally(expandFrom = Alignment.End, animationSpec = motionProfile.searchExpandSpec) + fadeIn(motionProfile.fadeInSpec),
-                exit = shrinkHorizontally(shrinkTowards = Alignment.End, animationSpec = motionProfile.searchCollapseSpec) + shrinkVertically(motionProfile.searchCollapseSpec) + fadeOut(motionProfile.fadeOutSpec)
+                enter = expandVertically(motionProfile.searchExpandSpec, expandFrom = Alignment.Top) + fadeIn(tween(240, easing = FastOutSlowInEasing)),
+                exit = shrinkVertically(motionProfile.searchCollapseSpec, shrinkTowards = Alignment.Top) + fadeOut(tween(160, easing = FastOutSlowInEasing))
             ) {
                 OutlinedTextField(
                     value = searchQuery,
@@ -421,37 +423,42 @@ fun TracksScreen(
                     .background(Color.Black.copy(alpha = (0.20f * safeExpand).coerceIn(0f, 1f)))
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { sortMenuOpen = false }
             )
-            val sortHazeMod = if (hazeState != null && motionProfile.effectiveBlurDp > 0.1f) {
-                Modifier.hazeChild(
-                    state = hazeState,
-                    shape = RoundedCornerShape(28.dp),
-                    style = HazeStyle(
-                        tint = MaterialTheme.colorScheme.surface.copy(alpha = motionProfile.glassAlpha.coerceIn(0.62f, 0.90f)),
-                        blurRadius = (motionProfile.effectiveBlurDp * safeExpand).coerceAtLeast(1f).dp,
-                        noiseFactor = motionProfile.hazeNoiseFactor
-                    )
-                )
-            } else Modifier.background(MaterialTheme.colorScheme.surface.copy(alpha = 0.92f))
-
+            val sortShape = RoundedCornerShape(28.dp)
             Box(
                 modifier = Modifier
                     .align(Alignment.TopEnd)
                     .padding(top = 74.dp, end = 16.dp)
                     .zIndex(10f)
                     .graphicsLayer {
-                        scaleX = 0.62f + 0.38f * safeExpand
-                        scaleY = 0.46f + 0.54f * safeExpand
-                        alpha = (safeExpand * 1.35f).coerceIn(0f, 1f)
-                        transformOrigin = TransformOrigin(0.76f, 0f)
+                        scaleX = 0.72f + 0.28f * safeExpand
+                        scaleY = 0.58f + 0.42f * safeExpand
+                        alpha = (safeExpand * 1.4f).coerceIn(0f, 1f)
+                        transformOrigin = TransformOrigin(0.78f, 0f)
                     }
                     .width(236.dp)
-                    .clip(RoundedCornerShape(28.dp))
-                    .then(sortHazeMod)
-                    .border(1.dp, accent.copy(alpha = 0.22f), RoundedCornerShape(28.dp))
-                    .matteGrainOverlay(grainIntensity.coerceAtLeast(0.35f), MaterialTheme.colorScheme.surfaceVariant)
-                    .padding(8.dp)
+                    .clip(sortShape)
+                    .border(1.dp, accent.copy(alpha = 0.24f), sortShape)
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                // Separate background layer so Haze blur NEVER covers the sort menu items!
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .then(
+                            if (hazeState != null && motionProfile.effectiveBlurDp > 0.1f) {
+                                Modifier.hazeChild(
+                                    state = hazeState,
+                                    shape = sortShape,
+                                    style = HazeStyle(
+                                        tint = MaterialTheme.colorScheme.surface.copy(alpha = motionProfile.glassAlpha.coerceIn(0.45f, 0.85f)),
+                                        blurRadius = motionProfile.effectiveBlurDp.coerceAtLeast(16f).dp,
+                                        noiseFactor = motionProfile.hazeNoiseFactor
+                                    )
+                                )
+                            } else Modifier.background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f))
+                        )
+                        .matteGrainOverlay(grainIntensity.coerceAtLeast(0.45f), MaterialTheme.colorScheme.surfaceVariant)
+                )
+                Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     TrackSort.entries.forEachIndexed { idx, s ->
                         val active = s == trackSort
                         val itemProgress = ((safeExpand - idx * 0.055f) / 0.65f).coerceIn(0f, 1f)
@@ -501,26 +508,12 @@ fun MiniPlayerBar(
     val scope = rememberCoroutineScope()
     val shape = RoundedCornerShape(28.dp)
 
-    val hazeMod = if (hazeState != null && blurDp > 0.1f) {
-        Modifier.hazeChild(
-            state = hazeState,
-            shape = shape,
-            style = HazeStyle(
-                tint = MaterialTheme.colorScheme.surface.copy(alpha = glassAlpha.coerceIn(0.55f, 0.92f)),
-                blurRadius = blurDp.dp,
-                noiseFactor = noiseFactor
-            )
-        )
-    } else Modifier.background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = glassAlpha.coerceAtLeast(0.84f)))
-
     Box(
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 14.dp, vertical = 6.dp)
             .clip(shape)
-            .then(hazeMod)
-            .border(1.dp, accent.copy(0.20f), shape)
-            .matteGrainOverlay(grainIntensity, MaterialTheme.colorScheme.surface)
+            .border(1.dp, accent.copy(0.22f), shape)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onOpen() }
             .pointerInput(track.id) {
                 detectHorizontalDragGestures(
@@ -529,7 +522,33 @@ fun MiniPlayerBar(
                     onDragEnd = { when { dragAccum < -90f -> onNext(); dragAccum > 90f -> onPrev() }; dragAccum = 0f }
                 )
             }
+            .pointerInput(Unit) {
+                var pullUp = 0f
+                detectVerticalDragGestures(
+                    onDragStart = { pullUp = 0f },
+                    onVerticalDrag = { _, d -> if (d < 0f) pullUp += -d },
+                    onDragEnd = { if (pullUp > 55f) onOpen(); pullUp = 0f }
+                )
+            }
     ) {
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .then(
+                    if (hazeState != null && blurDp > 0.1f) {
+                        Modifier.hazeChild(
+                            state = hazeState,
+                            shape = shape,
+                            style = HazeStyle(
+                                tint = MaterialTheme.colorScheme.surface.copy(alpha = glassAlpha.coerceIn(0.42f, 0.80f)),
+                                blurRadius = blurDp.coerceAtLeast(18f).dp,
+                                noiseFactor = noiseFactor
+                            )
+                        )
+                    } else Modifier.background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.88f))
+                )
+                .matteGrainOverlay(grainIntensity.coerceAtLeast(0.42f), MaterialTheme.colorScheme.surface)
+        )
         Column {
             Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 AnimatedContent(
@@ -602,27 +621,13 @@ fun HarmoniaBottomNav(
     var dragAccum by remember { mutableFloatStateOf(0f) }
     val shape = RoundedCornerShape(32.dp)
 
-    val hazeMod = if (hazeState != null && blurDp > 0.1f) {
-        Modifier.hazeChild(
-            state = hazeState,
-            shape = shape,
-            style = HazeStyle(
-                tint = MaterialTheme.colorScheme.surface.copy(alpha = glassAlpha.coerceIn(0.55f, 0.92f)),
-                blurRadius = blurDp.dp,
-                noiseFactor = noiseFactor
-            )
-        )
-    } else Modifier.background(MaterialTheme.colorScheme.surface.copy(alpha = glassAlpha.coerceAtLeast(0.84f)))
-
     BoxWithConstraints(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(horizontal = 16.dp, vertical = 8.dp)
             .clip(shape)
-            .then(hazeMod)
-            .border(1.dp, Color.White.copy(0.14f), shape)
-            .matteGrainOverlay(grainIntensity, MaterialTheme.colorScheme.surfaceVariant)
+            .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.10f), shape)
             .pointerInput(currentNavIndex) {
                 detectHorizontalDragGestures(
                     onDragStart = { dragAccum = 0f },
@@ -642,21 +647,47 @@ fun HarmoniaBottomNav(
         val pillX by animateDpAsState(targetValue = innerPadding + slotW * currentNavIndex.coerceIn(0, 3), animationSpec = spring(dampingRatio = 0.78f, stiffness = 360f), label = "nav_glide_x")
         val favLabel = when { favCount > 99 -> "99+"; favCount > 0 -> "$favCount"; else -> tr(lang, "Любимые", "Обране", "Fav") }
 
-        Box(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
-            Box(modifier = Modifier.offset(x = pillX).width(slotW).height(38.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer.copy(0.90f)))
-            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = innerPadding), verticalAlignment = Alignment.CenterVertically) {
-                NavSlot(Modifier.width(slotW), Icons.Rounded.MusicNote, tr(lang, "Треки", "Треки", "Tracks"), currentNavIndex == 0) { onSelectIndex(0) }
-                NavSlot(Modifier.width(slotW), Icons.Rounded.Favorite, favLabel, currentNavIndex == 1) { onSelectIndex(1) }
-                NavSlot(Modifier.width(slotW), Icons.Rounded.Tune, tr(lang, "Опции", "Опції", "Options"), currentNavIndex == 2) { onSelectIndex(2) }
-                NavSlot(Modifier.width(slotW), Icons.Rounded.Info, tr(lang, "Инфо", "Інфо", "Info"), currentNavIndex == 3) { onSelectIndex(3) }
+        val pillBg = MaterialTheme.colorScheme.primaryContainer
+        val activeTint = if (pillBg.luminance() > 0.45f) {
+            if (MaterialTheme.colorScheme.primary.luminance() > 0.65f) Color(0xFF161618) else MaterialTheme.colorScheme.primary
+        } else {
+            if (MaterialTheme.colorScheme.primary.luminance() < 0.35f) Color(0xFFF6F6F8) else MaterialTheme.colorScheme.primary
+        }
+        Box(modifier = Modifier.fillMaxWidth()) {
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .then(
+                        if (hazeState != null && blurDp > 0.1f) {
+                            Modifier.hazeChild(
+                                state = hazeState,
+                                shape = shape,
+                                style = HazeStyle(
+                                    tint = MaterialTheme.colorScheme.surface.copy(alpha = glassAlpha.coerceIn(0.42f, 0.80f)),
+                                    blurRadius = blurDp.coerceAtLeast(18f).dp,
+                                    noiseFactor = noiseFactor
+                                )
+                            )
+                        } else Modifier.background(MaterialTheme.colorScheme.surface.copy(alpha = 0.88f))
+                    )
+                    .matteGrainOverlay(grainIntensity.coerceAtLeast(0.42f), MaterialTheme.colorScheme.surfaceVariant)
+            )
+            Box(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+                Box(modifier = Modifier.offset(x = pillX).width(slotW).height(38.dp).clip(CircleShape).background(pillBg.copy(alpha = 0.96f)))
+                Row(modifier = Modifier.fillMaxWidth().padding(horizontal = innerPadding), verticalAlignment = Alignment.CenterVertically) {
+                    NavSlot(Modifier.width(slotW), Icons.Rounded.MusicNote, tr(lang, "Треки", "Треки", "Tracks"), currentNavIndex == 0, activeTint) { onSelectIndex(0) }
+                    NavSlot(Modifier.width(slotW), Icons.Rounded.Favorite, favLabel, currentNavIndex == 1, activeTint) { onSelectIndex(1) }
+                    NavSlot(Modifier.width(slotW), Icons.Rounded.Tune, tr(lang, "Опции", "Опції", "Options"), currentNavIndex == 2, activeTint) { onSelectIndex(2) }
+                    NavSlot(Modifier.width(slotW), Icons.Rounded.Info, tr(lang, "Инфо", "Інфо", "Info"), currentNavIndex == 3, activeTint) { onSelectIndex(3) }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun NavSlot(modifier: Modifier, icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
-    val tint by animateColorAsState(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, tween(220), label = "nav_tint")
+private fun NavSlot(modifier: Modifier, icon: ImageVector, label: String, selected: Boolean, activeTint: Color, onClick: () -> Unit) {
+    val tint by animateColorAsState(if (selected) activeTint else MaterialTheme.colorScheme.onSurfaceVariant, tween(220), label = "nav_tint")
     val scale by animateFloatAsState(if (selected) 1.08f else 0.96f, spring(0.68f, 400f), label = "nav_scale")
 
     Box(
