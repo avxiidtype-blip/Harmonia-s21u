@@ -282,7 +282,7 @@ private data class ChangelogEntry(
 
 private val FullChangelog = listOf(
     ChangelogEntry(
-        "v9.8 • Polish & Roadmap",
+        "v9.9 • Polish & Roadmap",
         listOf(
             "Исправлен сдвиг фона в меню сортировки (чистый GPU-слой с крупным зерном)",
             "Точная привязка центра AGSL-волны лайка к кнопке сердца на любых стилях",
@@ -325,9 +325,45 @@ private val FullChangelog = listOf(
     ),
     ChangelogEntry(
         "v8.0 – v8.2",
-        listOf("32-bit float Harmonia Engine (BETA), HarmoniaMotion, мягкие вибро S21 Ultra"),
-        listOf("32-bit float Harmonia Engine (BETA), HarmoniaMotion, м'які вібро S21 Ultra"),
-        listOf("32-bit float Harmonia Engine (BETA), HarmoniaMotion & velvet S21U haptics")
+        listOf(
+            "32-bit float Harmonia Engine (BETA) с авто-headroom и soft-knee лимитером",
+            "Модуль физики HarmoniaMotion, толстые вейвформ-ползунки и пресеты",
+            "Мягкое втягивающееся вибро S21 Ultra (PRIMITIVE_SLOW_RISE)"
+        ),
+        listOf(
+            "32-bit float Harmonia Engine (BETA) з авто-headroom і soft-knee лімітером",
+            "Модуль фізики HarmoniaMotion, товсті вейвформ-повзунки та пресети",
+            "М'яке вібро S21 Ultra (PRIMITIVE_SLOW_RISE)"
+        ),
+        listOf(
+            "32-bit float Harmonia Engine (BETA) with auto-headroom & soft-knee limiter",
+            "HarmoniaMotion physics module, thick waveform sliders & presets",
+            "Velvety S21 Ultra swell haptics (PRIMITIVE_SLOW_RISE)"
+        )
+    ),
+    ChangelogEntry(
+        "v7.0 – v7.7",
+        listOf(
+            "Подписанный Release APK (R8), постоянный keystore и GitHub Actions",
+            "DynamicsProcessing DSP, Visualizer FFT и кэш реальных RMS-волн",
+            "Адаптивный виджет, онбординг с определением устройства и 3 языка"
+        ),
+        listOf(
+            "Підписаний Release APK (R8), постійний keystore та GitHub Actions",
+            "DynamicsProcessing DSP, Visualizer FFT і кеш реальних RMS-хвиль",
+            "Адаптивний віджет, онбординг із визначенням пристрою та 3 мови"
+        ),
+        listOf(
+            "Signed Release APK (R8), persistent keystore & GitHub Actions",
+            "DynamicsProcessing DSP, Visualizer FFT & disk-cached RMS waveforms",
+            "Adaptive widget, device-detect onboarding & 3 languages"
+        )
+    ),
+    ChangelogEntry(
+        "v1.0 – v6.x",
+        listOf("Первый прототип Material 3 Expressive, сканер MediaStore, эквалайзер и избранное"),
+        listOf("Перший прототип Material 3 Expressive, сканер MediaStore, еквалайзер та обране"),
+        listOf("First Material 3 Expressive prototype, MediaStore scanner, EQ & favorites")
     )
 )
 
@@ -410,7 +446,8 @@ fun InfoScreen(
                                         mainColor = MaterialTheme.colorScheme.onSurface,
                                         prefixColor = heroAccent,
                                         mainSize = 30.sp,
-                                        prefixSize = 13.sp
+                                        prefixSize = 13.sp,
+                                        prefixFirst = false
                                     )
                                 }
                                 Spacer(Modifier.height(8.dp))
@@ -455,9 +492,9 @@ fun InfoScreen(
                                 Text(
                                     tr(
                                         lang,
-                                        "Разработано одним человеком • Полностью бесплатный • v9.8",
-                                        "Розроблено однією людиною • Повністю безкоштовний • v9.8",
-                                        "Built solo by one developer • Completely free • v9.8"
+                                        "Разработано одним человеком • Полностью бесплатный • v9.9",
+                                        "Розроблено однією людиною • Повністю безкоштовний • v9.9",
+                                        "Built solo by one developer • Completely free • v9.9"
                                     ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,

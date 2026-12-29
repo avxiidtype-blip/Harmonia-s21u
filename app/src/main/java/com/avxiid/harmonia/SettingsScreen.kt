@@ -40,7 +40,11 @@ import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Equalizer
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Lock
+import androidx.compose.material.icons.rounded.Science
+import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -146,7 +150,24 @@ fun SettingsScreen(
     isPlaying: Boolean = true,
     resolvedAccent: Color? = null,
     hapticStyle: HapticStyle = HapticStyle.THUD,
-    onHapticStyleChange: (HapticStyle) -> Unit = {}
+    onHapticStyleChange: (HapticStyle) -> Unit = {},
+    totalTracksCount: Int = 0,
+    losslessCount: Int = 0,
+    favCount: Int = 0,
+    totalDurationHours: Float = 0f,
+    minDurationSec: Int = 4,
+    onMinDurationChange: (Int) -> Unit = {},
+    showQualityBadge: Boolean = true,
+    onShowQualityBadgeChange: (Boolean) -> Unit = {},
+    keepScreenOn: Boolean = false,
+    onKeepScreenOnChange: (Boolean) -> Unit = {},
+    cardCornerDp: Float = 24f,
+    onCardCornerChange: (Float) -> Unit = {},
+    artCornerDp: Float = 16f,
+    onArtCornerChange: (Float) -> Unit = {},
+    oledDimCovers: Boolean = false,
+    onOledDimCoversChange: (Boolean) -> Unit = {},
+    onClearCaches: () -> Unit = {}
 ) {
     val accent = resolvedAccent ?: accentSwatches[accentIndex]
     val isS21U = isRealGalaxyS21Ultra()
@@ -177,6 +198,9 @@ fun SettingsScreen(
                     SettingsHubCard(Icons.Rounded.Palette, tr(lang, "Внешний вид и стекло", "Зовнішній вигляд і скло", "Appearance & Glass"), tr(lang, "Темы, акценты, блюр, зерно и стили плеера", "Теми, акценти, блюр, зерно і стилі плеєра", "Themes, blur, grain & player styles")) { onNavigate(SettingsSubpage.APPEARANCE) }
                     SettingsHubCard(Icons.Rounded.AutoAwesome, tr(lang, "Анимации и Harmonia Motion", "Анімації та Harmonia Motion", "Animations & Harmonia Motion"), tr(lang, "Единый движок физики, блюр и 6 пресетов", "Єдиний рушій фізики, блюр і 6 пресетів", "Motion engine, blur modes & 6 presets")) { onNavigate(SettingsSubpage.ANIMATIONS) }
                     SettingsHubCard(Icons.Rounded.Widgets, tr(lang, "Виджет", "Віджет", "Widget"), tr(lang, "Адаптивный Material You (2×2 / 4×1 / 4×2)", "Адаптивний Material You (2×2 / 4×1 / 4×2)", "Adaptive Material You (2×2 / 4×1 / 4×2)"), "NEW") { onNavigate(SettingsSubpage.WIDGET) }
+                    SettingsHubCard(Icons.Rounded.LibraryMusic, tr(lang, "Библиотека и воспроизведение", "Бібліотека та відтворення", "Library & Playback"), tr(lang, "Статистика, фильтр длительности, Keep Screen On", "Статистика, фільтр тривалості, Keep Screen On", "Stats, duration filter & Keep Screen On")) { onNavigate(SettingsSubpage.LIBRARY) }
+                    SettingsHubCard(Icons.Rounded.Tune, tr(lang, "Тонкая кастомизация", "Тонка кастомізація", "Fine Customization"), tr(lang, "Скругления карточек, обложек и ночной диммер", "Заокруглення карток, обкладинок і нічний диммер", "Card/cover radii & OLED dimmer")) { onNavigate(SettingsSubpage.CUSTOMIZE) }
+                    SettingsHubCard(Icons.Rounded.Science, tr(lang, "Экспериментальные (LAB)", "Експериментальні (LAB)", "Experimental (LAB)"), tr(lang, "Direct Bypass, очистка кэша волн и обложек", "Direct Bypass, очищення кешу хвиль і обкладинок", "Direct Bypass & cache tools"), "LAB") { onNavigate(SettingsSubpage.LAB) }
                 }
 
                 SettingsSubpage.WIDGET -> {
@@ -431,6 +455,61 @@ fun SettingsScreen(
                     }
                     ExpressiveSectionCard(tr(lang, "Физика и пресеты (6 вариантов)", "Фізика і пресети (6 варіантів)", "Motion Presets (6 options)")) { AnimPreset.entries.forEach { p -> OptionRowCard(p.label, tr(lang, p.descRu, p.descUk, p.descEn), p == animPreset, accent) { onAnimPresetChange(p); onSliderResetHaptic() } } }
 
+                }
+
+                SettingsSubpage.LIBRARY -> {
+                    val losslessPct = if (totalTracksCount > 0) ((losslessCount * 100f) / totalTracksCount).roundToInt() else 0
+                    ExpressiveSectionCard(tr(lang, "Статистика медиатеки", "Статистика медіатеки", "Library Stats")) {
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
+                                Text("$totalTracksCount", style = MaterialTheme.typography.headlineSmall, color = accent)
+                                Text(tr(lang, "треков", "треків", "tracks"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
+                                Text("$losslessPct%", style = MaterialTheme.typography.headlineSmall, color = accent)
+                                Text("LOSSLESS", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
+                                Text("%.1fч".format(totalDurationHours), style = MaterialTheme.typography.headlineSmall, color = accent)
+                                Text(tr(lang, "длительность", "тривалість", "duration"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.weight(1f)) {
+                                Text("$favCount", style = MaterialTheme.typography.headlineSmall, color = accent)
+                                Text(tr(lang, "избранных", "обраних", "favorites"), style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                    ExpressiveSectionCard(tr(lang, "Фильтры и поведение", "Фільтри та поведінка", "Filters & Behavior")) {
+                        Text(tr(lang, "Скрывать аудио короче", "Приховувати аудіо коротші", "Hide audio shorter than"), style = MaterialTheme.typography.titleSmall)
+                        Spacer(Modifier.height(8.dp))
+                        SegmentedChoiceRow(listOf(4 to "4с", 15 to "15с", 30 to "30с", 60 to "60с"), minDurationSec, accent, onMinDurationChange)
+                        Spacer(Modifier.height(12.dp))
+                        EngineSwitchRow(tr(lang, "Показывать формат в списке", "Показувати формат у списку", "Show quality badge"), tr(lang, "Бейдж FLAC · LOSSLESS справа", "Бейдж FLAC · LOSSLESS праворуч", "FLAC · LOSSLESS chip on rows"), showQualityBadge, accent, onShowQualityBadgeChange)
+                        EngineSwitchRow(tr(lang, "Не выключать экран в плеере", "Не вимикати екран у плеєрі", "Keep screen on"), tr(lang, "Экран не гаснет, пока открыт плеер", "Екран не гасне, поки відкритий плеєр", "Screen stays awake on full player"), keepScreenOn, accent, onKeepScreenOnChange)
+                    }
+                }
+
+                SettingsSubpage.CUSTOMIZE -> {
+                    ExpressiveSectionCard(tr(lang, "Геометрия и OLED-режим", "Геометрія та OLED-режим", "Geometry & OLED")) {
+                        EngineSliderRow(tr(lang, "Скругление карточек", "Заокруглення карток", "Card corner radius"), tr(lang, "Двойной тап сбрасывает на 24 dp", "Подвійний тап скидає на 24 dp", "Double-tap resets to 24 dp"), "${cardCornerDp.roundToInt()} dp", cardCornerDp, 14f..32f, 24f, accent, onCardCornerChange, onSliderResetHaptic)
+                        EngineSliderRow(tr(lang, "Скругление обложек", "Заокруглення обкладинок", "Cover corner radius"), tr(lang, "Двойной тап сбрасывает на 16 dp", "Подвійний тап скидає на 16 dp", "Double-tap resets to 16 dp"), "${artCornerDp.roundToInt()} dp", artCornerDp, 6f..26f, 16f, accent, onArtCornerChange, onSliderResetHaptic)
+                        Spacer(Modifier.height(8.dp))
+                        EngineSwitchRow(tr(lang, "Ночной диммер обложек", "Нічний диммер обкладинок", "OLED cover dimmer"), tr(lang, "Слегка приглушает яркие обложки ночью", "Злегка приглушає яскраві обкладинки вночі", "Softly dims bright album art at night"), oledDimCovers, accent, onOledDimCoversChange)
+                    }
+                }
+
+                SettingsSubpage.LAB -> {
+                    ExpressiveSectionCard(tr(lang, "Экспериментальные функции", "Експериментальні функції", "Experimental Lab")) {
+                        EngineSwitchRow(tr(lang, "Чистый тракт (Direct Bypass)", "Чистий тракт (Direct Bypass)", "Direct Bypass"), tr(lang, "Мгновенно отключает весь Harmonia Engine", "Миттєво вимикає весь Harmonia Engine", "Bypass all Harmonia Engine DSP"), !engine.enabled, accent) { bypass -> onEngineChange(engine.copy(enabled = !bypass)) }
+                        Spacer(Modifier.height(10.dp))
+                        Text(tr(lang, "Если обновил обложку или теги в файле — очисти кэш, и плеер перечитает всё заново.", "Якщо оновив обкладинку або теги у файлі — очисти кеш, і плеєр перечитає все заново.", "If you updated cover art or tags, clear cache to force a clean rescan."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Spacer(Modifier.height(10.dp))
+                        Button(onClick = { onClearCaches(); onSliderResetHaptic() }, shape = CircleShape, colors = ButtonDefaults.buttonColors(containerColor = accent), modifier = Modifier.fillMaxWidth().height(48.dp)) {
+                            Icon(Icons.Rounded.DeleteSweep, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(tr(lang, "Очистить кэш обложек и волн", "Очистити кеш обкладинок і хвиль", "Clear cover & waveform cache"), color = MaterialTheme.colorScheme.onPrimary)
+                        }
+                    }
                 }
             }
         }

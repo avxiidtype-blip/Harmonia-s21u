@@ -335,9 +335,8 @@ fun OnboardingScreen(
                 AnimatedContent(
                     targetState = step,
                     transitionSpec = {
-                        val dir = if (targetState > initialState) 1 else -1
-                        (slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { (it / 4) * dir } + fadeIn(tween(220))) togetherWith
-                            (slideOutHorizontally(tween(220)) { -(it / 6) * dir } + fadeOut(tween(150)))
+                        fadeIn(tween(180, easing = FastOutSlowInEasing)) togetherWith
+                            fadeOut(tween(120, easing = FastOutSlowInEasing))
                     },
                     label = "onboarding_step"
                 ) { s ->

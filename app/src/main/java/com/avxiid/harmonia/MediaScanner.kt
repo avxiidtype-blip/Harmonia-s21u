@@ -25,6 +25,7 @@ object HarmoniaMediaScanner {
     private val artCache = LruCache<Long, Bitmap>(140)
     private val noArtSet: MutableSet<Long> = ConcurrentHashMap.newKeySet()
     private val waveformMemCache = LruCache<Long, FloatArray>(160)
+    private val specsMemCache = LruCache<Long, String>(200)
     private val neutralPalette = Pair(0xFF2B2836L, 0xFF1A1822L)
 
     fun getCachedArt(trackId: Long): Bitmap? = artCache.get(trackId)
@@ -331,5 +332,46 @@ object HarmoniaMediaScanner {
 
     private fun waveformFile(context: Context, trackId: Long): File {
         return File(File(context.cacheDir, "waveforms"), "$trackId.peaks")
+    }
+
+    fun clearCaches(context: Context) {
+        artCache.evictAll()
+        noArtSet.clear()
+        waveformMemCache.evictAll()
+        specsMemCache.evictAll()
+        try { File(context.cacheDir, "waveforms").deleteRecursively() } catch (_: Throwable) {}
+    }
+
+    suspend fun loadAudioSpecs(context: Context, track: AudioTrack): String? = withContext(Dispatchers.IO) {
+        specsMemCache.get(track.id)?.let { return@withContext it }
+        val extractor = MediaExtractor()
+        try {
+            extractor.setDataSource(context, track.uri, null)
+            for (i in 0 until extractor.trackCount) {
+                val f = extractor.getTrackFormat(i)
+                val mime = f.getString(MediaFormat.KEY_MIME) ?: ""
+                if (mime.startsWith("audio/")) {
+                    val sr = if (f.containsKey(MediaFormat.KEY_SAMPLE_RATE)) f.getInteger(MediaFormat.KEY_SAMPLE_RATE) else 0
+                    val br = if (f.containsKey(MediaFormat.KEY_BIT_RATE)) f.getInteger(MediaFormat.KEY_BIT_RATE) else 0
+                    val parts = mutableListOf<String>()
+                    if (sr > 0) {
+                        val khz = if (sr % 1000 == 0) "${sr / 1000} kHz" else "%.1f kHz".format(sr / 1000f)
+                        parts.add(khz)
+                    }
+                    if (br > 0) parts.add("${br / 1000} kbps")
+                    val text = parts.joinToString(" · ")
+                    if (text.isNotEmpty()) {
+                        specsMemCache.put(track.id, text)
+                        return@withContext text
+                    }
+                    break
+                }
+            }
+            null
+        } catch (_: Throwable) {
+            null
+        } finally {
+            try { extractor.release() } catch (_: Throwable) {}
+        }
     }
 }

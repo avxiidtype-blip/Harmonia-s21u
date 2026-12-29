@@ -359,6 +359,13 @@ fun HarmoniaRootApp() {
     var widgetCorner by remember { mutableFloatStateOf(prefs.getFloat("widget_corner", 28f)) }
     var widgetShowProg by remember { mutableStateOf(prefs.getBoolean("widget_show_prog", true)) }
     var widgetShowArtist by remember { mutableStateOf(prefs.getBoolean("widget_show_artist", true)) }
+    var minDurationSec by remember { mutableIntStateOf(prefs.getInt("min_dur_sec", 4)) }
+    var showQualityBadge by remember { mutableStateOf(prefs.getBoolean("show_q_badge", true)) }
+    var keepScreenOn by remember { mutableStateOf(prefs.getBoolean("keep_screen_on", false)) }
+    var cardCornerDp by remember { mutableFloatStateOf(prefs.getFloat("card_corner_dp", 24f)) }
+    var artCornerDp by remember { mutableFloatStateOf(prefs.getFloat("art_corner_dp", 16f)) }
+    var oledDimCovers by remember { mutableStateOf(prefs.getBoolean("oled_dim_covers", false)) }
+    var currentAudioSpecs by remember { mutableStateOf<String?>(null) }
 
     val motionProfile = rememberMotionProfile(animPreset, blurMode, blurIntensity)
 
@@ -515,13 +522,14 @@ fun HarmoniaRootApp() {
     LaunchedEffect(currentTrack?.id) {
         val t = currentTrack ?: return@LaunchedEffect
         currentBitmap = HarmoniaMediaScanner.loadAlbumArt(context, t)
+        currentAudioSpecs = HarmoniaMediaScanner.loadAudioSpecs(context, t)
         currentWaveform = HarmoniaMediaScanner.getCachedWaveform(context, t.id)
         if (currentWaveform == null) currentWaveform = HarmoniaMediaScanner.extractRealWaveform(context, t)
         if (t.durationMs > 0) durationMs = t.durationMs
     }
 
     LaunchedEffect(lang, themeMode, accentIndex, onboardingDone, playerStyle, buttonStyle, seekbarStyle, blurMode, animPreset, visMode, outputProfile, trackSort, hapticLevel, blurIntensity, grainIntensity, beatGradientEnabled, warmBassEnabled, stereoBalanceEnabled, topBalance, bottomBalance) {
-        prefs.edit().putString("lang", lang.code).putString("theme", themeMode.id).putInt("accent_idx", accentIndex).putBoolean("onboarding_done_v76", onboardingDone).putString("player_style", playerStyle.id).putString("btn_style", buttonStyle.id).putString("seek_style", seekbarStyle.id).putString("blur_mode", blurMode.id).putString("anim_preset", animPreset.id).putString("vis_mode", visMode.id).putString("output_profile", outputProfile.id).putString("track_sort", trackSort.id).putInt("haptic_level", hapticLevel).putString("haptic_style", hapticStyle.id).putFloat("blur_dp", blurIntensity).putFloat("grain_lvl", grainIntensity).putBoolean("beat_gradient", beatGradientEnabled).putBoolean("warm_bass", warmBassEnabled).putBoolean("stereo_bal_on", stereoBalanceEnabled).putFloat("top_bal", topBalance).putFloat("bot_bal", bottomBalance).apply()
+        prefs.edit().putString("lang", lang.code).putString("theme", themeMode.id).putInt("accent_idx", accentIndex).putBoolean("onboarding_done_v76", onboardingDone).putString("player_style", playerStyle.id).putString("btn_style", buttonStyle.id).putString("seek_style", seekbarStyle.id).putString("blur_mode", blurMode.id).putString("anim_preset", animPreset.id).putString("vis_mode", visMode.id).putString("output_profile", outputProfile.id).putString("track_sort", trackSort.id).putInt("haptic_level", hapticLevel).putString("haptic_style", hapticStyle.id).putFloat("blur_dp", blurIntensity).putFloat("grain_lvl", grainIntensity).putBoolean("beat_gradient", beatGradientEnabled).putInt("min_dur_sec", minDurationSec).putBoolean("show_q_badge", showQualityBadge).putBoolean("keep_screen_on", keepScreenOn).putFloat("card_corner_dp", cardCornerDp).putFloat("art_corner_dp", artCornerDp).putBoolean("oled_dim_covers", oledDimCovers).putBoolean("warm_bass", warmBassEnabled).putBoolean("stereo_bal_on", stereoBalanceEnabled).putFloat("top_bal", topBalance).putFloat("bot_bal", bottomBalance).apply()
     }
 
     fun playTrack(track: AudioTrack, autoPlay: Boolean = true) {
@@ -577,9 +585,10 @@ fun HarmoniaRootApp() {
     val smoothBass by animateFloatAsState(if (activeBeat) bassEnergy else 0.06f, tween(950), label = "sb_bass")
     val smoothMid by animateFloatAsState(if (activeBeat) midEnergy else 0.04f, tween(1100), label = "sb_mid")
     val smoothHigh by animateFloatAsState(if (activeBeat) highEnergy else 0.04f, tween(1200), label = "sb_high")
-    val filteredAllTracks = remember(tracksSnapshot, searchQuery, trackSort) {
+    val filteredAllTracks = remember(tracksSnapshot, searchQuery, trackSort, minDurationSec) {
         val q = searchQuery.trim().lowercase()
-        val base = if (q.isEmpty()) tracksSnapshot else tracksSnapshot.filter { it.title.lowercase().contains(q) || it.artist.lowercase().contains(q) }
+        val minMs = minDurationSec * 1000L
+        val base = tracksSnapshot.filter { it.durationMs >= minMs && (q.isEmpty() || it.title.lowercase().contains(q) || it.artist.lowercase().contains(q)) }
         when (trackSort) {
             TrackSort.RECENT -> base.sortedByDescending { it.dateAddedSec }
             TrackSort.AZ -> base.sortedBy { it.title.lowercase() }
@@ -624,7 +633,7 @@ fun HarmoniaRootApp() {
                                 label = "nav_morph"
                             ) { navIdx ->
                                 when (navIdx) {
-                                    0, 1 -> TracksScreen(if (navIdx == 1) filteredFavTracks else filteredAllTracks, currentTrack, isPlaying, favoriteIds, navIdx == 1, trackSort, showSearch, searchQuery, if (navIdx == 1) favsListState else tracksListState, lang, accent, grainIntensity, motionProfile, hazeState = hazeState, onSortChange = { trackSort = it; HarmoniaHaptics.tick(context, hapticLevel) }, onToggleSearch = { showSearch = !showSearch; if (!showSearch) searchQuery = "" }, onSearchChange = { searchQuery = it }, onRescan = { scope.launch { val found = HarmoniaMediaScanner.scanTracksAsync(context); tracks.clear(); tracks.addAll(found); HarmoniaHaptics.softSwell(context, hapticLevel) } }, onTrackClick = { playTrack(it, true) }, onToggleFavorite = { toggleFavorite(it) })
+                                    0, 1 -> TracksScreen(if (navIdx == 1) filteredFavTracks else filteredAllTracks, currentTrack, isPlaying, favoriteIds, navIdx == 1, trackSort, showSearch, searchQuery, if (navIdx == 1) favsListState else tracksListState, lang, accent, grainIntensity, motionProfile, hazeState = hazeState, onSortChange = { trackSort = it; HarmoniaHaptics.tick(context, hapticLevel) }, onToggleSearch = { showSearch = !showSearch; if (!showSearch) searchQuery = "" }, onSearchChange = { searchQuery = it }, onRescan = { scope.launch { val found = HarmoniaMediaScanner.scanTracksAsync(context); tracks.clear(); tracks.addAll(found); HarmoniaHaptics.softSwell(context, hapticLevel) } }, onTrackClick = { playTrack(it, true) }, onToggleFavorite = { toggleFavorite(it) }, cardCornerDp = cardCornerDp, artCornerDp = artCornerDp, showQualityBadge = showQualityBadge, oledDimCovers = oledDimCovers && isDarkTheme)
                                     2 -> SettingsScreen(
                                         settingsSubpage, { settingsSubpage = it; HarmoniaHaptics.tick(context, hapticLevel) },
                                         lang, themeMode, accentIndex, dynamicSwatches, playerStyle, buttonStyle, seekbarStyle, blurMode,
@@ -649,7 +658,24 @@ fun HarmoniaRootApp() {
                                         isPlaying = isPlaying,
                                         resolvedAccent = accent,
                                         hapticStyle = hapticStyle,
-                                        onHapticStyleChange = { hapticStyle = it; HarmoniaHaptics.byStyle(context, hapticLevel, it) }
+                                        onHapticStyleChange = { hapticStyle = it; HarmoniaHaptics.byStyle(context, hapticLevel, it) },
+                                        totalTracksCount = tracksSnapshot.size,
+                                        losslessCount = tracksSnapshot.count { it.qualityLabel == "LOSSLESS" },
+                                        favCount = favoriteIds.size,
+                                        totalDurationHours = tracksSnapshot.sumOf { it.durationMs } / 3_600_000f,
+                                        minDurationSec = minDurationSec,
+                                        onMinDurationChange = { minDurationSec = it },
+                                        showQualityBadge = showQualityBadge,
+                                        onShowQualityBadgeChange = { showQualityBadge = it },
+                                        keepScreenOn = keepScreenOn,
+                                        onKeepScreenOnChange = { keepScreenOn = it },
+                                        cardCornerDp = cardCornerDp,
+                                        onCardCornerChange = { cardCornerDp = it },
+                                        artCornerDp = artCornerDp,
+                                        onArtCornerChange = { artCornerDp = it },
+                                        oledDimCovers = oledDimCovers,
+                                        onOledDimCoversChange = { oledDimCovers = it },
+                                        onClearCaches = { HarmoniaMediaScanner.clearCaches(context); currentWaveform = null }
                                     )
                                     else -> InfoScreen(
                                         lang = lang,
@@ -670,19 +696,16 @@ fun HarmoniaRootApp() {
                             Box(
                                 modifier = Modifier
                                     .matchParentSize()
-                                    .then(
-                                        if (motionProfile.effectiveBlurDp > 0.1f) {
-                                            Modifier.hazeChild(
-                                                state = hazeState,
-                                                style = HazeStyle(
-                                                    tint = colors.background.copy(alpha = motionProfile.glassAlpha.coerceIn(0.46f, 0.82f)),
-                                                    blurRadius = motionProfile.effectiveBlurDp.coerceAtLeast(18f).dp,
-                                                    noiseFactor = motionProfile.hazeNoiseFactor
-                                                )
+                                    .background(
+                                        Brush.verticalGradient(
+                                            colorStops = arrayOf(
+                                                0.0f to colors.background.copy(alpha = 0.96f),
+                                                0.68f to colors.background.copy(alpha = 0.86f),
+                                                1.0f to Color.Transparent
                                             )
-                                        } else Modifier.background(colors.background.copy(0.90f))
+                                        )
                                     )
-                                    .matteGrainOverlay((grainIntensity * 0.78f).coerceAtLeast(0.32f), colors.surfaceVariant)
+                                    .matteGrainOverlay((grainIntensity * 0.55f).coerceAtLeast(0.24f), colors.surfaceVariant)
                             )
                             Box(modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(bottom = 10.dp)) {
                             Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -739,7 +762,10 @@ fun HarmoniaRootApp() {
                                         { delta -> scope.launch { sheetProgress.snapTo((sheetProgress.value - delta).coerceIn(0f, 1f)) } },
                                         { if (sheetProgress.value < 0.72f) closeFullPlayer() else openFullPlayer() },
                                         onSoftHaptic = { HarmoniaHaptics.softSwell(context, hapticLevel) },
-                                        onPlayHaptic = { HarmoniaHaptics.softThud(context, hapticLevel) }
+                                        onPlayHaptic = { HarmoniaHaptics.softThud(context, hapticLevel) },
+                                        audioSpecs = currentAudioSpecs,
+                                        keepScreenOn = keepScreenOn,
+                                        oledDimCovers = oledDimCovers && isDarkTheme
                                     )
                                 }
                             }

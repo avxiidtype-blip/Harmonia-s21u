@@ -228,7 +228,11 @@ fun TracksScreen(
     onSearchChange: (String) -> Unit,
     onRescan: () -> Unit,
     onTrackClick: (AudioTrack) -> Unit,
-    onToggleFavorite: (AudioTrack) -> Unit
+    onToggleFavorite: (AudioTrack) -> Unit,
+    cardCornerDp: Float = 24f,
+    artCornerDp: Float = 16f,
+    showQualityBadge: Boolean = true,
+    oledDimCovers: Boolean = false
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -259,11 +263,13 @@ fun TracksScreen(
                 }
                 Box(
                     modifier = Modifier
+                        .height(42.dp)
                         .graphicsLayer { alpha = (1f - safeExpand * 2.2f).coerceIn(0f, 1f) }
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.88f))
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { sortMenuOpen = true }
-                        .padding(horizontal = 12.dp, vertical = 9.dp)
+                        .padding(horizontal = 14.dp),
+                    contentAlignment = Alignment.Center
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.Sort, null, tint = accent, modifier = Modifier.size(18.dp))
@@ -340,18 +346,18 @@ fun TracksScreen(
 
                         Surface(
                             onClick = { onTrackClick(track) },
-                            shape = RoundedCornerShape(24.dp),
+                            shape = RoundedCornerShape(cardCornerDp.dp),
                             color = if (isSelected) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.90f) else MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .then(if (isSelected) Modifier.border(1.dp, accent.copy(0.35f), RoundedCornerShape(24.dp)) else Modifier)
+                                .then(if (isSelected) Modifier.border(1.dp, accent.copy(0.35f), RoundedCornerShape(cardCornerDp.dp)) else Modifier)
                                 .animateItemPlacement(spring(dampingRatio = 0.84f, stiffness = 360f))
                         ) {
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                TrackCoverArt(track, rowBmp, 52, 16, accent = accent)
+                                Box { TrackCoverArt(track, rowBmp, 52, artCornerDp.toInt(), accent = accent); if (oledDimCovers && rowBmp != null) Box(Modifier.matchParentSize().clip(RoundedCornerShape(artCornerDp.toInt().dp)).background(Color.Black.copy(alpha = 0.28f))) }
                                 Spacer(Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -378,14 +384,16 @@ fun TracksScreen(
                                 }
                                 Spacer(Modifier.width(10.dp))
                                 Column(horizontalAlignment = Alignment.End) {
-                                    Surface(shape = CircleShape, color = if (track.qualityLabel == "LOSSLESS") accent.copy(0.22f) else MaterialTheme.colorScheme.surfaceVariant) {
-                                        Text(
-                                            "${track.extension} · ${track.qualityLabel}",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = if (track.qualityLabel == "LOSSLESS") accent else MaterialTheme.colorScheme.onSurfaceVariant,
-                                            maxLines = 1,
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                        )
+                                    if (showQualityBadge) {
+                                        Surface(shape = CircleShape, color = if (track.qualityLabel == "LOSSLESS") accent.copy(0.22f) else MaterialTheme.colorScheme.surfaceVariant) {
+                                            Text(
+                                                "${track.extension} · ${track.qualityLabel}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = if (track.qualityLabel == "LOSSLESS") accent else MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                            )
+                                        }
                                     }
                                     Spacer(Modifier.height(2.dp))
                                     Box(

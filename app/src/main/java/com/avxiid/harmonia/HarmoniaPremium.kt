@@ -160,54 +160,27 @@ fun AvxHarmoniaWordmark(
     prefixColor: Color = mainColor.copy(alpha = 0.72f),
     mainSize: TextUnit = 18.sp,
     prefixSize: TextUnit = (mainSize.value * 0.62f).sp,
-    brush: Brush? = null
+    brush: Brush? = null,
+    prefixFirst: Boolean = true
 ) {
+    val prefixStyle = if (brush != null) {
+        TextStyle(brush = brush, fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic, fontWeight = FontWeight.Light, fontSize = prefixSize, letterSpacing = 1.6.sp)
+    } else {
+        TextStyle(color = prefixColor, fontFamily = FontFamily.Serif, fontStyle = FontStyle.Italic, fontWeight = FontWeight.Light, fontSize = prefixSize, letterSpacing = 1.6.sp)
+    }
+    val mainStyle = if (brush != null) {
+        TextStyle(brush = brush, fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Black, fontSize = mainSize, letterSpacing = (-0.5).sp)
+    } else {
+        TextStyle(color = mainColor, fontFamily = FontFamily.SansSerif, fontWeight = FontWeight.Black, fontSize = mainSize, letterSpacing = (-0.5).sp)
+    }
     Row(modifier = modifier, verticalAlignment = Alignment.Bottom) {
-        Text(
-            text = prefix,
-            maxLines = 1,
-            style = if (brush != null) {
-                TextStyle(
-                    brush = brush,
-                    fontFamily = FontFamily.Serif,
-                    fontStyle = FontStyle.Italic,
-                    fontWeight = FontWeight.Light,
-                    fontSize = prefixSize,
-                    letterSpacing = 1.6.sp
-                )
-            } else {
-                TextStyle(
-                    color = prefixColor,
-                    fontFamily = FontFamily.Serif,
-                    fontStyle = FontStyle.Italic,
-                    fontWeight = FontWeight.Light,
-                    fontSize = prefixSize,
-                    letterSpacing = 1.6.sp
-                )
-            },
-            modifier = Modifier.padding(end = 5.dp, bottom = 1.dp)
-        )
-        Text(
-            text = mainText,
-            maxLines = 1,
-            style = if (brush != null) {
-                TextStyle(
-                    brush = brush,
-                    fontFamily = FontFamily.SansSerif,
-                    fontWeight = FontWeight.Black,
-                    fontSize = mainSize,
-                    letterSpacing = (-0.5).sp
-                )
-            } else {
-                TextStyle(
-                    color = mainColor,
-                    fontFamily = FontFamily.SansSerif,
-                    fontWeight = FontWeight.Black,
-                    fontSize = mainSize,
-                    letterSpacing = (-0.5).sp
-                )
-            }
-        )
+        if (prefixFirst) {
+            Text(text = prefix, maxLines = 1, style = prefixStyle, modifier = Modifier.padding(end = 5.dp, bottom = 1.dp))
+            Text(text = mainText, maxLines = 1, style = mainStyle)
+        } else {
+            Text(text = mainText, maxLines = 1, style = mainStyle)
+            Text(text = prefix, maxLines = 1, style = prefixStyle, modifier = Modifier.padding(start = 7.dp, bottom = 3.dp))
+        }
     }
 }
 

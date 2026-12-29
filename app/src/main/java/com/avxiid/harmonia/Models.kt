@@ -104,7 +104,10 @@ enum class SettingsSubpage {
     DEVICE_OUTPUT,
     APPEARANCE,
     ANIMATIONS,
-    WIDGET
+    WIDGET,
+    LIBRARY,
+    CUSTOMIZE,
+    LAB
 }
 
 enum class HarmoniaEnginePreset(val id: String, val labelRu: String, val labelUk: String, val labelEn: String) {

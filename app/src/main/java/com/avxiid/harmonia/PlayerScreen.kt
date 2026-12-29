@@ -56,6 +56,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -90,6 +91,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -177,9 +179,17 @@ fun FullPlayerScreen(
     onDragFraction: (Float) -> Unit,
     onDragEnd: () -> Unit,
     onSoftHaptic: () -> Unit = {},
-    onPlayHaptic: () -> Unit = onSoftHaptic
+    onPlayHaptic: () -> Unit = onSoftHaptic,
+    audioSpecs: String? = null,
+    keepScreenOn: Boolean = false,
+    oledDimCovers: Boolean = false
 ) {
     val scope = rememberCoroutineScope()
+    val hostView = LocalView.current
+    DisposableEffect(keepScreenOn) {
+        if (keepScreenOn) hostView.keepScreenOn = true
+        onDispose { if (keepScreenOn) hostView.keepScreenOn = false }
+    }
     var realHeightPx by remember { mutableFloatStateOf(2000f) }
     var realWidthPx by remember { mutableFloatStateOf(1080f) }
     var rootTopLeftX by remember { mutableFloatStateOf(0f) }
@@ -257,14 +267,34 @@ fun FullPlayerScreen(
                 .fillMaxSize()
                 .matteGrainOverlay(grainIntensity.coerceAtLeast(0.62f), MaterialTheme.colorScheme.surfaceVariant)
         ) {
+            if (playerStyle == PlayerStyle.FULL_BLEED && bitmap != null) {
+                Image(
+                    bitmap = bitmap.asImageBitmap(),
+                    contentDescription = null,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            scaleX = 1.18f
+                            scaleY = 1.18f
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                                renderEffect = RenderEffect.createBlurEffect(62f, 62f, Shader.TileMode.CLAMP).asComposeRenderEffect()
+                            }
+                        }
+                )
+                Box(modifier = Modifier.fillMaxSize().background(baseBg.copy(alpha = 0.56f)))
+            }
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val w = size.width; val h = size.height
-                drawRect(baseBg)
+                if (!(playerStyle == PlayerStyle.FULL_BLEED && bitmap != null)) {
+                    drawRect(baseBg)
+                }
+                val orbAlpha = if (playerStyle == PlayerStyle.FULL_BLEED && bitmap != null) 0.22f else 0.38f
                 val c1 = Offset(w * (0.28f + 0.16f * cos(bgPhase)), h * (0.20f + 0.08f * sin(bgPhase)))
                 val c2 = Offset(w * (0.76f - 0.15f * sin(bgPhase)), h * (0.70f - 0.10f * cos(bgPhase)))
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(accent.copy(alpha = 0.38f * bgIntensity), Color.Transparent),
+                        colors = listOf(accent.copy(alpha = orbAlpha * bgIntensity), Color.Transparent),
                         center = c1,
                         radius = w * 0.95f
                     ),
@@ -273,7 +303,7 @@ fun FullPlayerScreen(
                 )
                 drawCircle(
                     brush = Brush.radialGradient(
-                        colors = listOf(accent.copy(alpha = 0.26f * bgIntensity), Color.Transparent),
+                        colors = listOf(accent.copy(alpha = orbAlpha * 0.72f * bgIntensity), Color.Transparent),
                         center = c2,
                         radius = w * 0.88f
                     ),
@@ -291,7 +321,7 @@ fun FullPlayerScreen(
                         val rightName = if (outputProfile == OutputProfile.S21U_SPEAKERS) "Speakers" else outputProfile.label
                         Text("$friendlyDevice × $rightName", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         Spacer(Modifier.width(10.dp))
-                        Text("${track.extension} · ${track.qualityLabel}", style = MaterialTheme.typography.labelMedium, color = accent, maxLines = 1, softWrap = false)
+                        Text(if (!audioSpecs.isNullOrBlank()) "${track.extension} · $audioSpecs" else "${track.extension} · ${track.qualityLabel}", style = MaterialTheme.typography.labelMedium, color = accent, maxLines = 1, softWrap = false)
                     }
                 }
 
@@ -306,7 +336,7 @@ fun FullPlayerScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     AnimatedContent(targetState = Pair(track.id, bitmap), transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(180)) }, label = "cover_swap") { (_, bmp) ->
-                        if (bmp != null) Image(bmp.asImageBitmap(), track.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().graphicsLayer { if (playerStyle == PlayerStyle.VINYL && isPlaying) rotationZ = vinylAngle })
+                        if (bmp != null) Box(Modifier.fillMaxSize()) { Image(bmp.asImageBitmap(), track.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().graphicsLayer { if (playerStyle == PlayerStyle.VINYL && isPlaying) rotationZ = vinylAngle }); if (oledDimCovers) Box(Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.28f))) }
                         else if (visMode == VisualizerMode.OFF || playerStyle == PlayerStyle.VINYL) Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Canvas(modifier = Modifier.size(96.dp).graphicsLayer { if (playerStyle == PlayerStyle.VINYL && isPlaying) rotationZ = vinylAngle }) { val gap = size.width * 0.14f; val bw = (size.width - gap * 3) / 4f; val hs = floatArrayOf(0.42f, 0.96f, 0.68f, 0.36f); for (i in 0 until 4) { val h = size.height * hs[i]; drawRoundRect(accent.copy(alpha = 0.86f), Offset(i * (bw + gap), (size.height - h) / 2f), Size(bw, h), CornerRadius(bw / 2f, bw / 2f)) } } }
                     }
 
@@ -335,7 +365,7 @@ fun FullPlayerScreen(
                             val _vt = visTick
                             when (visMode) {
                                 VisualizerMode.SPECTRUM -> { val count = 12; val step = size.width / count; for (i in 0 until count) { val v = smoothBars[i]; val bh = size.height * 0.44f * v; drawRoundRect(Color.White.copy(0.82f), Offset(i * step + step * 0.22f, size.height * 0.48f - bh / 2f), Size(step * 0.56f, bh), CornerRadius(12f, 12f)) } }
-                                VisualizerMode.WAVE -> { val p = Path(); for (i in 0..36) { val x = size.width * (i / 36f); val amp = smoothBars[i % 12] * 38f + 6f; val y = size.height * 0.48f + sin(i * 0.45f) * amp; if (i == 0) p.moveTo(x, y) else p.lineTo(x, y) }; drawPath(p, Color.White.copy(0.86f), style = Stroke(5f, cap = StrokeCap.Round)) }
+                                VisualizerMode.WAVE -> { val wp = visTick * 0.14f; val p = Path(); for (i in 0..48) { val t = i / 48f; val x = size.width * t; val env = sin(t * PI).toFloat(); val energy = smoothBars[(t * 11).toInt().coerceIn(0, 11)]; val amp = (14f + energy * 56f) * env; val y = size.height * 0.48f + sin(t * 11f + wp) * amp + sin(t * 6f - wp * 0.6f) * amp * 0.35f; if (i == 0) p.moveTo(x, y) else p.lineTo(x, y) }; drawPath(p, Color.White.copy(0.88f), style = Stroke(5.5f, cap = StrokeCap.Round)) }
                                 VisualizerMode.AURA -> { var sum = 0f; for (v in smoothBars) sum += v; val avg = sum / 12f; drawCircle(Brush.radialGradient(listOf(accent.copy(0.42f + avg * 0.35f), Color.Transparent)), radius = size.minDimension * (0.28f + avg * 0.24f)) }
                                 VisualizerMode.OFF -> Unit
                             }
