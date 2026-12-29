@@ -11,8 +11,20 @@ android {
         applicationId = "com.avxiid.harmonia"
         minSdk = 28
         targetSdk = 35
-        versionCode = 8
-        versionName = "7.3"
+        versionCode = 9
+        versionName = "7.7"
+    }
+
+    signingConfigs {
+        val storePath = System.getenv("RELEASE_STORE_FILE")
+        if (!storePath.isNullOrBlank()) {
+            create("release") {
+                storeFile = file(storePath)
+                storePassword = System.getenv("RELEASE_STORE_PASSWORD")
+                keyAlias = System.getenv("RELEASE_KEY_ALIAS")
+                keyPassword = System.getenv("RELEASE_KEY_PASSWORD")
+            }
+        }
     }
 
     buildTypes {
@@ -22,7 +34,8 @@ android {
         release {
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("debug")
+            val relSign = signingConfigs.findByName("release")
+            signingConfig = relSign ?: signingConfigs.getByName("debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
