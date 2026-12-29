@@ -22,9 +22,11 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -73,7 +75,9 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
@@ -138,6 +142,7 @@ fun FullPlayerScreen(
     playerStyle: PlayerStyle,
     buttonStyle: ButtonStyle,
     seekbarStyle: SeekbarStyle,
+    blurMode: BlurMode,
     visMode: VisualizerMode,
     fftBars: FloatArray,
     friendlyDevice: String,
@@ -169,29 +174,16 @@ fun FullPlayerScreen(
     val density = LocalDensity.current
     val maxHeightPx = with(density) { 820.dp.toPx() }
 
-    val vinylAngle by rememberInfiniteTransition(label = "vinyl").animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(14000, easing = LinearEasing), RepeatMode.Restart),
-        label = "vinyl_rot"
-    )
-    val coverScale by animateFloatAsState(
-        targetValue = if (isPlaying) 1f else 0.94f,
-        animationSpec = spring(dampingRatio = 0.78f, stiffness = 320f),
-        label = "cover_breath"
-    )
+    val vinylAngle by rememberInfiniteTransition(label = "vinyl").animateFloat(0f, 360f, infiniteRepeatable(tween(14000, easing = LinearEasing), RepeatMode.Restart), label = "vinyl_rot")
+    val coverScale by animateFloatAsState(if (isPlaying) 1f else 0.94f, spring(0.78f, 320f), label = "cover_breath")
 
-    // Soft blur pulse ONLY on cover when track switches
     val trackSwitchBlur = remember { Animatable(0f) }
     LaunchedEffect(track.id) {
         trackSwitchBlur.snapTo(1f)
         trackSwitchBlur.animateTo(0f, tween(340, easing = FastOutSlowInEasing))
     }
 
-    // Isolated Play/Pause glass impulse (never triggered by Next/Prev!)
     val pauseImpulse = remember { Animatable(0f) }
-
-    // Isolated Favorite liquid wave (smooth fade on both ends, never leaks to TracksScreen!)
     val liquidWave = remember { Animatable(0f) }
     var liquidActive by remember { mutableStateOf(false) }
     var liquidRemoving by remember { mutableStateOf(false) }
@@ -203,35 +195,41 @@ fun FullPlayerScreen(
         } else null
     }
 
-    val collapseBlur = (1f - sheetProgress).coerceIn(0f, 1f)
+    // Seamless morph directly into the Mini-Player anchor instead of flying off-screen!
+    val collapse = (1f - sheetProgress).coerceIn(0f, 1f)
+    val morphCornerDp = (collapse * 34f).dp
 
     Box(
         modifier = Modifier
             .fillMaxSize()
             .graphicsLayer {
-                translationY = collapseBlur * maxHeightPx * 0.24f
+                // Anchor morph directly at the mini-player slot
+                transformOrigin = TransformOrigin(0.5f, 0.88f)
                 val imp = pauseImpulse.value
-                val baseScale = (1f - collapseBlur * 0.05f) * (1f - imp * 0.015f)
-                scaleX = baseScale
-                scaleY = baseScale
-                alpha = (sheetProgress * 1.15f).coerceIn(0f, 1f)
+                val morphScale = (0.80f + sheetProgress * 0.20f) * (1f - imp * 0.015f)
+                scaleX = (0.90f + sheetProgress * 0.10f) * (1f - imp * 0.015f)
+                scaleY = morphScale
+                translationY = collapse * maxHeightPx * 0.045f
+                alpha = ((sheetProgress - 0.08f) / 0.92f).coerceIn(0f, 1f)
+                shape = RoundedCornerShape(morphCornerDp)
+                clip = collapse > 0.01f
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && liquidActive && agslShader != null && size.width > 0f && size.height > 0f) {
                     agslShader.setFloatUniform("resolution", size.width, size.height)
                     agslShader.setFloatUniform("center", 0.84f, 0.56f)
                     agslShader.setFloatUniform("progress", liquidWave.value)
-                    agslShader.setFloatUniform("strength", (if (liquidRemoving) 0.52f else 0.78f) * (blurIntensity / 22f).coerceIn(0.4f, 1.25f))
+                    agslShader.setFloatUniform("strength", (if (liquidRemoving) 0.52f else 0.78f) * (blurIntensity / 22f) * blurMode.mult)
                     agslShader.setFloatUniform("radiusScale", 0.58f)
                     renderEffect = RenderEffect.createRuntimeShaderEffect(agslShader, "content").asComposeRenderEffect()
                 } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    val b = (collapseBlur * 18f * (blurIntensity / 22f).coerceIn(0.4f, 1.3f)) + (imp * 5.8f * (blurIntensity / 22f))
-                    renderEffect = if (b > 0.4f) RenderEffect.createBlurEffect(b, b, Shader.TileMode.CLAMP).asComposeRenderEffect() else null
+                    val b = (collapse * 16f + imp * 5.8f) * (blurIntensity / 22f) * blurMode.mult
+                    renderEffect = if (b > 0.35f) RenderEffect.createBlurEffect(b, b, Shader.TileMode.CLAMP).asComposeRenderEffect() else null
                 }
             }
             .background(MaterialTheme.colorScheme.background)
             .pointerInput(Unit) {
                 detectVerticalDragGestures(
-                    onVerticalDrag = { _, dragAmount -> onDragFraction(dragAmount / maxHeightPx) },
+                    onVerticalDrag = { _, d -> onDragFraction(d / maxHeightPx) },
                     onDragEnd = { onDragEnd() },
                     onDragCancel = { onDragEnd() }
                 )
@@ -239,16 +237,13 @@ fun FullPlayerScreen(
     ) {
         Column(modifier = Modifier.fillMaxSize().statusBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
             Column(modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Box(
-                    modifier = Modifier.padding(top = 8.dp, bottom = 8.dp).width(46.dp).height(5.dp).clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f)).clickable { onCollapse() }
-                )
+                Box(modifier = Modifier.padding(top = 8.dp, bottom = 8.dp).width(46.dp).height(5.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(0.4f)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onCollapse() })
 
                 Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
                     Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 9.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         val rightName = if (outputProfile == OutputProfile.S21U_SPEAKERS) "Speakers" else outputProfile.label
                         Text("$friendlyDevice × $rightName", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
-                        Text("${track.extension} ·${track.qualityLabel}", style = MaterialTheme.typography.labelMedium, color = accent)
+                        Text("${track.extension} · ${track.qualityLabel}", style = MaterialTheme.typography.labelMedium, color = accent)
                     }
                 }
 
@@ -267,78 +262,48 @@ fun FullPlayerScreen(
                         .clip(if (playerStyle == PlayerStyle.VINYL) CircleShape else RoundedCornerShape(30.dp))
                         .graphicsLayer {
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                                val tb = trackSwitchBlur.value * 14f
+                                val tb = trackSwitchBlur.value * 14f * blurMode.mult
                                 renderEffect = if (tb > 0.35f) RenderEffect.createBlurEffect(tb, tb, Shader.TileMode.CLAMP).asComposeRenderEffect() else null
                             }
                         }
                         .background(Brush.linearGradient(listOf(Color(track.gradientColors.first), Color(track.gradientColors.second)))),
                     contentAlignment = Alignment.Center
                 ) {
-                    AnimatedContent(
-                        targetState = Pair(track.id, bitmap),
-                        transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(180)) },
-                        label = "cover_swap"
-                    ) { (_, bmp) ->
+                    AnimatedContent(targetState = Pair(track.id, bitmap), transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(180)) }, label = "cover_swap") { (_, bmp) ->
                         if (bmp != null) {
-                            Image(
-                                bitmap = bmp.asImageBitmap(),
-                                contentDescription = track.title,
-                                contentScale = ContentScale.Crop,
-                                modifier = Modifier.fillMaxSize().graphicsLayer {
-                                    if (playerStyle == PlayerStyle.VINYL && isPlaying) rotationZ = vinylAngle
-                                }
-                            )
+                            Image(bmp.asImageBitmap(), track.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().graphicsLayer { if (playerStyle == PlayerStyle.VINYL && isPlaying) rotationZ = vinylAngle })
                         } else {
                             Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = track.initials,
-                                    color = Color.White,
-                                    fontWeight = FontWeight.Black,
-                                    fontSize = 62.sp,
-                                    modifier = Modifier.graphicsLayer {
-                                        if (playerStyle == PlayerStyle.VINYL && isPlaying) rotationZ = vinylAngle
-                                    }
-                                )
+                                Text(track.initials, color = Color.White, fontWeight = FontWeight.Black, fontSize = 62.sp, modifier = Modifier.graphicsLayer { if (playerStyle == PlayerStyle.VINYL && isPlaying) rotationZ = vinylAngle })
                             }
                         }
                     }
 
-                    // Lightweight 12-bar Visualizer overlay (only drawn when user turns it on!)
                     if (visMode != VisualizerMode.OFF) {
                         Canvas(modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 20.dp)) {
                             when (visMode) {
                                 VisualizerMode.SPECTRUM -> {
-                                    val count = 12
-                                    val step = size.width / count
+                                    val count = 12; val step = size.width / count
                                     for (i in 0 until count) {
-                                        val srcIdx = (i * fftBars.size) / count
-                                        val v = if (isPlaying && fftBars.isNotEmpty()) fftBars[srcIdx].coerceAtLeast(0.08f) else 0.08f
+                                        val src = (i * fftBars.size) / count
+                                        val v = if (isPlaying && fftBars.isNotEmpty()) fftBars[src].coerceAtLeast(0.08f) else 0.08f
                                         val bh = size.height * 0.42f * v
-                                        drawRoundRect(
-                                            color = Color.White.copy(alpha = 0.78f),
-                                            topLeft = Offset(i * step + step * 0.22f, size.height * 0.52f - bh / 2f),
-                                            size = Size(step * 0.56f, bh),
-                                            cornerRadius = CornerRadius(12f, 12f)
-                                        )
+                                        drawRoundRect(Color.White.copy(0.78f), Offset(i * step + step * 0.22f, size.height * 0.52f - bh / 2f), Size(step * 0.56f, bh), CornerRadius(12f, 12f))
                                     }
                                 }
                                 VisualizerMode.WAVE -> {
-                                    val path = Path()
-                                    val count = 36
-                                    for (i in 0..count) {
-                                        val x = size.width * (i / count.toFloat())
+                                    val p = Path()
+                                    for (i in 0..36) {
+                                        val x = size.width * (i / 36f)
                                         val amp = if (isPlaying && fftBars.isNotEmpty()) (fftBars[i % fftBars.size] * 36f + 10f) else 10f
                                         val y = size.height * 0.5f + sin(i * 0.45f) * amp
-                                        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                                        if (i == 0) p.moveTo(x, y) else p.lineTo(x, y)
                                     }
-                                    drawPath(path, color = Color.White.copy(0.85f), style = Stroke(width = 5f, cap = StrokeCap.Round))
+                                    drawPath(p, Color.White.copy(0.85f), style = Stroke(5f, cap = StrokeCap.Round))
                                 }
                                 VisualizerMode.AURA -> {
                                     val avg = if (isPlaying && fftBars.isNotEmpty()) fftBars.average().toFloat() else 0.1f
-                                    drawCircle(
-                                        brush = Brush.radialGradient(listOf(accent.copy(0.42f + avg * 0.35f), Color.Transparent)),
-                                        radius = size.minDimension * (0.28f + avg * 0.24f)
-                                    )
+                                    drawCircle(Brush.radialGradient(listOf(accent.copy(0.42f + avg * 0.35f), Color.Transparent)), radius = size.minDimension * (0.28f + avg * 0.24f))
                                 }
                                 VisualizerMode.OFF -> Unit
                             }
@@ -367,70 +332,43 @@ fun FullPlayerScreen(
                     }
                     Spacer(Modifier.width(12.dp))
                     val heartScale by animateFloatAsState(if (isFavorite) 1.1f else 1f, spring(0.6f, 360f), label = "heart_scale")
-                    Surface(
-                        onClick = {
-                            val adding = !isFavorite
-                            onToggleFavorite()
-                            scope.launch {
-                                liquidRemoving = !adding
-                                liquidActive = true
-                                if (adding) {
-                                    liquidWave.snapTo(0f)
-                                    liquidWave.animateTo(1f, tween(820, easing = FastOutSlowInEasing))
-                                } else {
-                                    launch {
-                                        heartExhale.snapTo(1f)
-                                        heartExhale.animateTo(0.76f, tween(240))
-                                        heartExhale.animateTo(1f, spring(0.6f, 260f))
+                    Box(
+                        modifier = Modifier.size(50.dp).scale(heartScale * heartExhale.value).clip(CircleShape)
+                            .background(if (isFavorite) accent.copy(0.24f) else MaterialTheme.colorScheme.surfaceVariant)
+                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                                val adding = !isFavorite
+                                onToggleFavorite()
+                                scope.launch {
+                                    liquidRemoving = !adding; liquidActive = true
+                                    if (adding) { liquidWave.snapTo(0f); liquidWave.animateTo(1f, tween(820, easing = FastOutSlowInEasing)) }
+                                    else {
+                                        launch { heartExhale.snapTo(1f); heartExhale.animateTo(0.76f, tween(240)); heartExhale.animateTo(1f, spring(0.6f, 260f)) }
+                                        liquidWave.snapTo(1f); liquidWave.animateTo(0f, tween(1250, easing = FastOutSlowInEasing))
                                     }
-                                    liquidWave.snapTo(1f)
-                                    liquidWave.animateTo(0f, tween(1250, easing = FastOutSlowInEasing))
+                                    liquidActive = false; liquidWave.snapTo(0f)
                                 }
-                                liquidActive = false
-                                liquidWave.snapTo(0f)
-                            }
-                        },
-                        shape = CircleShape,
-                        color = if (isFavorite) accent.copy(0.24f) else MaterialTheme.colorScheme.surfaceVariant,
-                        modifier = Modifier.size(50.dp).scale(heartScale * heartExhale.value)
+                            },
+                        contentAlignment = Alignment.Center
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, null, tint = if (isFavorite) accent else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(24.dp))
-                        }
+                        Icon(if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, null, tint = if (isFavorite) accent else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(24.dp))
                     }
                 }
 
                 Spacer(Modifier.height(8.dp))
-
                 HarmoniaPrecisionSeekbar(positionProvider, durationMs, waveform, seekbarStyle, isPlaying, accent, onSeekTo)
-
                 Spacer(Modifier.height(10.dp))
 
                 TransportControls(
-                    isPlaying = isPlaying,
-                    shuffleEnabled = shuffleEnabled,
-                    repeatEnabled = repeatEnabled,
-                    buttonStyle = buttonStyle,
-                    accent = accent,
-                    onTogglePlay = {
-                        onTogglePlay()
-                        scope.launch {
-                            pauseImpulse.snapTo(1f)
-                            pauseImpulse.animateTo(0f, tween(300, easing = FastOutSlowInEasing))
-                        }
-                    },
-                    onNext = onNext,
-                    onPrev = onPrev,
-                    onToggleShuffle = onToggleShuffle,
-                    onToggleRepeat = onToggleRepeat
+                    isPlaying, shuffleEnabled, repeatEnabled, buttonStyle, accent,
+                    onTogglePlay = { onTogglePlay(); scope.launch { pauseImpulse.snapTo(1f); pauseImpulse.animateTo(0f, tween(300, easing = FastOutSlowInEasing)) } },
+                    onNext, onPrev, onToggleShuffle, onToggleRepeat
                 )
 
                 Spacer(Modifier.height(14.dp))
-
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     QuickSpecCard(Modifier.weight(1f), "ENGINE", if (outputProfile.isBeta) "${outputProfile.label}*" else "Harmonia") { onQuickOpenSettings(SettingsSubpage.DEVICE_OUTPUT) }
                     QuickSpecCard(Modifier.weight(1f), "EQ", if (dspActive && warmBassEnabled) "Warm ON" else "Custom") { onQuickOpenSettings(SettingsSubpage.AUDIO_EQ) }
-                    QuickSpecCard(Modifier.weight(1f), "DEVICE", "S21 Ultra") { onQuickOpenSettings(SettingsSubpage.DEVICE_OUTPUT) }
+                    QuickSpecCard(Modifier.weight(1f), "DEVICE", if (isRealGalaxyS21Ultra()) "S21 Ultra" else friendlyDevice.take(10)) { onQuickOpenSettings(SettingsSubpage.DEVICE_OUTPUT) }
                 }
             }
 
@@ -483,31 +421,21 @@ private fun HarmoniaPrecisionSeekbar(
         Box(
             modifier = Modifier.fillMaxWidth().height((44 + zoom * 14).dp).pointerInput(safeDur) {
                 detectHorizontalDragGestures(
-                    onDragStart = {
-                        val p = (latestPos.toFloat() / safeDur).coerceIn(0f, 1f)
-                        dragStartProg = p; dragProgress = p; dragAccumX = 0f; isDragging = true
-                    },
-                    onHorizontalDrag = { _, dragAmount ->
-                        dragAccumX += dragAmount
-                        val sensitivity = if (style == SeekbarStyle.WAVEFORM) 1.6f else 1.0f
-                        dragProgress = (dragStartProg + (dragAccumX / size.width.coerceAtLeast(1)) / sensitivity).coerceIn(0f, 1f)
-                    },
+                    onDragStart = { val p = (latestPos.toFloat() / safeDur).coerceIn(0f, 1f); dragStartProg = p; dragProgress = p; dragAccumX = 0f; isDragging = true },
+                    onHorizontalDrag = { _, d -> dragAccumX += d; dragProgress = (dragStartProg + (dragAccumX / size.width.coerceAtLeast(1)) / (if (style == SeekbarStyle.WAVEFORM) 1.6f else 1f)).coerceIn(0f, 1f) },
                     onDragEnd = { onSeekTo((dragProgress * safeDur).toLong()); isDragging = false },
                     onDragCancel = { isDragging = false }
                 )
             }
         ) {
             Canvas(modifier = Modifier.fillMaxSize()) {
-                val midY = size.height / 2f
-                val inactive = accent.copy(0.24f)
+                val midY = size.height / 2f; val inactive = accent.copy(0.24f)
                 when (style) {
                     SeekbarStyle.WAVEFORM -> {
                         val peaks = waveform
                         if (peaks != null && peaks.isNotEmpty()) {
-                            val total = peaks.size
-                            val barSpacing = (size.width / 54f) * (1f + zoom * 0.65f)
-                            val barW = (barSpacing * 0.56f).coerceIn(4f, 11f)
-                            val halfBars = (size.width / barSpacing / 2f).toInt() + 2
+                            val total = peaks.size; val barSpacing = (size.width / 54f) * (1f + zoom * 0.65f)
+                            val barW = (barSpacing * 0.56f).coerceIn(4f, 11f); val halfBars = (size.width / barSpacing / 2f).toInt() + 2
                             val centerFloat = displayProgress * (total - 1)
                             for (offsetIdx in -halfBars..halfBars) {
                                 val barIdx = centerFloat.roundToInt() + offsetIdx
@@ -528,9 +456,23 @@ private fun HarmoniaPrecisionSeekbar(
                         drawRoundRect(accent, Offset(size.width * displayProgress - 5f, midY - h - 8f), Size(10f, h * 2 + 16f), CornerRadius(6f, 6f))
                     }
                     SeekbarStyle.THIN -> {
-                        drawLine(inactive, Offset(0f, midY), Offset(size.width, midY), strokeWidth = 6f, cap = StrokeCap.Round)
-                        drawLine(accent, Offset(0f, midY), Offset(size.width * displayProgress, midY), strokeWidth = 6f, cap = StrokeCap.Round)
-                        drawCircle(accent, radius = 12f + zoom * 6f, center = Offset(size.width * displayProgress, midY))
+                        drawLine(inactive, Offset(0f, midY), Offset(size.width, midY), 6f, StrokeCap.Round)
+                        drawLine(accent, Offset(0f, midY), Offset(size.width * displayProgress, midY), 6f, StrokeCap.Round)
+                        drawCircle(accent, 12f + zoom * 6f, Offset(size.width * displayProgress, midY))
+                    }
+                    SeekbarStyle.BLOCKS -> {
+                        val segs = 28; val gap = 6f; val sw = (size.width - gap * (segs - 1)) / segs; val h = 18f + zoom * 6f
+                        for (i in 0 until segs) {
+                            val active = (i / segs.toFloat()) <= displayProgress
+                            drawRoundRect(if (active) accent else inactive, Offset(i * (sw + gap), midY - h / 2f), Size(sw, h), CornerRadius(4f, 4f))
+                        }
+                    }
+                    SeekbarStyle.DOTTED -> {
+                        val dots = 32; val step = size.width / (dots - 1)
+                        for (i in 0 until dots) {
+                            val active = (i / (dots - 1f)) <= displayProgress
+                            drawCircle(if (active) accent else inactive, if (active) 6.5f + zoom * 2f else 5f, Offset(i * step, midY))
+                        }
                     }
                 }
             }
@@ -543,16 +485,13 @@ private fun HarmoniaPrecisionSeekbar(
 }
 
 private fun DrawScope.drawWavyM3(progress: Float, phase: Float, activeColor: Color, inactiveColor: Color) {
-    val midY = size.height / 2f
-    val splitX = size.width * progress
-    val path = Path()
+    val midY = size.height / 2f; val splitX = size.width * progress; val path = Path()
     for (i in 0..72) {
-        val x = splitX * (i / 72f)
-        val y = midY + sin(x * 0.045f + phase) * 9f
+        val x = splitX * (i / 72f); val y = midY + sin(x * 0.045f + phase) * 9f
         if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
     }
-    drawPath(path, color = activeColor, style = Stroke(width = 8f, cap = StrokeCap.Round))
-    drawLine(inactiveColor, Offset(splitX + 6f, midY), Offset(size.width, midY), strokeWidth = 8f, cap = StrokeCap.Round)
+    drawPath(path, activeColor, style = Stroke(8f, cap = StrokeCap.Round))
+    drawLine(inactiveColor, Offset(splitX + 6f, midY), Offset(size.width, midY), 8f, StrokeCap.Round)
     drawRoundRect(activeColor, Offset(splitX - 4f, midY - 18f), Size(8f, 36f), CornerRadius(6f, 6f))
 }
 
@@ -572,57 +511,50 @@ private fun TransportControls(
     val scope = rememberCoroutineScope()
     val prevStretch = remember { Animatable(1f) }
     val nextStretch = remember { Animatable(1f) }
-    val playShape = if (buttonStyle == ButtonStyle.SOFT) RoundedCornerShape(26.dp) else CircleShape
+    val idlePulse by rememberInfiniteTransition(label = "btn_idle").animateFloat(1f, 1.08f, infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "btn_pulse")
 
-    fun firePrev() {
-        onPrev()
-        scope.launch {
-            prevStretch.animateTo(1.22f, tween(90))
-            prevStretch.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 420f))
-        }
+    val playShape: Shape = when (buttonStyle) {
+        ButtonStyle.SOFT -> RoundedCornerShape(24.dp)
+        ButtonStyle.SQUIRCLE -> RoundedCornerShape(18.dp)
+        else -> CircleShape
     }
+    val playBg = if (buttonStyle == ButtonStyle.OUTLINED || buttonStyle == ButtonStyle.MINIMAL) Color.Transparent else accent
+    val playFg = if (buttonStyle == ButtonStyle.OUTLINED || buttonStyle == ButtonStyle.MINIMAL) accent else MaterialTheme.colorScheme.onPrimary
 
-    fun fireNext() {
-        onNext()
-        scope.launch {
-            nextStretch.animateTo(1.22f, tween(90))
-            nextStretch.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 420f))
-        }
-    }
+    fun firePrev() { onPrev(); scope.launch { prevStretch.animateTo(1.22f, tween(90)); prevStretch.animateTo(1f, spring(0.55f, 420f)) } }
+    fun fireNext() { onNext(); scope.launch { nextStretch.animateTo(1.22f, tween(90)); nextStretch.animateTo(1f, spring(0.55f, 420f)) } }
 
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Surface(onClick = onToggleShuffle, shape = CircleShape, color = if (shuffleEnabled) accent.copy(0.22f) else MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.size(48.dp)) {
-            Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Shuffle, null, tint = if (shuffleEnabled) accent else MaterialTheme.colorScheme.onSurfaceVariant) }
-        }
+        Box(
+            modifier = Modifier.size(48.dp).scale(if (shuffleEnabled) idlePulse else 1f).clip(CircleShape)
+                .background(if (shuffleEnabled) accent.copy(0.22f) else MaterialTheme.colorScheme.surfaceVariant)
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onToggleShuffle() },
+            contentAlignment = Alignment.Center
+        ) { Icon(Icons.Rounded.Shuffle, null, tint = if (shuffleEnabled) accent else MaterialTheme.colorScheme.onSurfaceVariant) }
+
+        val prevMod = Modifier.size(44.dp).graphicsLayer { scaleX = prevStretch.value; scaleY = 1f - (prevStretch.value - 1f) * 0.28f }
+        val nextMod = Modifier.size(44.dp).graphicsLayer { scaleX = nextStretch.value; scaleY = 1f - (nextStretch.value - 1f) * 0.28f }
+        val playBorderMod = if (buttonStyle == ButtonStyle.OUTLINED) Modifier.border(2.5.dp, accent, playShape) else Modifier
 
         if (buttonStyle == ButtonStyle.EXPRESSIVE) {
             Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
                 Row(modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Surface(onClick = { firePrev() }, shape = CircleShape, color = MaterialTheme.colorScheme.surface, modifier = Modifier.size(44.dp).graphicsLayer { scaleX = prevStretch.value; scaleY = 1f - (prevStretch.value - 1f) * 0.28f }) {
-                        Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.SkipPrevious, null, tint = MaterialTheme.colorScheme.onSurface) }
-                    }
-                    Surface(onClick = onTogglePlay, shape = playShape, color = accent, modifier = Modifier.size(64.dp)) {
-                        Box(contentAlignment = Alignment.Center) { Icon(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(34.dp)) }
-                    }
-                    Surface(onClick = { fireNext() }, shape = CircleShape, color = MaterialTheme.colorScheme.surface, modifier = Modifier.size(44.dp).graphicsLayer { scaleX = nextStretch.value; scaleY = 1f - (nextStretch.value - 1f) * 0.28f }) {
-                        Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.SkipNext, null, tint = MaterialTheme.colorScheme.onSurface) }
-                    }
+                    Box(modifier = prevMod.clip(CircleShape).background(MaterialTheme.colorScheme.surface).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { firePrev() }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.SkipPrevious, null, tint = MaterialTheme.colorScheme.onSurface) }
+                    Box(modifier = Modifier.size(64.dp).clip(playShape).background(playBg).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onTogglePlay() }, contentAlignment = Alignment.Center) { Icon(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, tint = playFg, modifier = Modifier.size(34.dp)) }
+                    Box(modifier = nextMod.clip(CircleShape).background(MaterialTheme.colorScheme.surface).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { fireNext() }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.SkipNext, null, tint = MaterialTheme.colorScheme.onSurface) }
                 }
             }
         } else {
-            Surface(onClick = { firePrev() }, shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.size(46.dp).graphicsLayer { scaleX = prevStretch.value; scaleY = 1f - (prevStretch.value - 1f) * 0.28f }) {
-                Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.SkipPrevious, null, tint = MaterialTheme.colorScheme.onSurface) }
-            }
-            Surface(onClick = onTogglePlay, shape = playShape, color = accent, modifier = Modifier.size(66.dp)) {
-                Box(contentAlignment = Alignment.Center) { Icon(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(34.dp)) }
-            }
-            Surface(onClick = { fireNext() }, shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.size(46.dp).graphicsLayer { scaleX = nextStretch.value; scaleY = 1f - (nextStretch.value - 1f) * 0.28f }) {
-                Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.SkipNext, null, tint = MaterialTheme.colorScheme.onSurface) }
-            }
+            Box(modifier = prevMod.clip(playShape).background(if (buttonStyle == ButtonStyle.MINIMAL) Color.Transparent else MaterialTheme.colorScheme.surfaceVariant).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { firePrev() }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.SkipPrevious, null, tint = MaterialTheme.colorScheme.onSurface) }
+            Box(modifier = Modifier.size(66.dp).clip(playShape).then(playBorderMod).background(playBg).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onTogglePlay() }, contentAlignment = Alignment.Center) { Icon(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, tint = playFg, modifier = Modifier.size(34.dp)) }
+            Box(modifier = nextMod.clip(playShape).background(if (buttonStyle == ButtonStyle.MINIMAL) Color.Transparent else MaterialTheme.colorScheme.surfaceVariant).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { fireNext() }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.SkipNext, null, tint = MaterialTheme.colorScheme.onSurface) }
         }
 
-        Surface(onClick = onToggleRepeat, shape = CircleShape, color = if (repeatEnabled) accent.copy(0.22f) else MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.size(48.dp)) {
-            Box(contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Repeat, null, tint = if (repeatEnabled) accent else MaterialTheme.colorScheme.onSurfaceVariant) }
-        }
+        Box(
+            modifier = Modifier.size(48.dp).scale(if (repeatEnabled) idlePulse else 1f).clip(CircleShape)
+                .background(if (repeatEnabled) accent.copy(0.22f) else MaterialTheme.colorScheme.surfaceVariant)
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onToggleRepeat() },
+            contentAlignment = Alignment.Center
+        ) { Icon(Icons.Rounded.Repeat, null, tint = if (repeatEnabled) accent else MaterialTheme.colorScheme.onSurfaceVariant) }
     }
 }
