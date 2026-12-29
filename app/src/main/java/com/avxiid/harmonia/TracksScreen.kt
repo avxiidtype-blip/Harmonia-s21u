@@ -1,6 +1,7 @@
 package com.avxiid.harmonia
 
 import android.graphics.Bitmap
+import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
@@ -9,19 +10,21 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -30,6 +33,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -40,6 +44,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Info
@@ -67,6 +72,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.scale
@@ -74,18 +81,25 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp as lerpDp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 import kotlin.random.Random
 
 @Composable
@@ -110,10 +124,10 @@ fun Modifier.matteGrainOverlay(intensity: Float, tintColor: Color): Modifier {
 }
 
 @Composable
-fun IconButtonCircle(icon: ImageVector, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.size(42.dp)) {
+fun IconButtonCircle(icon: ImageVector, containerColor: Color = MaterialTheme.colorScheme.surfaceVariant, tint: Color = MaterialTheme.colorScheme.onSurface, onClick: () -> Unit) {
+    Surface(onClick = onClick, shape = CircleShape, color = containerColor, modifier = Modifier.size(42.dp)) {
         Box(contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
+            Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
         }
     }
 }
@@ -153,6 +167,7 @@ fun TracksScreen(
     lang: AppLang,
     accent: Color,
     grainIntensity: Float,
+    blurIntensity: Float = 20f,
     onSortChange: (TrackSort) -> Unit,
     onToggleSearch: () -> Unit,
     onSearchChange: (String) -> Unit,
@@ -161,8 +176,20 @@ fun TracksScreen(
     onToggleFavorite: (AudioTrack) -> Unit
 ) {
     val context = LocalContext.current
+    val density = LocalDensity.current
     val scope = rememberCoroutineScope()
     var sortMenuOpen by remember { mutableStateOf(false) }
+
+    // Measured root-relative pill geometry for true single-container morphing!
+    var rootPos by remember { mutableStateOf(Offset.Zero) }
+    var pillPos by remember { mutableStateOf(Offset.Zero) }
+    var pillSize by remember { mutableStateOf(IntSize(240, 96)) }
+
+    val sortExpand by animateFloatAsState(
+        targetValue = if (sortMenuOpen) 1f else 0f,
+        animationSpec = if (sortMenuOpen) spring(dampingRatio = 0.84f, stiffness = 340f) else tween(260, easing = FastOutSlowInEasing),
+        label = "sort_morph"
+    )
 
     val filtered = remember(tracks.size, showFavoritesOnly, searchQuery, favoriteIds, trackSort) {
         val base = tracks.filter { t ->
@@ -181,41 +208,81 @@ fun TracksScreen(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
-        Column(modifier = Modifier.fillMaxSize()) {
-            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+    val blurModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && sortExpand > 0.01f) {
+        Modifier.blur((sortExpand * (blurIntensity * 0.55f).coerceIn(6f, 20f)).dp)
+    } else Modifier
+
+    val sortLabel = if (trackSort == TrackSort.RECENT) tr(lang, "Новые", "Нові", "Recent") else tr(lang, trackSort.ru, trackSort.uk, trackSort.en)
+
+    BoxWithConstraints(
+        modifier = Modifier
+            .fillMaxSize()
+            .onGloballyPositioned { rootPos = it.positionInRoot() }
+    ) {
+        val maxW = maxWidth
+        Column(modifier = Modifier.fillMaxSize().then(blurModifier)) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(if (showFavoritesOnly) tr(lang, "Избранное", "Обране", "Favorites") else tr(lang, "Все треки", "Всі треки", "All tracks"), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
                     Text("${filtered.size}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
 
+                // Original pill stays in layout; hides cleanly as the morphing container takes over
                 Box(
                     modifier = Modifier
+                        .onGloballyPositioned {
+                            pillPos = it.positionInRoot() - rootPos
+                            pillSize = it.size
+                        }
+                        .alpha(if (sortExpand > 0.01f) 0f else 1f)
                         .clip(CircleShape)
-                        .background(if (sortMenuOpen) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant)
-                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { sortMenuOpen = !sortMenuOpen }
+                        .background(MaterialTheme.colorScheme.surfaceVariant)
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { sortMenuOpen = true }
                         .padding(horizontal = 12.dp, vertical = 9.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.Sort, null, tint = accent, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(5.dp))
-                        Text(if (trackSort == TrackSort.RECENT) tr(lang, "Новые", "Нові", "Recent") else tr(lang, trackSort.ru, trackSort.uk, trackSort.en), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
+                        Text(sortLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
                     }
                 }
                 Spacer(Modifier.width(8.dp))
-                IconButtonCircle(Icons.Rounded.Search, onToggleSearch)
+                IconButtonCircle(
+                    icon = if (showSearch) Icons.Rounded.Close else Icons.Rounded.Search,
+                    containerColor = if (showSearch) accent.copy(0.22f) else MaterialTheme.colorScheme.surfaceVariant,
+                    tint = if (showSearch) accent else MaterialTheme.colorScheme.onSurface,
+                    onClick = onToggleSearch
+                )
                 Spacer(Modifier.width(8.dp))
-                IconButtonCircle(Icons.Rounded.Refresh, onRescan)
+                IconButtonCircle(Icons.Rounded.Refresh, onClick = onRescan)
             }
 
-            if (showSearch) {
+            // Smooth search bar pulling straight out of the search loupe!
+            AnimatedVisibility(
+                visible = showSearch,
+                enter = expandVertically(tween(220, easing = FastOutSlowInEasing)) +
+                    expandHorizontally(expandFrom = Alignment.End, animationSpec = spring(0.84f, 380f)) +
+                    fadeIn(tween(180)),
+                exit = shrinkHorizontally(shrinkTowards = Alignment.End, animationSpec = tween(220, easing = FastOutSlowInEasing)) +
+                    shrinkVertically(tween(220, easing = FastOutSlowInEasing)) +
+                    fadeOut(tween(140))
+            ) {
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = onSearchChange,
                     placeholder = { Text(tr(lang, "Поиск треков...", "Пошук треків...", "Search tracks...")) },
+                    leadingIcon = { Icon(Icons.Rounded.Search, null, tint = accent) },
                     singleLine = true,
                     shape = RoundedCornerShape(24.dp),
-                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = accent, unfocusedBorderColor = MaterialTheme.colorScheme.surfaceVariant),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = accent,
+                        unfocusedBorderColor = MaterialTheme.colorScheme.surfaceVariant,
+                        focusedContainerColor = MaterialTheme.colorScheme.surface.copy(0.92f),
+                        unfocusedContainerColor = MaterialTheme.colorScheme.surface.copy(0.86f)
+                    ),
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
                 )
             }
@@ -229,7 +296,12 @@ fun TracksScreen(
                     }
                 }
             } else {
-                LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(start = 14.dp, end = 14.dp, top = 6.dp, bottom = 148.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     items(items = filtered, key = { it.id }, contentType = { "track_row" }) { track ->
                         val isSelected = currentTrack?.id == track.id
                         val isFav = favoriteIds.contains(track.id)
@@ -273,65 +345,92 @@ fun TracksScreen(
             }
         }
 
-        // Soft scrim when sort menu is open
-        AnimatedVisibility(
-            visible = sortMenuOpen,
-            enter = fadeIn(tween(180)),
-            exit = fadeOut(tween(150)),
-            modifier = Modifier.fillMaxSize().zIndex(5f)
-        ) {
+        // Single-container seamless morph: "Новые" pill <-> frosted blurred mini-list!
+        if (sortExpand > 0.005f) {
+            // Soft frosted scrim to tap outside & close
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .background(Color.Black.copy(alpha = 0.28f))
+                    .zIndex(5f)
+                    .background(Color.Black.copy(alpha = 0.24f * sortExpand))
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { sortMenuOpen = false }
             )
-        }
 
-        // Seamless frosted Sort sheet expanding right from the "Новые" pill!
-        AnimatedVisibility(
-            visible = sortMenuOpen,
-            enter = scaleIn(
-                animationSpec = spring(dampingRatio = 0.78f, stiffness = 380f),
-                initialScale = 0.35f,
-                transformOrigin = TransformOrigin(0.76f, 0f)
-            ) + fadeIn(tween(180)),
-            exit = scaleOut(
-                animationSpec = tween(170, easing = FastOutSlowInEasing),
-                targetScale = 0.45f,
-                transformOrigin = TransformOrigin(0.76f, 0f)
-            ) + fadeOut(tween(130)),
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = 52.dp, end = 20.dp)
-                .zIndex(10f)
-        ) {
+            val startW = with(density) { pillSize.width.toDp() }.coerceAtLeast(88.dp)
+            val startH = with(density) { pillSize.height.toDp() }.coerceAtLeast(36.dp)
+            val endW = 240.dp
+            val endH = 296.dp
+            val endX = with(density) { (maxW - endW - 16.dp).toPx() }.coerceAtLeast(16f)
+            val startX = pillPos.x
+            val startY = pillPos.y
+            val endY = (startY + 4f).coerceAtLeast(8f)
+
+            val curX = startX + (endX - startX) * sortExpand
+            val curY = startY + (endY - startY) * sortExpand
+            val curW = lerpDp(startW, endW, sortExpand)
+            val curH = lerpDp(startH, endH, sortExpand)
+            val curCorner = lerpDp(22.dp, 28.dp, sortExpand)
+            val curBg = lerp(
+                MaterialTheme.colorScheme.surfaceVariant,
+                MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+                sortExpand
+            )
+
+            val pillContentAlpha = (1f - sortExpand * 3.2f).coerceIn(0f, 1f)
+            val listContentAlpha = ((sortExpand - 0.22f) / 0.78f).coerceIn(0f, 1f)
+
             Box(
                 modifier = Modifier
-                    .width(232.dp)
-                    .clip(RoundedCornerShape(28.dp))
-                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f))
-                    .matteGrainOverlay(grainIntensity.coerceAtLeast(0.35f), MaterialTheme.colorScheme.surfaceVariant)
-                    .padding(8.dp)
+                    .zIndex(10f)
+                    .offset { IntOffset(curX.roundToInt(), curY.roundToInt()) }
+                    .size(width = curW, height = curH)
+                    .clip(RoundedCornerShape(curCorner))
+                    .background(curBg)
+                    .border(1.dp, Color.White.copy(alpha = 0.14f * sortExpand), RoundedCornerShape(curCorner))
+                    .matteGrainOverlay(grainIntensity.coerceAtLeast(0.35f) * sortExpand, MaterialTheme.colorScheme.surfaceVariant)
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    TrackSort.entries.forEach { s ->
-                        val active = s == trackSort
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(20.dp))
-                                .background(if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
-                                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                                    onSortChange(s)
-                                    sortMenuOpen = false
-                                }
-                                .padding(horizontal = 14.dp, vertical = 11.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(tr(lang, s.ru, s.uk, s.en), style = MaterialTheme.typography.titleSmall, color = if (active) accent else MaterialTheme.colorScheme.onSurface)
-                            if (active) Icon(Icons.Rounded.Check, null, tint = accent, modifier = Modifier.size(18.dp))
+                // Pill label smoothly dissolves into the expanding list
+                if (pillContentAlpha > 0.01f) {
+                    Row(
+                        modifier = Modifier
+                            .align(Alignment.Center)
+                            .alpha(pillContentAlpha)
+                            .padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(Icons.Rounded.Sort, null, tint = accent, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text(sortLabel, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface, maxLines = 1)
+                    }
+                }
+
+                // List items smoothly materialize inside the exact same morphing box
+                if (listContentAlpha > 0.01f) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .alpha(listContentAlpha)
+                            .padding(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)
+                    ) {
+                        TrackSort.entries.forEach { s ->
+                            val active = s == trackSort
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(20.dp))
+                                    .background(if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                                        onSortChange(s)
+                                        sortMenuOpen = false
+                                    }
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(tr(lang, s.ru, s.uk, s.en), style = MaterialTheme.typography.titleSmall, color = if (active) accent else MaterialTheme.colorScheme.onSurface, maxLines = 1)
+                                if (active) Icon(Icons.Rounded.Check, null, tint = accent, modifier = Modifier.size(18.dp))
+                            }
                         }
                     }
                 }
@@ -360,10 +459,11 @@ fun MiniPlayerBar(
     Surface(
         onClick = onOpen,
         shape = RoundedCornerShape(28.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.88f),
+        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.86f),
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 14.dp, vertical = 6.dp)
+            .border(1.dp, Color.White.copy(0.10f), RoundedCornerShape(28.dp))
             .matteGrainOverlay(grainIntensity, MaterialTheme.colorScheme.surface)
             .pointerInput(track.id) {
                 detectHorizontalDragGestures(
@@ -426,7 +526,8 @@ fun HarmoniaBottomNav(
             .navigationBarsPadding()
             .padding(horizontal = 16.dp, vertical = 8.dp)
             .clip(RoundedCornerShape(32.dp))
-            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.90f))
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.86f))
+            .border(1.dp, Color.White.copy(0.10f), RoundedCornerShape(32.dp))
             .matteGrainOverlay(grainIntensity, MaterialTheme.colorScheme.surfaceVariant)
             .pointerInput(currentNavIndex) {
                 detectHorizontalDragGestures(
@@ -451,7 +552,6 @@ fun HarmoniaBottomNav(
     }
 }
 
-// Single clean Box + CircleShape clip, indication = null — ZERO square-on-square artifact!
 @Composable
 private fun NavPill(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
     val bg by animateColorAsState(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent, tween(220), label = "nav_bg")
