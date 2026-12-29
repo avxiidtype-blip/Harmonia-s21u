@@ -5,7 +5,6 @@ import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -180,16 +179,17 @@ fun TracksScreen(
     val scope = rememberCoroutineScope()
     var sortMenuOpen by remember { mutableStateOf(false) }
 
-    // Measured root-relative pill geometry for true single-container morphing!
     var rootPos by remember { mutableStateOf(Offset.Zero) }
     var pillPos by remember { mutableStateOf(Offset.Zero) }
     var pillSize by remember { mutableStateOf(IntSize(240, 96)) }
 
-    val sortExpand by animateFloatAsState(
+    val sortExpandRaw by animateFloatAsState(
         targetValue = if (sortMenuOpen) 1f else 0f,
-        animationSpec = if (sortMenuOpen) spring(dampingRatio = 0.84f, stiffness = 340f) else tween(260, easing = FastOutSlowInEasing),
+        animationSpec = if (sortMenuOpen) HarmoniaMotion.sortOpenSpec else HarmoniaMotion.sortCloseSpec,
         label = "sort_morph"
     )
+    // CRITICAL FIX: clamp fraction strictly to 0f..1f so lerp(Color) & blur never crash on overshoot!
+    val safeExpand = HarmoniaMotion.clamp01(sortExpandRaw)
 
     val filtered = remember(tracks.size, showFavoritesOnly, searchQuery, favoriteIds, trackSort) {
         val base = tracks.filter { t ->
@@ -208,8 +208,8 @@ fun TracksScreen(
         }
     }
 
-    val blurModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && sortExpand > 0.01f) {
-        Modifier.blur((sortExpand * (blurIntensity * 0.55f).coerceIn(6f, 20f)).dp)
+    val blurModifier = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && safeExpand > 0.01f) {
+        Modifier.blur((safeExpand * (blurIntensity * 0.55f).coerceIn(6f, 20f)).dp)
     } else Modifier
 
     val sortLabel = if (trackSort == TrackSort.RECENT) tr(lang, "Новые", "Нові", "Recent") else tr(lang, trackSort.ru, trackSort.uk, trackSort.en)
@@ -230,14 +230,13 @@ fun TracksScreen(
                     Text("${filtered.size}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
 
-                // Original pill stays in layout; hides cleanly as the morphing container takes over
                 Box(
                     modifier = Modifier
                         .onGloballyPositioned {
                             pillPos = it.positionInRoot() - rootPos
                             pillSize = it.size
                         }
-                        .alpha(if (sortExpand > 0.01f) 0f else 1f)
+                        .alpha(if (safeExpand > 0.01f) 0f else 1f)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.surfaceVariant)
                         .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { sortMenuOpen = true }
@@ -260,15 +259,14 @@ fun TracksScreen(
                 IconButtonCircle(Icons.Rounded.Refresh, onClick = onRescan)
             }
 
-            // Smooth search bar pulling straight out of the search loupe!
             AnimatedVisibility(
                 visible = showSearch,
-                enter = expandVertically(tween(220, easing = FastOutSlowInEasing)) +
-                    expandHorizontally(expandFrom = Alignment.End, animationSpec = spring(0.84f, 380f)) +
-                    fadeIn(tween(180)),
-                exit = shrinkHorizontally(shrinkTowards = Alignment.End, animationSpec = tween(220, easing = FastOutSlowInEasing)) +
-                    shrinkVertically(tween(220, easing = FastOutSlowInEasing)) +
-                    fadeOut(tween(140))
+                enter = expandVertically(animationSpec = HarmoniaMotion.searchExpandSpec) +
+                    expandHorizontally(expandFrom = Alignment.End, animationSpec = HarmoniaMotion.searchExpandSpec) +
+                    fadeIn(tween(220)),
+                exit = shrinkHorizontally(shrinkTowards = Alignment.End, animationSpec = HarmoniaMotion.searchCollapseSpec) +
+                    shrinkVertically(animationSpec = HarmoniaMotion.searchCollapseSpec) +
+                    fadeOut(tween(150))
             ) {
                 OutlinedTextField(
                     value = searchQuery,
@@ -345,14 +343,13 @@ fun TracksScreen(
             }
         }
 
-        // Single-container seamless morph: "Новые" pill <-> frosted blurred mini-list!
-        if (sortExpand > 0.005f) {
-            // Soft frosted scrim to tap outside & close
+        // Single-container seamless morph: "Новые" pill <-> frosted blurred mini-list
+        if (safeExpand > 0.005f) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .zIndex(5f)
-                    .background(Color.Black.copy(alpha = 0.24f * sortExpand))
+                    .background(Color.Black.copy(alpha = (0.24f * safeExpand).coerceIn(0f, 1f)))
                     .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { sortMenuOpen = false }
             )
 
@@ -361,23 +358,23 @@ fun TracksScreen(
             val endW = 240.dp
             val endH = 296.dp
             val endX = with(density) { (maxW - endW - 16.dp).toPx() }.coerceAtLeast(16f)
-            val startX = pillPos.x
-            val startY = pillPos.y
+            val startX = pillPos.x.coerceAtLeast(0f)
+            val startY = pillPos.y.coerceAtLeast(0f)
             val endY = (startY + 4f).coerceAtLeast(8f)
 
-            val curX = startX + (endX - startX) * sortExpand
-            val curY = startY + (endY - startY) * sortExpand
-            val curW = lerpDp(startW, endW, sortExpand)
-            val curH = lerpDp(startH, endH, sortExpand)
-            val curCorner = lerpDp(22.dp, 28.dp, sortExpand)
+            val curX = startX + (endX - startX) * safeExpand
+            val curY = startY + (endY - startY) * safeExpand
+            val curW = lerpDp(startW, endW, safeExpand)
+            val curH = lerpDp(startH, endH, safeExpand)
+            val curCorner = lerpDp(22.dp, 28.dp, safeExpand)
             val curBg = lerp(
                 MaterialTheme.colorScheme.surfaceVariant,
                 MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
-                sortExpand
+                safeExpand
             )
 
-            val pillContentAlpha = (1f - sortExpand * 3.2f).coerceIn(0f, 1f)
-            val listContentAlpha = ((sortExpand - 0.22f) / 0.78f).coerceIn(0f, 1f)
+            val pillContentAlpha = (1f - safeExpand * 3.2f).coerceIn(0f, 1f)
+            val listContentAlpha = ((safeExpand - 0.22f) / 0.78f).coerceIn(0f, 1f)
 
             Box(
                 modifier = Modifier
@@ -386,10 +383,9 @@ fun TracksScreen(
                     .size(width = curW, height = curH)
                     .clip(RoundedCornerShape(curCorner))
                     .background(curBg)
-                    .border(1.dp, Color.White.copy(alpha = 0.14f * sortExpand), RoundedCornerShape(curCorner))
-                    .matteGrainOverlay(grainIntensity.coerceAtLeast(0.35f) * sortExpand, MaterialTheme.colorScheme.surfaceVariant)
+                    .border(1.dp, Color.White.copy(alpha = (0.14f * safeExpand).coerceIn(0f, 1f)), RoundedCornerShape(curCorner))
+                    .matteGrainOverlay((grainIntensity.coerceAtLeast(0.35f) * safeExpand).coerceIn(0f, 1f), MaterialTheme.colorScheme.surfaceVariant)
             ) {
-                // Pill label smoothly dissolves into the expanding list
                 if (pillContentAlpha > 0.01f) {
                     Row(
                         modifier = Modifier
@@ -404,7 +400,6 @@ fun TracksScreen(
                     }
                 }
 
-                // List items smoothly materialize inside the exact same morphing box
                 if (listContentAlpha > 0.01f) {
                     Column(
                         modifier = Modifier
