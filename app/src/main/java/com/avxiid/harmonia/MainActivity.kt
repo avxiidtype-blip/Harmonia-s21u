@@ -58,6 +58,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -141,10 +142,6 @@ object HarmoniaHaptics {
         else @Suppress("DEPRECATION") v.vibrate(effect)
     }
 
-    /**
-     * Мягкий «втягивающийся» отклик для Galaxy S21 Ultra (в стиле Dubstep-вибрации):
-     * использует PRIMITIVE_SLOW_RISE (Android 12+) или плавный синус-waveform.
-     */
     fun softSwell(context: Context, level: Int) {
         if (level <= 0) return
         try {
@@ -152,13 +149,11 @@ object HarmoniaHaptics {
             if (!v.hasVibrator()) return
             val scale = when (level) { 1 -> 0.34f; 2 -> 0.56f; else -> 0.78f }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && v.areAllPrimitivesSupported(VibrationEffect.Composition.PRIMITIVE_SLOW_RISE)) {
-                val eff = VibrationEffect.startComposition().addPrimitive(VibrationEffect.Composition.PRIMITIVE_SLOW_RISE, scale).compose()
-                fire(v, eff); return
+                fire(v, VibrationEffect.startComposition().addPrimitive(VibrationEffect.Composition.PRIMITIVE_SLOW_RISE, scale).compose())
+                return
             }
             val peak = (108f * scale).toInt().coerceIn(22, 120)
-            val amps = intArrayOf(0, (peak * 0.30f).toInt(), (peak * 0.68f).toInt(), peak, (peak * 0.52f).toInt(), (peak * 0.16f).toInt())
-            val timings = longArrayOf(0L, 12L, 16L, 20L, 16L, 12L)
-            fire(v, VibrationEffect.createWaveform(timings, amps, -1))
+            fire(v, VibrationEffect.createWaveform(longArrayOf(0L, 12L, 16L, 20L, 16L, 12L), intArrayOf(0, (peak * 0.30f).toInt(), (peak * 0.68f).toInt(), peak, (peak * 0.52f).toInt(), (peak * 0.16f).toInt()), -1))
         } catch (_: Throwable) {}
     }
 
@@ -168,10 +163,8 @@ object HarmoniaHaptics {
             val v = vibrator(context)
             if (!v.hasVibrator()) return
             if (heavy) { softSwell(context, level); return }
-            val effect = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                val id = when (level) { 3 -> VibrationEffect.EFFECT_CLICK; else -> VibrationEffect.EFFECT_TICK }
-                VibrationEffect.createPredefined(id)
-            } else VibrationEffect.createOneShot(10L, 48)
+            val effect = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) VibrationEffect.createPredefined(if (level == 3) VibrationEffect.EFFECT_CLICK else VibrationEffect.EFFECT_TICK)
+            else VibrationEffect.createOneShot(10L, 48)
             fire(v, effect)
         } catch (_: Throwable) {}
     }
@@ -208,6 +201,12 @@ private fun buildColorScheme(effectiveMode: AppThemeMode, accent: Color) = when 
     else -> lightColorScheme(primary = accent, onPrimary = Color.White, primaryContainer = accent.copy(0.14f), onPrimaryContainer = Color(0xFF14111E), background = Color(0xFFF7F5FB), onBackground = Color(0xFF14111E), surface = Color.White, onSurface = Color(0xFF14111E), surfaceVariant = Color(0xFFECE7F4), onSurfaceVariant = Color(0xFF564F68))
 }
 
+private fun List<AudioTrack>.toMediaItems(): List<MediaItem> = map { t ->
+    MediaItem.Builder().setMediaId(t.id.toString()).setUri(t.uri).setMediaMetadata(MediaMetadata.Builder().setTitle(t.title).setArtist(t.artist).build()).build()
+}
+
+private fun MediaController.currentMediaIds(): List<String> = List(mediaItemCount) { idx -> getMediaItemAt(idx).mediaId }
+
 @Composable
 fun HarmoniaRootApp() {
     val context = LocalContext.current
@@ -233,7 +232,6 @@ fun HarmoniaRootApp() {
     var grainIntensity by remember { mutableFloatStateOf(prefs.getFloat("grain_lvl", 0.45f)) }
     var beatGradientEnabled by remember { mutableStateOf(prefs.getBoolean("beat_gradient", true)) }
     var warmBassEnabled by remember { mutableStateOf(if (isRealGalaxyS21Ultra()) prefs.getBoolean("warm_bass", false) else false) }
-
     var stereoBalanceEnabled by remember { mutableStateOf(prefs.getBoolean("stereo_bal_on", false)) }
     var topBalance by remember { mutableFloatStateOf(prefs.getFloat("top_bal", 1.0f)) }
     var bottomBalance by remember { mutableFloatStateOf(prefs.getFloat("bot_bal", 1.0f)) }
@@ -259,7 +257,6 @@ fun HarmoniaRootApp() {
 
     var eqBands by remember { mutableStateOf(HarmoniaPrefs.loadEqBandsForProfile(context, outputProfile)) }
     var favoriteIds by remember { mutableStateOf(HarmoniaPrefs.loadFavorites(context)) }
-
     var widgetStyle by remember { mutableStateOf(prefs.getString("widget_style", "music11") ?: "music11") }
     var widgetOpacity by remember { mutableFloatStateOf(prefs.getFloat("widget_opacity", 0.92f)) }
     var widgetCorner by remember { mutableFloatStateOf(prefs.getFloat("widget_corner", 28f)) }
@@ -275,11 +272,12 @@ fun HarmoniaRootApp() {
     var showSearch by remember { mutableStateOf(false) }
     var isPlayerExpanded by remember { mutableStateOf(false) }
     val sheetProgress = remember { Animatable(0f) }
+    // Only recomposes when visibility boolean flips — zero per-frame MainActivity recomposition on swipe!
+    val showPlayerOverlay by remember { derivedStateOf { isPlayerExpanded || sheetProgress.value > 0.01f } }
     val navBlurPulse = remember { Animatable(0f) }
 
     val tracksListState = rememberLazyListState()
     val favsListState = rememberLazyListState()
-
     val currentNavIndex = when { activeTab == MainTab.TRACKS && !showFavoritesOnly -> 0; activeTab == MainTab.TRACKS && showFavoritesOnly -> 1; activeTab == MainTab.SETTINGS -> 2; else -> 3 }
 
     val tracks = remember { mutableStateListOf<AudioTrack>() }
@@ -292,17 +290,13 @@ fun HarmoniaRootApp() {
     var currentBitmap by remember { mutableStateOf<Bitmap?>(null) }
     var currentWaveform by remember { mutableStateOf<FloatArray?>(null) }
 
-    var hasAudioPerm by remember {
-        mutableStateOf(
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) ContextCompat.checkSelfPermission(context, Manifest.permission.READ_MEDIA_AUDIO) == PackageManager.PERMISSION_GRANTED
-            else ContextCompat.checkSelfPermission(context, Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
-        )
-    }
+    val audioPermKey = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
+    var hasAudioPerm by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, audioPermKey) == PackageManager.PERMISSION_GRANTED) }
     var hasMicPerm by remember { mutableStateOf(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) }
 
+    // Fixed: fall back to actual checkSelfPermission when audioKey isn't part of the permission request map!
     val audioPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { result ->
-        val audioKey = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
-        hasAudioPerm = result[audioKey] == true
+        hasAudioPerm = result[audioPermKey] ?: (ContextCompat.checkSelfPermission(context, audioPermKey) == PackageManager.PERMISSION_GRANTED)
     }
     val micPermLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         hasMicPerm = granted
@@ -310,17 +304,14 @@ fun HarmoniaRootApp() {
     }
 
     LaunchedEffect(Unit) { delay(760L); showSplash = false }
-
     LaunchedEffect(showSplash, onboardingDone) {
         if (!showSplash && onboardingDone) {
             val needed = mutableListOf<String>()
-            val audioKey = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
-            if (!hasAudioPerm) needed.add(audioKey)
+            if (!hasAudioPerm) needed.add(audioPermKey)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) needed.add(Manifest.permission.POST_NOTIFICATIONS)
             if (needed.isNotEmpty()) audioPermLauncher.launch(needed.toTypedArray())
         }
     }
-
     LaunchedEffect(hasAudioPerm) {
         if (hasAudioPerm) {
             val found = HarmoniaMediaScanner.scanTracksAsync(context)
@@ -337,31 +328,61 @@ fun HarmoniaRootApp() {
         onDispose { MediaController.releaseFuture(future) }
     }
 
+    // Engine DSP apply + persistence (separate from MediaController playbackParameters)
     LaunchedEffect(engineState) {
         HarmoniaEngineBridge.apply(engineState)
-        controller?.playbackParameters = PlaybackParameters(engineState.speed, engineState.pitch)
         prefs.edit().putBoolean("eng_on", engineState.enabled).putString("eng_preset", engineState.preset.id).putFloat("eng_preamp", engineState.preampDb).putFloat("eng_sub", engineState.subBassDb).putFloat("eng_warm", engineState.warmth).putFloat("eng_width", engineState.stereoWidth).putFloat("eng_cf", engineState.crossfeed).putFloat("eng_rev", engineState.reverbMix).putString("eng_rev_p", engineState.reverbPreset.name).putBoolean("eng_loud", engineState.loudnessEnabled).putBoolean("eng_mono", engineState.monoEnabled).putBoolean("eng_swap", engineState.swapChannels).apply()
     }
 
-    LaunchedEffect(engineState.sleepTimerMin) {
+    // Fixed: keyed on controller too so speed/pitch always apply right when MediaController connects!
+    LaunchedEffect(controller, engineState.speed, engineState.pitch) {
+        controller?.playbackParameters = PlaybackParameters(engineState.speed, engineState.pitch)
+    }
+
+    // Fixed Sleep Timer: leaves volume untouched when OFF, preserves initial volume, exact 20 steps (10.0 s), restores in finally
+    LaunchedEffect(engineState.sleepTimerMin, controller) {
         val mins = engineState.sleepTimerMin
-        if (mins <= 0) { controller?.volume = 1f; return@LaunchedEffect }
-        val totalMs = mins * 60_000L; val fadeMs = 10_000L
-        if (totalMs > fadeMs) delay(totalMs - fadeMs)
-        for (i in 20 downTo 0) { controller?.volume = i / 20f; delay(fadeMs / 20) }
-        controller?.pause(); controller?.volume = 1f
+        val mc = controller ?: return@LaunchedEffect
+        if (mins <= 0) return@LaunchedEffect
+        val initialVol = mc.volume.coerceIn(0f, 1f)
+        val totalMs = mins * 60_000L
+        val fadeMs = 10_000L
+        val steps = 20
+        try {
+            if (totalMs > fadeMs) delay(totalMs - fadeMs)
+            for (step in 1..steps) {
+                mc.volume = initialVol * (1f - step / steps.toFloat())
+                delay(fadeMs / steps)
+            }
+            mc.pause()
+        } finally {
+            mc.volume = initialVol
+        }
         engineState = engineState.copy(sleepTimerMin = 0)
     }
 
-    LaunchedEffect(controller, tracks.size) {
+    // Fixed Queue Sync: compares exact mediaId order & syncs currentTrack on initial controller connection
+    val tracksSnapshot = tracks.toList()
+    LaunchedEffect(controller, tracksSnapshot) {
         val mc = controller ?: return@LaunchedEffect
-        if (tracks.isNotEmpty() && mc.mediaItemCount == 0) {
-            val allItems = tracks.map { t -> MediaItem.Builder().setMediaId(t.id.toString()).setUri(t.uri).setMediaMetadata(MediaMetadata.Builder().setTitle(t.title).setArtist(t.artist).build()).build() }
-            mc.setMediaItems(allItems, tracks.indexOfFirst { it.id == currentTrack?.id }.coerceAtLeast(0), 0L)
+        if (tracksSnapshot.isEmpty()) return@LaunchedEffect
+        // Sync currentTrack immediately from active MediaController item on connect
+        mc.currentMediaItem?.mediaId?.toLongOrNull()?.let { activeId ->
+            tracksSnapshot.firstOrNull { it.id == activeId }?.let { currentTrack = it }
+        }
+        val desiredIds = tracksSnapshot.map { it.id.toString() }
+        val existingIds = mc.currentMediaIds()
+        if (existingIds != desiredIds) {
+            val activeId = mc.currentMediaItem?.mediaId ?: currentTrack?.id?.toString()
+            val pos = if (mc.currentMediaItem != null) mc.currentPosition.coerceAtLeast(0L) else 0L
+            val wasPlaying = mc.isPlaying
+            val targetIdx = desiredIds.indexOf(activeId).coerceAtLeast(0)
+            mc.setMediaItems(tracksSnapshot.toMediaItems(), targetIdx, pos)
             mc.repeatMode = if (repeatEnabled) Player.REPEAT_MODE_ALL else Player.REPEAT_MODE_OFF
             mc.shuffleModeEnabled = shuffleEnabled
             mc.playbackParameters = PlaybackParameters(engineState.speed, engineState.pitch)
             mc.prepare()
+            if (wasPlaying) mc.play()
         }
     }
 
@@ -432,11 +453,10 @@ fun HarmoniaRootApp() {
     fun playTrack(track: AudioTrack, autoPlay: Boolean = true) {
         val mc = controller; currentTrack = track
         if (mc != null) {
-            val idx = tracks.indexOfFirst { it.id == track.id }
-            if (idx >= 0 && mc.mediaItemCount == tracks.size) mc.seekTo(idx, 0L) else {
-                val allItems = tracks.map { t -> MediaItem.Builder().setMediaId(t.id.toString()).setUri(t.uri).setMediaMetadata(MediaMetadata.Builder().setTitle(t.title).setArtist(t.artist).build()).build() }
-                mc.setMediaItems(allItems, idx.coerceAtLeast(0), 0L); mc.prepare()
-            }
+            val desiredIds = tracks.map { it.id.toString() }
+            val idx = desiredIds.indexOf(track.id.toString()).coerceAtLeast(0)
+            if (mc.currentMediaIds() == desiredIds) mc.seekTo(idx, 0L)
+            else { mc.setMediaItems(tracks.toMediaItems(), idx, 0L); mc.prepare() }
             if (autoPlay) mc.play()
         }
         HarmoniaHaptics.tick(context, hapticLevel)
@@ -459,11 +479,11 @@ fun HarmoniaRootApp() {
         if (adding) HarmoniaHaptics.softSwell(context, hapticLevel) else HarmoniaHaptics.tick(context, hapticLevel)
     }
 
-    fun openFullPlayer() { isPlayerExpanded = true; scope.launch { sheetProgress.animateTo(1f, spring(animPreset.dampingRatio, animPreset.stiffness)) } }
+    fun openFullPlayer() { isPlayerExpanded = true; scope.launch { sheetProgress.animateTo(1f, motionProfile.tabScaleInSpec) } }
     fun closeFullPlayer() { scope.launch { sheetProgress.animateTo(0f, spring(0.86f, 310f)); isPlayerExpanded = false } }
     fun navigateToNavIndex(index: Int) {
         val target = index.coerceIn(0, 3)
-        if (target != currentNavIndex) {
+        if (target != currentNavIndex && motionProfile.navBlurPeakDp > 0.1f) {
             scope.launch { navBlurPulse.snapTo(motionProfile.navBlurPeakDp); navBlurPulse.animateTo(0f, motionProfile.navBlurOutSpec) }
         }
         when (target) {
@@ -506,15 +526,15 @@ fun HarmoniaRootApp() {
                             })
                         }
 
-                        val tabBlurMod = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && navBlurPulse.value > 0.2f) Modifier.blur(navBlurPulse.value.dp) else Modifier
+                        val tabBlurMod = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && motionProfile.effectiveBlurDp > 0.1f && navBlurPulse.value > 0.2f) Modifier.blur(navBlurPulse.value.dp) else Modifier
 
                         Box(modifier = Modifier.fillMaxSize().statusBarsPadding().then(tabBlurMod)) {
                             AnimatedContent(
                                 targetState = currentNavIndex,
                                 transitionSpec = {
                                     val originX = when (targetState) { 0 -> 0.16f; 1 -> 0.39f; 2 -> 0.62f; else -> 0.84f }
-                                    (scaleIn(motionProfile.tabScaleInSpec, 0.80f, TransformOrigin(originX, 1f)) + slideInVertically(spring(0.84f, 320f)) { it / 14 } + fadeIn(motionProfile.fadeInSpec)) togetherWith
-                                        (scaleOut(motionProfile.tabScaleOutSpec, 0.93f, TransformOrigin(originX, 1f)) + fadeOut(motionProfile.fadeOutSpec))
+                                    (scaleIn(motionProfile.tabScaleInSpec, if (animPreset == AnimPreset.REDUCED) 0.96f else 0.84f, TransformOrigin(originX, 1f)) + slideInVertically(tween(motionProfile.durationMs)) { if (animPreset == AnimPreset.REDUCED) 0 else it / 16 } + fadeIn(motionProfile.fadeInSpec)) togetherWith
+                                        (scaleOut(motionProfile.tabScaleOutSpec, if (animPreset == AnimPreset.REDUCED) 0.98f else 0.94f, TransformOrigin(originX, 1f)) + fadeOut(motionProfile.fadeOutSpec))
                                 },
                                 label = "nav_morph"
                             ) { navIdx ->
@@ -535,31 +555,20 @@ fun HarmoniaRootApp() {
                                         animPreset, outputProfile, hapticLevel, blurIntensity, grainIntensity, beatGradientEnabled,
                                         warmBassEnabled, dspActive, realSessionId, hasMicPerm, stereoBalanceEnabled, topBalance, bottomBalance,
                                         eqBands, fftBars, engineState, widgetStyle, widgetOpacity, widgetCorner, widgetShowProg, widgetShowArtist,
-                                        onThemeChange = { themeMode = it },
-                                        onAccentChange = { accentIndex = it },
-                                        onPlayerStyleChange = { playerStyle = it },
-                                        onButtonStyleChange = { buttonStyle = it },
-                                        onSeekbarStyleChange = { seekbarStyle = it },
-                                        onBlurModeChange = { blurMode = it },
-                                        onAnimPresetChange = { animPreset = it },
-                                        onOutputChange = { profile -> outputProfile = profile; eqBands = HarmoniaPrefs.loadEqBandsForProfile(context, profile) },
-                                        onHapticChange = { hapticLevel = it; HarmoniaHaptics.softSwell(context, it) },
-                                        onBlurChange = { blurIntensity = it },
-                                        onGrainChange = { grainIntensity = it },
-                                        onBeatGradientChange = { beatGradientEnabled = it },
+                                        onThemeChange = { themeMode = it }, onAccentChange = { accentIndex = it }, onPlayerStyleChange = { playerStyle = it },
+                                        onButtonStyleChange = { buttonStyle = it }, onSeekbarStyleChange = { seekbarStyle = it }, onBlurModeChange = { blurMode = it },
+                                        onAnimPresetChange = { animPreset = it }, onOutputChange = { profile -> outputProfile = profile; eqBands = HarmoniaPrefs.loadEqBandsForProfile(context, profile) },
+                                        onHapticChange = { hapticLevel = it; HarmoniaHaptics.softSwell(context, it) }, onBlurChange = { blurIntensity = it },
+                                        onGrainChange = { grainIntensity = it }, onBeatGradientChange = { beatGradientEnabled = it },
                                         onWarmBassToggle = { warmBassEnabled = !warmBassEnabled; HarmoniaHaptics.softSwell(context, hapticLevel) },
                                         onStereoBalanceToggle = { stereoBalanceEnabled = it; HarmoniaHaptics.tick(context, hapticLevel) },
                                         onBalanceChange = { t, b -> topBalance = t; bottomBalance = b },
                                         onEqBandChange = { idx, gain -> val u = eqBands.toMutableList().also { it[idx] = it[idx].copy(gainDb = gain) }; eqBands = u; HarmoniaPrefs.saveEqBands(context, outputProfile.id, u) },
                                         onEqPreset = { p -> eqBands = p; HarmoniaPrefs.saveEqBands(context, outputProfile.id, p) },
-                                        onEngineChange = { engineState = it },
-                                        onRequestMic = { micPermLauncher.launch(Manifest.permission.RECORD_AUDIO) },
-                                        onWidgetStyleChange = { widgetStyle = it },
-                                        onWidgetOpacityChange = { widgetOpacity = it },
-                                        onWidgetCornerChange = { widgetCorner = it },
-                                        onWidgetShowProgChange = { widgetShowProg = it },
-                                        onWidgetShowArtistChange = { widgetShowArtist = it },
-                                        onRefreshWidget = { HarmoniaWidget.refreshAll(context); HarmoniaHaptics.softSwell(context, hapticLevel) },
+                                        onEngineChange = { engineState = it }, onRequestMic = { micPermLauncher.launch(Manifest.permission.RECORD_AUDIO) },
+                                        onWidgetStyleChange = { widgetStyle = it }, onWidgetOpacityChange = { widgetOpacity = it },
+                                        onWidgetCornerChange = { widgetCorner = it }, onWidgetShowProgChange = { widgetShowProg = it },
+                                        onWidgetShowArtistChange = { widgetShowArtist = it }, onRefreshWidget = { HarmoniaWidget.refreshAll(context); HarmoniaHaptics.softSwell(context, hapticLevel) },
                                         onSliderResetHaptic = { HarmoniaHaptics.softSwell(context, hapticLevel) }
                                     )
                                     else -> InfoScreen(
@@ -571,13 +580,7 @@ fun HarmoniaRootApp() {
                             }
                         }
 
-                        Box(
-                            modifier = Modifier.align(Alignment.TopCenter).zIndex(4f).fillMaxWidth()
-                                .background(Brush.verticalGradient(listOf(colors.background.copy(0.99f), colors.background.copy(0.92f), colors.background.copy(0.32f), Color.Transparent)))
-                                .matteGrainOverlay(grainIntensity * 0.65f, colors.surfaceVariant)
-                                .statusBarsPadding()
-                                .padding(bottom = 14.dp)
-                        ) {
+                        Box(modifier = Modifier.align(Alignment.TopCenter).zIndex(4f).fillMaxWidth().background(Brush.verticalGradient(listOf(colors.background.copy(0.99f), colors.background.copy(0.92f), colors.background.copy(0.32f), Color.Transparent))).matteGrainOverlay(grainIntensity * 0.65f, colors.surfaceVariant).statusBarsPadding().padding(bottom = 14.dp)) {
                             Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Box(modifier = Modifier.size(44.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.GraphicEq, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(26.dp)) }
                                 Spacer(Modifier.width(12.dp))
@@ -592,27 +595,21 @@ fun HarmoniaRootApp() {
                             }
                         }
 
-                        // Denser frosted bottom gradient so scrolling tracks never bleed sharply behind Mini-Player!
-                        Column(
-                            modifier = Modifier.align(Alignment.BottomCenter).zIndex(4f).fillMaxWidth()
-                                .background(Brush.verticalGradient(listOf(Color.Transparent, colors.background.copy(0.62f), colors.background.copy(0.94f), colors.background)))
-                                .matteGrainOverlay(grainIntensity * 0.45f, colors.surfaceVariant)
-                                .padding(top = 22.dp)
-                        ) {
+                        Column(modifier = Modifier.align(Alignment.BottomCenter).zIndex(4f).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, colors.background.copy(0.62f), colors.background.copy(0.94f), colors.background))).matteGrainOverlay(grainIntensity * 0.45f, colors.surfaceVariant).padding(top = 22.dp)) {
                             currentTrack?.let { ct ->
                                 MiniPlayerBar(ct, currentBitmap, isPlaying, { (positionMs.toFloat() / durationMs.coerceAtLeast(1L)).coerceIn(0f, 1f) }, accent, grainIntensity, motionProfile.glassAlpha, { openFullPlayer() }, { togglePlayPause() }, { skipNext() }, { skipPrev() })
                             }
                             HarmoniaBottomNav(currentNavIndex, favoriteIds.size, lang, grainIntensity, motionProfile.glassAlpha) { navigateToNavIndex(it) }
                         }
 
-                        if (isPlayerExpanded || sheetProgress.value > 0.01f) {
+                        if (showPlayerOverlay) {
                             Box(modifier = Modifier.fillMaxSize().zIndex(20f)) {
                                 currentTrack?.let { track ->
                                     FullPlayerScreen(
                                         track, currentBitmap, currentWaveform, isPlaying, favoriteIds.contains(track.id),
                                         shuffleEnabled, repeatEnabled, { positionMs }, durationMs, playerStyle, buttonStyle,
                                         seekbarStyle, blurMode, visMode, fftBars, friendlyDevice, outputProfile, accent, dspActive,
-                                        warmBassEnabled, lang, blurIntensity, grainIntensity, sheetProgress.value, currentNavIndex,
+                                        warmBassEnabled, lang, blurIntensity, grainIntensity, { sheetProgress.value }, currentNavIndex,
                                         favoriteIds.size, { navigateToNavIndex(it) }, { visMode = it },
                                         { targetMs -> positionMs = targetMs; controller?.seekTo(targetMs) },
                                         { togglePlayPause() }, { skipNext() }, { skipPrev() },
