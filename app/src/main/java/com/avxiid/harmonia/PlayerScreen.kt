@@ -85,7 +85,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -95,6 +95,7 @@ import kotlin.math.PI
 import kotlin.math.roundToInt
 import kotlin.math.sin
 
+// UNTOUCHED favorite/unfavorite AGSL liquid wave shader
 private const val PLAYER_LIQUID_AGSL = """
 uniform shader content;
 uniform float2 resolution;
@@ -153,7 +154,7 @@ fun FullPlayerScreen(
     lang: AppLang,
     blurIntensity: Float,
     grainIntensity: Float,
-    sheetProgress: Float,
+    sheetProgressProvider: () -> Float,
     currentNavIndex: Int,
     favCount: Int,
     onSelectNavIndex: (Int) -> Unit,
@@ -172,8 +173,7 @@ fun FullPlayerScreen(
     onSoftHaptic: () -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
-    val density = LocalDensity.current
-    val maxHeightPx = with(density) { 820.dp.toPx() }
+    var realHeightPx by remember { mutableFloatStateOf(2000f) }
 
     val vinylAngle by rememberInfiniteTransition(label = "vinyl").animateFloat(0f, 360f, infiniteRepeatable(tween(14000, easing = LinearEasing), RepeatMode.Restart), label = "vinyl_rot")
     val coverScale by animateFloatAsState(if (isPlaying) 1f else 0.94f, spring(0.78f, 320f), label = "cover_breath")
@@ -191,20 +191,20 @@ fun FullPlayerScreen(
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) { try { RuntimeShader(PLAYER_LIQUID_AGSL) } catch (_: Throwable) { null } } else null
     }
 
-    val collapse = (1f - sheetProgress).coerceIn(0f, 1f)
-    val morphCornerDp = (collapse * 34f).dp
-
     Box(
         modifier = Modifier
             .fillMaxSize()
+            .onSizeChanged { if (it.height > 0) realHeightPx = it.height.toFloat() }
             .graphicsLayer {
-                transformOrigin = TransformOrigin(0.5f, 0.88f)
+                val p = sheetProgressProvider().coerceIn(0f, 1f)
+                val collapse = (1f - p).coerceIn(0f, 1f)
                 val imp = pauseImpulse.value
-                scaleX = (0.90f + sheetProgress * 0.10f) * (1f - imp * 0.015f)
-                scaleY = (0.80f + sheetProgress * 0.20f) * (1f - imp * 0.015f)
-                translationY = collapse * maxHeightPx * 0.045f
-                alpha = ((sheetProgress - 0.08f) / 0.92f).coerceIn(0f, 1f)
-                shape = RoundedCornerShape(morphCornerDp)
+                transformOrigin = TransformOrigin(0.5f, 0.88f)
+                scaleX = (0.90f + p * 0.10f) * (1f - imp * 0.015f)
+                scaleY = (0.80f + p * 0.20f) * (1f - imp * 0.015f)
+                translationY = collapse * realHeightPx * 0.045f
+                alpha = ((p - 0.08f) / 0.92f).coerceIn(0f, 1f)
+                shape = RoundedCornerShape((collapse * 34f).dp)
                 clip = collapse > 0.01f
 
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && liquidActive && agslShader != null && size.width > 0f && size.height > 0f) {
@@ -216,12 +216,12 @@ fun FullPlayerScreen(
                     renderEffect = RenderEffect.createRuntimeShaderEffect(agslShader, "content").asComposeRenderEffect()
                 } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                     val b = (collapse * 16f + imp * 5.8f) * (blurIntensity / 22f) * blurMode.mult
-                    renderEffect = if (b > 0.35f) RenderEffect.createBlurEffect(b, b, Shader.TileMode.CLAMP).asComposeRenderEffect() else null
+                    renderEffect = if (blurIntensity > 0.1f && b > 0.35f) RenderEffect.createBlurEffect(b, b, Shader.TileMode.CLAMP).asComposeRenderEffect() else null
                 }
             }
             .background(MaterialTheme.colorScheme.background)
             .pointerInput(Unit) {
-                detectVerticalDragGestures(onVerticalDrag = { _, d -> onDragFraction(d / maxHeightPx) }, onDragEnd = { onDragEnd() }, onDragCancel = { onDragEnd() })
+                detectVerticalDragGestures(onVerticalDrag = { _, d -> onDragFraction(d / realHeightPx.coerceAtLeast(1f)) }, onDragEnd = { onDragEnd() }, onDragCancel = { onDragEnd() })
             }
     ) {
         Column(modifier = Modifier.fillMaxSize().statusBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -253,7 +253,7 @@ fun FullPlayerScreen(
                         .graphicsLayer {
                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                                 val tb = trackSwitchBlur.value * 14f * blurMode.mult
-                                renderEffect = if (tb > 0.35f) RenderEffect.createBlurEffect(tb, tb, Shader.TileMode.CLAMP).asComposeRenderEffect() else null
+                                renderEffect = if (blurIntensity > 0.1f && tb > 0.35f) RenderEffect.createBlurEffect(tb, tb, Shader.TileMode.CLAMP).asComposeRenderEffect() else null
                             }
                         }
                         .background(Brush.linearGradient(listOf(Color(track.gradientColors.first), Color(track.gradientColors.second)))),
@@ -359,23 +359,13 @@ fun FullPlayerScreen(
 
 @Composable
 private fun QuickSpecCard(modifier: Modifier = Modifier, label: String, value: String, onSoftHaptic: () -> Unit, onClick: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    val pop = remember { Animatable(1f) }
+    val scope = rememberCoroutineScope(); val pop = remember { Animatable(1f) }
     Box(
-        modifier = modifier
-            .scale(pop.value)
-            .clip(RoundedCornerShape(22.dp))
-            .background(MaterialTheme.colorScheme.surfaceVariant)
+        modifier = modifier.scale(pop.value).clip(RoundedCornerShape(22.dp)).background(MaterialTheme.colorScheme.surfaceVariant)
             .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
                 onSoftHaptic()
-                scope.launch {
-                    pop.animateTo(0.91f, tween(80))
-                    pop.animateTo(1.04f, spring(0.58f, 420f))
-                    pop.animateTo(1f, spring(0.75f, 360f))
-                    onClick()
-                }
-            }
-            .padding(vertical = 12.dp, horizontal = 8.dp),
+                scope.launch { pop.animateTo(0.91f, tween(80)); pop.animateTo(1.04f, spring(0.58f, 420f)); pop.animateTo(1f, spring(0.75f, 360f)); onClick() }
+            }.padding(vertical = 12.dp, horizontal = 8.dp),
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -388,13 +378,9 @@ private fun QuickSpecCard(modifier: Modifier = Modifier, label: String, value: S
 
 @Composable
 private fun HarmoniaPrecisionSeekbar(positionProvider: () -> Long, durationMs: Long, waveform: FloatArray?, style: SeekbarStyle, isPlaying: Boolean, accent: Color, onSeekTo: (Long) -> Unit) {
-    val safeDur = durationMs.coerceAtLeast(1L)
-    val latestPos by rememberUpdatedState(positionProvider())
-    var isDragging by remember { mutableStateOf(false) }
-    var dragProgress by remember { mutableFloatStateOf(0f) }
-    var dragStartProg by remember { mutableFloatStateOf(0f) }
-    var dragAccumX by remember { mutableFloatStateOf(0f) }
-
+    val safeDur = durationMs.coerceAtLeast(1L); val latestPos by rememberUpdatedState(positionProvider())
+    var isDragging by remember { mutableStateOf(false) }; var dragProgress by remember { mutableFloatStateOf(0f) }
+    var dragStartProg by remember { mutableFloatStateOf(0f) }; var dragAccumX by remember { mutableFloatStateOf(0f) }
     val zoom by animateFloatAsState(if (isDragging) 1f else 0f, spring(0.78f, 340f), label = "seek_zoom")
     val displayProgress = if (isDragging) dragProgress else (latestPos.toFloat() / safeDur).coerceIn(0f, 1f)
     val displayMs = (displayProgress * safeDur).toLong()
@@ -404,16 +390,14 @@ private fun HarmoniaPrecisionSeekbar(positionProvider: () -> Long, durationMs: L
         Box(modifier = Modifier.fillMaxWidth().height(26.dp), contentAlignment = Alignment.Center) {
             if (zoom > 0.05f) Surface(shape = CircleShape, color = accent, modifier = Modifier.alpha(zoom).scale(0.85f + zoom * 0.15f)) { Text(formatTimeMs(displayMs, true), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) }
         }
-        Box(
-            modifier = Modifier.fillMaxWidth().height((44 + zoom * 14).dp).pointerInput(safeDur) {
-                detectHorizontalDragGestures(
-                    onDragStart = { val p = (latestPos.toFloat() / safeDur).coerceIn(0f, 1f); dragStartProg = p; dragProgress = p; dragAccumX = 0f; isDragging = true },
-                    onHorizontalDrag = { _, d -> dragAccumX += d; dragProgress = (dragStartProg + (dragAccumX / size.width.coerceAtLeast(1)) / (if (style == SeekbarStyle.WAVEFORM) 1.6f else 1f)).coerceIn(0f, 1f) },
-                    onDragEnd = { onSeekTo((dragProgress * safeDur).toLong()); isDragging = false },
-                    onDragCancel = { isDragging = false }
-                )
-            }
-        ) {
+        Box(modifier = Modifier.fillMaxWidth().height((44 + zoom * 14).dp).pointerInput(safeDur) {
+            detectHorizontalDragGestures(
+                onDragStart = { val p = (latestPos.toFloat() / safeDur).coerceIn(0f, 1f); dragStartProg = p; dragProgress = p; dragAccumX = 0f; isDragging = true },
+                onHorizontalDrag = { _, d -> dragAccumX += d; dragProgress = (dragStartProg + (dragAccumX / size.width.coerceAtLeast(1)) / (if (style == SeekbarStyle.WAVEFORM) 1.6f else 1f)).coerceIn(0f, 1f) },
+                onDragEnd = { onSeekTo((dragProgress * safeDur).toLong()); isDragging = false },
+                onDragCancel = { isDragging = false }
+            )
+        }) {
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val midY = size.height / 2f; val inactive = accent.copy(0.24f)
                 when (style) {
@@ -458,25 +442,11 @@ private fun DrawScope.drawWavyM3(progress: Float, phase: Float, activeColor: Col
 }
 
 @Composable
-private fun TransportControls(
-    isPlaying: Boolean,
-    shuffleEnabled: Boolean,
-    repeatEnabled: Boolean,
-    buttonStyle: ButtonStyle,
-    accent: Color,
-    onTogglePlay: () -> Unit,
-    onNext: () -> Unit,
-    onPrev: () -> Unit,
-    onToggleShuffle: () -> Unit,
-    onToggleRepeat: () -> Unit
-) {
+private fun TransportControls(isPlaying: Boolean, shuffleEnabled: Boolean, repeatEnabled: Boolean, buttonStyle: ButtonStyle, accent: Color, onTogglePlay: () -> Unit, onNext: () -> Unit, onPrev: () -> Unit, onToggleShuffle: () -> Unit, onToggleRepeat: () -> Unit) {
     val scope = rememberCoroutineScope()
-    val prevStretch = remember { Animatable(1f) }
-    val nextStretch = remember { Animatable(1f) }
-    val shufPop = remember { Animatable(1f) }
-    val shufRot = remember { Animatable(0f) }
-    val repPop = remember { Animatable(1f) }
-    val repRot = remember { Animatable(0f) }
+    val prevStretch = remember { Animatable(1f) }; val nextStretch = remember { Animatable(1f) }
+    val shufPop = remember { Animatable(1f) }; val shufRot = remember { Animatable(0f) }
+    val repPop = remember { Animatable(1f) }; val repRot = remember { Animatable(0f) }
     val idlePulse by rememberInfiniteTransition(label = "btn_idle").animateFloat(1f, 1.07f, infiniteRepeatable(tween(1150, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "btn_pulse")
 
     val playShape: Shape = when (buttonStyle) { ButtonStyle.SOFT -> RoundedCornerShape(24.dp); ButtonStyle.SQUIRCLE -> RoundedCornerShape(18.dp); else -> CircleShape }
@@ -487,18 +457,9 @@ private fun TransportControls(
     fun fireNext() { onNext(); scope.launch { nextStretch.animateTo(1.22f, tween(90)); nextStretch.animateTo(1f, spring(0.55f, 420f)) } }
 
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Box(
-            modifier = Modifier.size(48.dp).scale(shufPop.value * if (shuffleEnabled) idlePulse else 1f).clip(CircleShape)
-                .background(if (shuffleEnabled) accent.copy(0.22f) else MaterialTheme.colorScheme.surfaceVariant)
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                    onToggleShuffle()
-                    scope.launch {
-                        launch { shufPop.animateTo(0.84f, tween(75)); shufPop.animateTo(1.12f, spring(0.52f, 420f)); shufPop.animateTo(1f, spring(0.75f, 360f)) }
-                        shufRot.snapTo(0f); shufRot.animateTo(14f, tween(80)); shufRot.animateTo(-10f, tween(90)); shufRot.animateTo(0f, spring(0.6f, 360f))
-                    }
-                },
-            contentAlignment = Alignment.Center
-        ) { Icon(Icons.Rounded.Shuffle, null, tint = if (shuffleEnabled) accent else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.graphicsLayer { rotationZ = shufRot.value }) }
+        Box(modifier = Modifier.size(48.dp).scale(shufPop.value * if (shuffleEnabled) idlePulse else 1f).clip(CircleShape).background(if (shuffleEnabled) accent.copy(0.22f) else MaterialTheme.colorScheme.surfaceVariant).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+            onToggleShuffle(); scope.launch { launch { shufPop.animateTo(0.84f, tween(75)); shufPop.animateTo(1.12f, spring(0.52f, 420f)); shufPop.animateTo(1f, spring(0.75f, 360f)) }; shufRot.snapTo(0f); shufRot.animateTo(14f, tween(80)); shufRot.animateTo(-10f, tween(90)); shufRot.animateTo(0f, spring(0.6f, 360f)) }
+        }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Shuffle, null, tint = if (shuffleEnabled) accent else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.graphicsLayer { rotationZ = shufRot.value }) }
 
         val prevMod = Modifier.size(44.dp).graphicsLayer { scaleX = prevStretch.value; scaleY = 1f - (prevStretch.value - 1f) * 0.28f }
         val nextMod = Modifier.size(44.dp).graphicsLayer { scaleX = nextStretch.value; scaleY = 1f - (nextStretch.value - 1f) * 0.28f }
@@ -518,17 +479,8 @@ private fun TransportControls(
             Box(modifier = nextMod.clip(playShape).background(if (buttonStyle == ButtonStyle.MINIMAL) Color.Transparent else MaterialTheme.colorScheme.surfaceVariant).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { fireNext() }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.SkipNext, null, tint = MaterialTheme.colorScheme.onSurface) }
         }
 
-        Box(
-            modifier = Modifier.size(48.dp).scale(repPop.value * if (repeatEnabled) idlePulse else 1f).clip(CircleShape)
-                .background(if (repeatEnabled) accent.copy(0.22f) else MaterialTheme.colorScheme.surfaceVariant)
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
-                    onToggleRepeat()
-                    scope.launch {
-                        launch { repPop.animateTo(0.84f, tween(75)); repPop.animateTo(1.12f, spring(0.52f, 420f)); repPop.animateTo(1f, spring(0.75f, 360f)) }
-                        repRot.animateTo(repRot.value + 360f, spring(0.78f, 300f))
-                    }
-                },
-            contentAlignment = Alignment.Center
-        ) { Icon(Icons.Rounded.Repeat, null, tint = if (repeatEnabled) accent else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.graphicsLayer { rotationZ = repRot.value }) }
+        Box(modifier = Modifier.size(48.dp).scale(repPop.value * if (repeatEnabled) idlePulse else 1f).clip(CircleShape).background(if (repeatEnabled) accent.copy(0.22f) else MaterialTheme.colorScheme.surfaceVariant).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+            onToggleRepeat(); scope.launch { launch { repPop.animateTo(0.84f, tween(75)); repPop.animateTo(1.12f, spring(0.52f, 420f)); repPop.animateTo(1f, spring(0.75f, 360f)) }; repRot.animateTo(repRot.value + 360f, spring(0.78f, 300f)) }
+        }, contentAlignment = Alignment.Center) { Icon(Icons.Rounded.Repeat, null, tint = if (repeatEnabled) accent else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.graphicsLayer { rotationZ = repRot.value }) }
     }
 }
