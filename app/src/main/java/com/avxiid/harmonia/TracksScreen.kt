@@ -4,12 +4,15 @@ import android.graphics.Bitmap
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -48,8 +51,6 @@ import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.Sort
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -73,6 +74,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
@@ -82,6 +84,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import kotlinx.coroutines.launch
 import kotlin.random.Random
 
@@ -96,13 +99,10 @@ fun Modifier.matteGrainOverlay(intensity: Float, tintColor: Color): Modifier {
         drawContent()
         if (strength > 0.02f) {
             drawRect(color = tintColor.copy(alpha = strength * 0.08f))
-            val dotAlpha = (strength * 0.07f).coerceAtMost(0.08f)
-            val dotColor = Color.White.copy(alpha = dotAlpha)
+            val dotColor = Color.White.copy(alpha = (strength * 0.07f).coerceAtMost(0.08f))
             var i = 0
             while (i + 1 < points.size) {
-                val x = points[i] * size.width
-                val y = points[i + 1] * size.height
-                drawCircle(color = dotColor, radius = 1.1f, center = Offset(x, y))
+                drawCircle(color = dotColor, radius = 1.1f, center = Offset(points[i] * size.width, points[i + 1] * size.height))
                 i += 2
             }
         }
@@ -111,58 +111,31 @@ fun Modifier.matteGrainOverlay(intensity: Float, tintColor: Color): Modifier {
 
 @Composable
 fun IconButtonCircle(icon: ImageVector, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceVariant,
-        modifier = Modifier.size(42.dp)
-    ) {
+    Surface(onClick = onClick, shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.size(42.dp)) {
         Box(contentAlignment = Alignment.Center) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
+            Icon(icon, null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
         }
     }
 }
 
 @Composable
 fun FilterPill(label: String, active: Boolean, onClick: () -> Unit) {
-    Surface(
-        onClick = onClick,
-        shape = CircleShape,
-        color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelLarge,
-            color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp)
-        )
+    Surface(onClick = onClick, shape = CircleShape, color = if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant) {
+        Text(label, style = MaterialTheme.typography.labelLarge, color = if (active) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface, modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp))
     }
 }
 
 @Composable
-fun TrackCoverArt(
-    track: AudioTrack,
-    bitmap: Bitmap?,
-    sizeDp: Int,
-    cornerDp: Int = 16
-) {
+fun TrackCoverArt(track: AudioTrack, bitmap: Bitmap?, sizeDp: Int, cornerDp: Int = 16) {
     val shape = RoundedCornerShape(cornerDp.dp)
     if (bitmap != null) {
-        Image(
-            bitmap = bitmap.asImageBitmap(),
-            contentDescription = track.title,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.size(sizeDp.dp).clip(shape)
-        )
+        Image(bitmap.asImageBitmap(), track.title, contentScale = ContentScale.Crop, modifier = Modifier.size(sizeDp.dp).clip(shape))
     } else {
         Box(
-            modifier = Modifier
-                .size(sizeDp.dp)
-                .clip(shape)
-                .background(Brush.linearGradient(listOf(Color(track.gradientColors.first), Color(track.gradientColors.second)))),
+            modifier = Modifier.size(sizeDp.dp).clip(shape).background(Brush.linearGradient(listOf(Color(track.gradientColors.first), Color(track.gradientColors.second)))),
             contentAlignment = Alignment.Center
         ) {
-            Text(text = track.initials, color = Color.White, fontWeight = FontWeight.Black, fontSize = (sizeDp * 0.36f).sp)
+            Text(track.initials, color = Color.White, fontWeight = FontWeight.Black, fontSize = (sizeDp * 0.36f).sp)
         }
     }
 }
@@ -179,6 +152,7 @@ fun TracksScreen(
     listState: LazyListState,
     lang: AppLang,
     accent: Color,
+    grainIntensity: Float,
     onSortChange: (TrackSort) -> Unit,
     onToggleSearch: () -> Unit,
     onSearchChange: (String) -> Unit,
@@ -207,132 +181,157 @@ fun TracksScreen(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = if (showFavoritesOnly) tr(lang, "Избранное", "Обране", "Favorites") else tr(lang, "Все треки", "Всі треки", "All tracks"),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Text(text = "${filtered.size}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+    Box(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(if (showFavoritesOnly) tr(lang, "Избранное", "Обране", "Favorites") else tr(lang, "Все треки", "Всі треки", "All tracks"), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onBackground)
+                    Text("${filtered.size}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
 
-            Box {
-                Surface(onClick = { sortMenuOpen = true }, shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
-                    Row(modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(if (sortMenuOpen) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant)
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { sortMenuOpen = !sortMenuOpen }
+                        .padding(horizontal = 12.dp, vertical = 9.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(Icons.Rounded.Sort, null, tint = accent, modifier = Modifier.size(18.dp))
                         Spacer(Modifier.width(5.dp))
-                        Text(
-                            text = if (trackSort == TrackSort.RECENT) tr(lang, "Новые", "Нові", "Recent") else tr(lang, trackSort.ru, trackSort.uk, trackSort.en),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurface
-                        )
+                        Text(if (trackSort == TrackSort.RECENT) tr(lang, "Новые", "Нові", "Recent") else tr(lang, trackSort.ru, trackSort.uk, trackSort.en), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
                     }
                 }
-                DropdownMenu(expanded = sortMenuOpen, onDismissRequest = { sortMenuOpen = false }) {
-                    TrackSort.entries.forEach { s ->
-                        DropdownMenuItem(
-                            text = { Text(tr(lang, s.ru, s.uk, s.en), fontWeight = if (s == trackSort) FontWeight.ExtraBold else FontWeight.SemiBold) },
-                            trailingIcon = { if (s == trackSort) Icon(Icons.Rounded.Check, null, tint = accent, modifier = Modifier.size(18.dp)) },
-                            onClick = { onSortChange(s); sortMenuOpen = false }
-                        )
+                Spacer(Modifier.width(8.dp))
+                IconButtonCircle(Icons.Rounded.Search, onToggleSearch)
+                Spacer(Modifier.width(8.dp))
+                IconButtonCircle(Icons.Rounded.Refresh, onRescan)
+            }
+
+            if (showSearch) {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = onSearchChange,
+                    placeholder = { Text(tr(lang, "Поиск треков...", "Пошук треків...", "Search tracks...")) },
+                    singleLine = true,
+                    shape = RoundedCornerShape(24.dp),
+                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = accent, unfocusedBorderColor = MaterialTheme.colorScheme.surfaceVariant),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
+                )
+            }
+
+            if (filtered.isEmpty()) {
+                Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        Icon(if (showFavoritesOnly) Icons.Rounded.FavoriteBorder else Icons.Rounded.MusicNote, null, tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(0.5f), modifier = Modifier.size(44.dp))
+                        Spacer(Modifier.height(10.dp))
+                        Text(if (showFavoritesOnly) tr(lang, "Пока нет избранных", "Поки немає обраних", "No favorites yet") else tr(lang, "Треки не найдены", "Треків не знайдено", "No tracks found"), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                }
+            } else {
+                LazyColumn(state = listState, modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(items = filtered, key = { it.id }, contentType = { "track_row" }) { track ->
+                        val isSelected = currentTrack?.id == track.id
+                        val isFav = favoriteIds.contains(track.id)
+                        var rowBmp by remember(track.id) { mutableStateOf<Bitmap?>(null) }
+                        val heartPop = remember(track.id) { Animatable(1f) }
+                        LaunchedEffect(track.id) { rowBmp = HarmoniaMediaScanner.loadAlbumArt(context, track) }
+
+                        Surface(onClick = { onTrackClick(track) }, shape = RoundedCornerShape(24.dp), color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+                            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                TrackCoverArt(track, rowBmp, 52, 16)
+                                Spacer(Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(track.title, style = MaterialTheme.typography.bodyLarge, color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Spacer(Modifier.height(2.dp))
+                                    Text(track.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                }
+                                Spacer(Modifier.width(10.dp))
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Surface(shape = CircleShape, color = if (track.qualityLabel == "LOSSLESS") accent.copy(0.22f) else MaterialTheme.colorScheme.surfaceVariant) {
+                                        Text("${track.extension} · ${track.qualityLabel}", style = MaterialTheme.typography.labelSmall, color = if (track.qualityLabel == "LOSSLESS") accent else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
+                                    }
+                                    Spacer(Modifier.height(2.dp))
+                                    Box(
+                                        modifier = Modifier.size(30.dp).clip(CircleShape)
+                                            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                                                onToggleFavorite(track)
+                                                scope.launch {
+                                                    heartPop.animateTo(if (!isFav) 1.32f else 0.72f, tween(130))
+                                                    heartPop.animateTo(1f, spring(0.55f, 420f))
+                                                }
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(if (isFav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, null, tint = if (isFav) accent else MaterialTheme.colorScheme.onSurfaceVariant.copy(0.6f), modifier = Modifier.size(20.dp).scale(heartPop.value))
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             }
-            Spacer(Modifier.width(8.dp))
-            IconButtonCircle(Icons.Rounded.Search, onToggleSearch)
-            Spacer(Modifier.width(8.dp))
-            IconButtonCircle(Icons.Rounded.Refresh, onRescan)
         }
 
-        if (showSearch) {
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = onSearchChange,
-                placeholder = { Text(tr(lang, "Поиск треков...", "Пошук треків...", "Search tracks...")) },
-                singleLine = true,
-                shape = RoundedCornerShape(24.dp),
-                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = accent, unfocusedBorderColor = MaterialTheme.colorScheme.surfaceVariant),
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)
+        // Soft scrim when sort menu is open
+        AnimatedVisibility(
+            visible = sortMenuOpen,
+            enter = fadeIn(tween(180)),
+            exit = fadeOut(tween(150)),
+            modifier = Modifier.fillMaxSize().zIndex(5f)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color.Black.copy(alpha = 0.28f))
+                    .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { sortMenuOpen = false }
             )
         }
 
-        if (filtered.isEmpty()) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Icon(if (showFavoritesOnly) Icons.Rounded.FavoriteBorder else Icons.Rounded.MusicNote, null, tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(0.5f), modifier = Modifier.size(44.dp))
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        text = if (showFavoritesOnly) tr(lang, "Пока нет избранных", "Поки немає обраних", "No favorites yet") else tr(lang, "Треки не найдены", "Треків не знайдено", "No tracks found"),
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        } else {
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
+        // Seamless frosted Sort sheet expanding right from the "Новые" pill!
+        AnimatedVisibility(
+            visible = sortMenuOpen,
+            enter = scaleIn(
+                animationSpec = spring(dampingRatio = 0.78f, stiffness = 380f),
+                initialScale = 0.35f,
+                transformOrigin = TransformOrigin(0.76f, 0f)
+            ) + fadeIn(tween(180)),
+            exit = scaleOut(
+                animationSpec = tween(170, easing = FastOutSlowInEasing),
+                targetScale = 0.45f,
+                transformOrigin = TransformOrigin(0.76f, 0f)
+            ) + fadeOut(tween(130)),
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .padding(top = 52.dp, end = 20.dp)
+                .zIndex(10f)
+        ) {
+            Box(
+                modifier = Modifier
+                    .width(232.dp)
+                    .clip(RoundedCornerShape(28.dp))
+                    .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.94f))
+                    .matteGrainOverlay(grainIntensity.coerceAtLeast(0.35f), MaterialTheme.colorScheme.surfaceVariant)
+                    .padding(8.dp)
             ) {
-                items(items = filtered, key = { it.id }, contentType = { "track_row" }) { track ->
-                    val isSelected = currentTrack?.id == track.id
-                    val isFav = favoriteIds.contains(track.id)
-                    var rowBmp by remember(track.id) { mutableStateOf<Bitmap?>(null) }
-                    val heartPop = remember(track.id) { Animatable(1f) }
-
-                    LaunchedEffect(track.id) { rowBmp = HarmoniaMediaScanner.loadAlbumArt(context, track) }
-
-                    Surface(
-                        onClick = { onTrackClick(track) },
-                        shape = RoundedCornerShape(24.dp),
-                        color = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                            TrackCoverArt(track = track, bitmap = rowBmp, sizeDp = 52, cornerDp = 16)
-                            Spacer(Modifier.width(12.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(track.title, style = MaterialTheme.typography.bodyLarge, color = if (isSelected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                Spacer(Modifier.height(2.dp))
-                                Text(track.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            }
-                            Spacer(Modifier.width(10.dp))
-                            Column(horizontalAlignment = Alignment.End) {
-                                Surface(shape = CircleShape, color = if (track.qualityLabel == "LOSSLESS") accent.copy(0.22f) else MaterialTheme.colorScheme.surfaceVariant) {
-                                    Text("${track.extension} · ${track.qualityLabel}", style = MaterialTheme.typography.labelSmall, color = if (track.qualityLabel == "LOSSLESS") accent else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    TrackSort.entries.forEach { s ->
+                        val active = s == trackSort
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(20.dp))
+                                .background(if (active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                                    onSortChange(s)
+                                    sortMenuOpen = false
                                 }
-                                Spacer(Modifier.height(2.dp))
-                                // Strictly circular click target — ZERO square ripple!
-                                Box(
-                                    modifier = Modifier
-                                        .size(30.dp)
-                                        .clip(CircleShape)
-                                        .clickable(
-                                            interactionSource = remember { MutableInteractionSource() },
-                                            indication = null
-                                        ) {
-                                            onToggleFavorite(track)
-                                            scope.launch {
-                                                heartPop.animateTo(if (!isFav) 1.32f else 0.72f, tween(130))
-                                                heartPop.animateTo(1f, spring(dampingRatio = 0.55f, stiffness = 420f))
-                                            }
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = if (isFav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                                        contentDescription = null,
-                                        tint = if (isFav) accent else MaterialTheme.colorScheme.onSurfaceVariant.copy(0.6f),
-                                        modifier = Modifier.size(20.dp).scale(heartPop.value)
-                                    )
-                                }
-                            }
+                                .padding(horizontal = 14.dp, vertical = 11.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(tr(lang, s.ru, s.uk, s.en), style = MaterialTheme.typography.titleSmall, color = if (active) accent else MaterialTheme.colorScheme.onSurface)
+                            if (active) Icon(Icons.Rounded.Check, null, tint = accent, modifier = Modifier.size(18.dp))
                         }
                     }
                 }
@@ -369,47 +368,37 @@ fun MiniPlayerBar(
             .pointerInput(track.id) {
                 detectHorizontalDragGestures(
                     onDragStart = { dragAccum = 0f },
-                    onHorizontalDrag = { _, dragAmount -> dragAccum += dragAmount },
-                    onDragEnd = {
-                        when {
-                            dragAccum < -90f -> onNext()
-                            dragAccum > 90f -> onPrev()
-                        }
-                        dragAccum = 0f
-                    }
+                    onHorizontalDrag = { _, d -> dragAccum += d },
+                    onDragEnd = { when { dragAccum < -90f -> onNext(); dragAccum > 90f -> onPrev() }; dragAccum = 0f }
                 )
             }
     ) {
         Column {
             Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                TrackCoverArt(track = track, bitmap = bitmap, sizeDp = 46, cornerDp = 14)
+                TrackCoverArt(track, bitmap, 46, 14)
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(track.title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(track.artist, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
                 Spacer(Modifier.width(8.dp))
-                Surface(
-                    onClick = {
-                        onTogglePlay()
-                        scope.launch {
-                            playPop.animateTo(0.86f, tween(90))
-                            playPop.animateTo(1f, spring(dampingRatio = 0.6f, stiffness = 460f))
-                        }
-                    },
-                    shape = CircleShape,
-                    color = accent,
-                    modifier = Modifier.size(40.dp).scale(playPop.value)
+                Box(
+                    modifier = Modifier.size(40.dp).scale(playPop.value).clip(CircleShape).background(accent)
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                            onTogglePlay()
+                            scope.launch { playPop.animateTo(0.86f, tween(90)); playPop.animateTo(1f, spring(0.6f, 460f)) }
+                        },
+                    contentAlignment = Alignment.Center
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(22.dp))
-                    }
+                    Icon(if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(22.dp))
                 }
                 Spacer(Modifier.width(4.dp))
-                Surface(onClick = onNext, shape = CircleShape, color = MaterialTheme.colorScheme.surface.copy(0.9f), modifier = Modifier.size(38.dp)) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Rounded.SkipNext, null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
-                    }
+                Box(
+                    modifier = Modifier.size(38.dp).clip(CircleShape).background(MaterialTheme.colorScheme.surface.copy(0.9f))
+                        .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onNext() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(Icons.Rounded.SkipNext, null, tint = MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(20.dp))
                 }
             }
             Canvas(modifier = Modifier.fillMaxWidth().height(3.dp)) {
@@ -431,18 +420,18 @@ fun HarmoniaBottomNav(
 ) {
     var dragAccum by remember { mutableFloatStateOf(0f) }
 
-    Surface(
-        shape = RoundedCornerShape(32.dp),
-        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.88f),
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .navigationBarsPadding()
             .padding(horizontal = 16.dp, vertical = 8.dp)
+            .clip(RoundedCornerShape(32.dp))
+            .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.90f))
             .matteGrainOverlay(grainIntensity, MaterialTheme.colorScheme.surfaceVariant)
             .pointerInput(currentNavIndex) {
                 detectHorizontalDragGestures(
                     onDragStart = { dragAccum = 0f },
-                    onHorizontalDrag = { _, dragAmount -> dragAccum += dragAmount },
+                    onHorizontalDrag = { _, d -> dragAccum += d },
                     onDragEnd = {
                         when {
                             dragAccum < -60f && currentNavIndex < 3 -> onSelectIndex(currentNavIndex + 1)
@@ -462,14 +451,23 @@ fun HarmoniaBottomNav(
     }
 }
 
+// Single clean Box + CircleShape clip, indication = null — ZERO square-on-square artifact!
 @Composable
 private fun NavPill(icon: ImageVector, label: String, selected: Boolean, onClick: () -> Unit) {
     val bg by animateColorAsState(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent, tween(220), label = "nav_bg")
     val tint by animateColorAsState(if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant, tween(220), label = "nav_tint")
-    val scale by animateFloatAsState(if (selected) 1.04f else 1f, spring(0.72f, 420f), label = "nav_scale")
+    val scale by animateFloatAsState(if (selected) 1.03f else 1f, spring(0.75f, 400f), label = "nav_scale")
 
-    Surface(onClick = onClick, shape = CircleShape, color = bg, modifier = Modifier.scale(scale)) {
-        Row(modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
+    Box(
+        modifier = Modifier
+            .scale(scale)
+            .clip(CircleShape)
+            .background(bg)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onClick() }
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(icon, null, tint = tint, modifier = Modifier.size(20.dp))
             AnimatedVisibility(visible = selected, enter = expandHorizontally(spring(0.8f, 380f)) + fadeIn(tween(180)), exit = shrinkHorizontally(tween(160)) + fadeOut(tween(120))) {
                 Row {
