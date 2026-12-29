@@ -27,6 +27,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlin.math.PI
 import kotlin.math.cos
@@ -43,8 +44,8 @@ object HarmoniaMotion {
     val sortCloseSpec = tween<Float>(durationMillis = 250, easing = FastOutSlowInEasing)
 
     // Плавное вытягивание строки поиска из лупы
-    val searchExpandSpec = tween<Int>(durationMillis = 280, easing = FastOutSlowInEasing)
-    val searchCollapseSpec = tween<Int>(durationMillis = 220, easing = FastOutSlowInEasing)
+    val searchExpandSpec = tween<IntSize>(durationMillis = 280, easing = FastOutSlowInEasing)
+    val searchCollapseSpec = tween<IntSize>(durationMillis = 220, easing = FastOutSlowInEasing)
 
     // Переключение вкладок нижней панели
     val tabScaleInSpec = spring<Float>(dampingRatio = 0.86f, stiffness = 310f)
@@ -99,7 +100,6 @@ fun HarmoniaEngineWaveBanner(accent: Color, active: Boolean) {
             val baseColor = if (active) accent else mutedCol
             val ampScale = if (active) 1f else 0.38f
 
-            // Мягкое фоновое свечение
             val glowX = w * (0.5f + 0.24f * cos(phase.toDouble()).toFloat())
             drawCircle(
                 brush = Brush.radialGradient(
@@ -111,7 +111,6 @@ fun HarmoniaEngineWaveBanner(accent: Color, active: Boolean) {
                 center = Offset(glowX, midY)
             )
 
-            // Три гармонические волны (идеально бесшовный цикл 0..2π)
             val waves = 3
             val steps = 64
             for (wv in 0 until waves) {
@@ -126,7 +125,7 @@ fun HarmoniaEngineWaveBanner(accent: Color, active: Boolean) {
                 for (i in 0..steps) {
                     val t = i / steps.toFloat()
                     val x = w * t
-                    val env = sin(t * PI).toFloat() // плавно сходит в ноль к краям
+                    val env = sin(t * PI).toFloat()
                     val y = midY + sin((t * freq * 2.0 * PI) + phase * speedMult + phaseOffset).toFloat() * amp * env
                     if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
                 }
@@ -137,7 +136,6 @@ fun HarmoniaEngineWaveBanner(accent: Color, active: Boolean) {
                 )
             }
 
-            // Орбитальные точки резонанса
             for (k in 0..2) {
                 val angle = phase + k * (2f * PI.toFloat() / 3f)
                 val nx = w * (0.5f + 0.30f * sin(angle.toDouble()).toFloat())
