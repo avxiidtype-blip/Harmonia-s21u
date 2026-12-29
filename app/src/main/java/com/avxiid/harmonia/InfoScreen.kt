@@ -59,41 +59,20 @@ import kotlin.math.sin
 @Composable
 private fun GeminiSparkIcon(accent: Color, modifier: Modifier = Modifier) {
     Canvas(modifier = modifier.size(18.dp)) {
-        val c = Offset(size.width / 2f, size.height / 2f)
-        val r = size.minDimension * 0.48f
-        val p = Path().apply {
-            moveTo(c.x, c.y - r)
-            quadraticBezierTo(c.x, c.y, c.x + r, c.y)
-            quadraticBezierTo(c.x, c.y, c.x, c.y + r)
-            quadraticBezierTo(c.x, c.y, c.x - r, c.y)
-            quadraticBezierTo(c.x, c.y, c.x, c.y - r)
-            close()
-        }
+        val c = Offset(size.width / 2f, size.height / 2f); val r = size.minDimension * 0.48f
+        val p = Path().apply { moveTo(c.x, c.y - r); quadraticBezierTo(c.x, c.y, c.x + r, c.y); quadraticBezierTo(c.x, c.y, c.x, c.y + r); quadraticBezierTo(c.x, c.y, c.x - r, c.y); quadraticBezierTo(c.x, c.y, c.x, c.y - r); close() }
         drawPath(p, color = accent)
     }
 }
 
-/**
- * Recognizable interlocking 6-petal OpenAI / ChatGPT hexagonal knot mark.
- */
 @Composable
 private fun ChatGptHexIcon(accent: Color, modifier: Modifier = Modifier) {
     Canvas(modifier = modifier.size(18.dp)) {
-        val cx = size.width / 2f
-        val cy = size.height / 2f
-        val petalW = size.width * 0.36f
-        val petalH = size.height * 0.50f
+        val cx = size.width / 2f; val cy = size.height / 2f
+        val petalW = size.width * 0.36f; val petalH = size.height * 0.50f
         val sw = (size.minDimension * 0.085f).coerceAtLeast(1.5f)
-        for (k in 0 until 6) {
-            rotate(degrees = k * 60f, pivot = Offset(cx, cy)) {
-                drawRoundRect(
-                    color = accent,
-                    topLeft = Offset(cx - petalW * 0.18f, cy - petalH * 0.86f),
-                    size = Size(petalW, petalH),
-                    cornerRadius = CornerRadius(petalW * 0.48f, petalW * 0.48f),
-                    style = Stroke(width = sw, cap = StrokeCap.Round)
-                )
-            }
+        for (k in 0 until 6) rotate(k * 60f, Offset(cx, cy)) {
+            drawRoundRect(accent, Offset(cx - petalW * 0.18f, cy - petalH * 0.86f), Size(petalW, petalH), CornerRadius(petalW * 0.48f, petalW * 0.48f), style = Stroke(sw, cap = StrokeCap.Round))
         }
     }
 }
@@ -101,7 +80,6 @@ private fun ChatGptHexIcon(accent: Color, modifier: Modifier = Modifier) {
 @Composable
 private fun HeroAudioTrackAnimation(accent: Color) {
     val phase by rememberInfiniteTransition(label = "hero_wave").animateFloat(0f, (2 * PI).toFloat(), infiniteRepeatable(tween(4200, easing = LinearEasing), RepeatMode.Restart), label = "hero_phase")
-
     Canvas(modifier = Modifier.fillMaxWidth().height(108.dp).padding(horizontal = 8.dp)) {
         val midY = size.height / 2f; val barCount = 22
         val gap = size.width / (barCount * 2.2f); val bw = (size.width - gap * (barCount - 1)) / barCount
@@ -127,29 +105,20 @@ private data class ChangelogEntry(val version: String, val itemsRu: List<String>
 
 private val FullChangelog = listOf(
     ChangelogEntry(
-        "v8.0",
-        listOf("Свой 32-bit float аудиодвижок Harmonia Engine (BETA) с пресетами", "Модуль анимаций HarmoniaMotion.kt и толстые вейвформ-ползунки", "Мягкое втягивающееся вибро S21 Ultra (PRIMITIVE_SLOW_RISE)", "Ускоренное переключение треков и GPU-анимация сортировки", "Расширенный раздел «Инфо» и новые превью в онбординге"),
-        listOf("Власний 32-bit float аудіорушій Harmonia Engine (BETA) з пресетами", "Модуль анімацій HarmoniaMotion.kt і товсті вейвформ-повзунки", "М’яке вібро S21 Ultra (PRIMITIVE_SLOW_RISE)", "Прискорене перемикання треків і GPU-анімація сортування", "Розширений розділ «Інфо» і нові прев’ю в онбордингу"),
-        listOf("Custom 32-bit float Harmonia Engine (BETA) with presets", "Unified HarmoniaMotion.kt module & thick waveform sliders", "Velvety S21 Ultra swell haptics (PRIMITIVE_SLOW_RISE)", "Faster track skips & GPU-accelerated sort sheet", "Expanded Info tab & new onboarding engine previews")
+        "v8.1 Stable / BETA",
+        listOf("Полная стабилизация: права, очередь по mediaId, скорость/питч, таймер сна", "120 Гц свайп плеера без лишней перекомпозиции и замер реальной высоты", "Плавное перестроение списка (animateItemPlacement) и скользящая капсула внизу", "Каскадное раскрытие меню сортировки + BackHandler", "Честный блюр до 0 dp и точное соответствие пресетов Harmonia Motion"),
+        listOf("Повна стабілізація: дозволи, черга за mediaId, швидкість/пітч, таймер сну", "120 Гц свайп плеєра без зайвої перекомпозиції та реальна висота екрану", "Плавне переміщення списку (animateItemPlacement) і ковзна капсула знизу", "Каскадне розкриття меню сортування + BackHandler", "Чесний блюр до 0 dp і точна відповідність пресетів Harmonia Motion"),
+        listOf("Stabilization: permissions, mediaId queue sync, speed/pitch & sleep timer", "120 Hz zero-recomposition player swipe & real measured height", "Smooth list reordering (animateItemPlacement) & gliding bottom-nav capsule", "Staggered sort menu reveal + BackHandler", "True 0 dp blur & motion presets matching previews 1-to-1")
     ),
-    ChangelogEntry("v7.7", listOf("Адаптивный виджет Music 11 (2×2 / 4×1 / 4×2)", "Отдельная вкладка «Виджет» с превью и настройками", "Круглый клик на сердечке и вкладка «Изменения»"), listOf("Адаптивний віджет Music 11 (2×2 / 4×1 / 4×2)", "Окрема вкладка «Віджет» з прев’ю та налаштуваннями", "Круглий клік на сердечку і вкладка «Зміни»"), listOf("Adaptive Music 11 widget (2×2 / 4×1 / 4×2)", "Dedicated Widget settings tab with live preview", "Circular heart ripple & full Changelog tab")),
-    ChangelogEntry("v7.0 – v7.6", listOf("Release-сборка R8, DynamicsProcessing DSP, кэш RMS-волны", "Полноэкранный онбординг, матовое зерно, профили EQ"), listOf("Release-збірка R8, DynamicsProcessing DSP, кеш RMS-хвилі", "Повноекранний онбординг, матове зерно, профілі EQ"), listOf("Release R8 build, DynamicsProcessing DSP, cached RMS", "Onboarding, matte grain & per-device EQ profiles"))
+    ChangelogEntry("v8.0", listOf("Свой 32-bit float аудиодвижок Harmonia Engine (BETA) с пресетами", "Модуль анимаций HarmoniaMotion.kt и толстые вейвформ-ползунки", "Мягкое втягивающееся вибро S21 Ultra (PRIMITIVE_SLOW_RISE)"), listOf("Власний 32-bit float аудіорушій Harmonia Engine (BETA) з пресетами", "Модуль анімацій HarmoniaMotion.kt і товсті вейвформ-повзунки", "М’яке вібро S21 Ultra (PRIMITIVE_SLOW_RISE)"), listOf("Custom 32-bit float Harmonia Engine (BETA) with presets", "Unified HarmoniaMotion.kt & thick waveform sliders", "Velvety S21 Ultra swell haptics (PRIMITIVE_SLOW_RISE)")),
+    ChangelogEntry("v7.0 – v7.7", listOf("Release R8, виджет Music 11, онбординг, DynamicsProcessing DSP"), listOf("Release R8, віджет Music 11, онбординг, DynamicsProcessing DSP"), listOf("Release R8, Music 11 widget, onboarding & DynamicsProcessing DSP"))
 )
 
 @Composable
-fun InfoScreen(
-    lang: AppLang,
-    friendlyDevice: String,
-    accent: Color,
-    onOpenInstagram: () -> Unit,
-    onOpenThanksInstagram: () -> Unit = {}
-) {
+fun InfoScreen(lang: AppLang, friendlyDevice: String, accent: Color, onOpenInstagram: () -> Unit, onOpenThanksInstagram: () -> Unit = {}) {
     var subTab by remember { mutableIntStateOf(0) }
 
-    Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 74.dp, bottom = 168.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
+    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 74.dp, bottom = 168.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterPill(tr(lang, "О плеере", "Про плеєр", "About"), subTab == 0) { subTab = 0 }
             FilterPill(tr(lang, "Изменения", "Зміни", "Changelog"), subTab == 1) { subTab = 1 }
@@ -159,8 +128,7 @@ fun InfoScreen(
             targetState = subTab,
             transitionSpec = {
                 val dir = if (targetState > initialState) 1 else -1
-                (slideInHorizontally(tween(240)) { (it / 6) * dir } + fadeIn(tween(200))) togetherWith
-                    (slideOutHorizontally(tween(180)) { -(it / 8) * dir } + fadeOut(tween(140)))
+                (slideInHorizontally(tween(240)) { (it / 6) * dir } + fadeIn(tween(200))) togetherWith (slideOutHorizontally(tween(180)) { -(it / 8) * dir } + fadeOut(tween(140)))
             },
             label = "info_subtab"
         ) { tab ->
@@ -171,8 +139,17 @@ fun InfoScreen(
                             HeroAudioTrackAnimation(accent = accent)
                             Spacer(Modifier.height(8.dp))
                             Text("Harmonia for S21U", style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onSurface, textAlign = TextAlign.Center)
-                            Spacer(Modifier.height(4.dp))
-                            Text("${tr(lang, "Полностью бесплатный", "Повністю безкоштовний", "Completely free")} • v8.0", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                            Spacer(Modifier.height(8.dp))
+                            Surface(shape = CircleShape, color = accent.copy(alpha = 0.20f)) {
+                                Text("Stable version / BETA", style = MaterialTheme.typography.labelLarge, color = accent, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp))
+                            }
+                            Spacer(Modifier.height(6.dp))
+                            Text(
+                                tr(lang, "Идёт активная стабилизация проекта • Полностью бесплатный • v8.1", "Йде активна стабілізація проєкту • Повністю безкоштовний • v8.1", "Active project stabilization in progress • Completely free • v8.1"),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center
+                            )
                         }
                     }
 
@@ -188,10 +165,7 @@ fun InfoScreen(
                                 Box(modifier = Modifier.size(28.dp).clip(CircleShape).background(accent.copy(0.14f)), contentAlignment = Alignment.Center) { ChatGptHexIcon(accent) }
                                 Text(tr(lang, "Правки и фиксы: Helium & ChatGPT", "Правки і фікси: Helium & ChatGPT", "Refinements & fixes: Helium & ChatGPT"), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
                             }
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier.clip(RoundedCornerShape(14.dp)).clickable { onOpenThanksInstagram() }.padding(vertical = 2.dp)
-                            ) {
+                            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clip(RoundedCornerShape(14.dp)).clickable { onOpenThanksInstagram() }.padding(vertical = 2.dp)) {
                                 Text(tr(lang, "Отдельное спасибо: ", "Окрема подяка: ", "Special thanks: "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text("@why_maks.im", style = MaterialTheme.typography.bodyMedium, color = accent, fontWeight = FontWeight.ExtraBold)
                             }
@@ -206,9 +180,7 @@ fun InfoScreen(
 
                             Text(tr(lang, "Связь с разработчиком", "Зв’язок з розробником", "Contact Developer"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
                             Text(tr(lang, "От Avxiid (by Helium & Gemini) • Нашёл баг или есть идея? Пиши в директ:", "Від Avxiid (by Helium & Gemini) • Знайшов баг або є ідея? Пиши в дірект:", "From Avxiid (by Helium & Gemini) • Found a bug or have an idea? Reach out:"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Button(onClick = onOpenInstagram, shape = CircleShape, modifier = Modifier.height(44.dp)) {
-                                Text("Instagram @avxiid", modifier = Modifier.padding(horizontal = 14.dp))
-                            }
+                            Button(onClick = onOpenInstagram, shape = CircleShape, modifier = Modifier.height(44.dp)) { Text("Instagram @avxiid", modifier = Modifier.padding(horizontal = 14.dp)) }
                         }
                     }
 
@@ -228,9 +200,7 @@ fun InfoScreen(
                     FullChangelog.forEach { entry ->
                         Surface(shape = RoundedCornerShape(26.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
                             Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Surface(shape = CircleShape, color = accent.copy(0.16f)) {
-                                    Text(entry.version, style = MaterialTheme.typography.labelLarge, color = accent, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
-                                }
+                                Surface(shape = CircleShape, color = accent.copy(0.16f)) { Text(entry.version, style = MaterialTheme.typography.labelLarge, color = accent, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) }
                                 val lines = when (lang) { AppLang.UK -> entry.itemsUk; AppLang.EN -> entry.itemsEn; else -> entry.itemsRu }
                                 lines.forEach { line -> Text("• $line", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                             }
