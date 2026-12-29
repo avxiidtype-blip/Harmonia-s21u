@@ -35,11 +35,13 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.OfflineBolt
 import androidx.compose.material.icons.rounded.Speaker
+import androidx.compose.material.icons.rounded.TouchApp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -62,6 +64,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -69,36 +72,127 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
+import kotlin.math.PI
+import kotlin.math.cos
+import kotlin.math.sin
 
 @Composable
 fun HarmoniaSplashScreen(lang: AppLang, accent: Color) {
-    val pulse by rememberInfiniteTransition(label = "splash_pulse").animateFloat(0.94f, 1.04f, infiniteRepeatable(tween(720, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "splash_scale")
-    val barWave by rememberInfiniteTransition(label = "splash_wave").animateFloat(0.45f, 1f, infiniteRepeatable(tween(640, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "splash_bars")
+    val pulse by rememberInfiniteTransition(label = "splash_pulse").animateFloat(
+        0.94f, 1.04f,
+        infiniteRepeatable(tween(720, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "splash_scale"
+    )
+    val barWave by rememberInfiniteTransition(label = "splash_wave").animateFloat(
+        0.45f, 1f,
+        infiniteRepeatable(tween(640, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        label = "splash_bars"
+    )
 
-    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.Center) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
+        contentAlignment = Alignment.Center
+    ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(modifier = Modifier.size(92.dp).scale(pulse).clip(RoundedCornerShape(30.dp)).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
+            Box(
+                modifier = Modifier
+                    .size(92.dp)
+                    .scale(pulse)
+                    .clip(RoundedCornerShape(30.dp))
+                    .background(MaterialTheme.colorScheme.primaryContainer),
+                contentAlignment = Alignment.Center
+            ) {
                 Canvas(modifier = Modifier.size(48.dp)) {
                     val heights = listOf(0.45f * barWave, 1f, 0.72f * barWave, 0.5f)
-                    val gap = size.width * 0.12f; val bw = (size.width - gap * 3) / 4f
+                    val gap = size.width * 0.12f
+                    val bw = (size.width - gap * 3) / 4f
                     heights.forEachIndexed { idx, hf ->
                         val h = (size.height * hf).coerceAtLeast(size.height * 0.25f)
-                        drawRoundRect(accent, Offset(idx * (bw + gap), (size.height - h) / 2f), Size(bw, h), CornerRadius(bw / 2f, bw / 2f))
+                        drawRoundRect(
+                            accent,
+                            Offset(idx * (bw + gap), (size.height - h) / 2f),
+                            Size(bw, h),
+                            CornerRadius(bw / 2f, bw / 2f)
+                        )
                     }
                 }
             }
             Spacer(Modifier.height(20.dp))
-            Text("Harmonia for S21U", style = MaterialTheme.typography.headlineSmall, color = MaterialTheme.colorScheme.onBackground)
+            Text(
+                "Harmonia for S21U",
+                style = MaterialTheme.typography.headlineSmall,
+                color = MaterialTheme.colorScheme.onBackground
+            )
             Spacer(Modifier.height(6.dp))
-            Text(tr(lang, "От Avxiid", "Від Avxiid", "From Avxiid"), style = MaterialTheme.typography.labelLarge, color = accent)
+            Text(
+                tr(lang, "От Avxiid", "Від Avxiid", "From Avxiid"),
+                style = MaterialTheme.typography.labelLarge,
+                color = accent
+            )
         }
     }
 }
 
 @Composable
+private fun OnboardingAmbientBackground(accent: Color) {
+    val drift by rememberInfiniteTransition(label = "onb_mesh").animateFloat(
+        initialValue = 0f,
+        targetValue = (2f * PI).toFloat(),
+        animationSpec = infiniteRepeatable(tween(14_000, easing = LinearEasing), RepeatMode.Restart),
+        label = "onb_mesh_phase"
+    )
+    val bgColor = MaterialTheme.colorScheme.background
+    val softSecondary = MaterialTheme.colorScheme.primaryContainer
+
+    Canvas(modifier = Modifier.fillMaxSize().background(bgColor)) {
+        val w = size.width
+        val h = size.height
+        val c1 = Offset(w * (0.20f + 0.12f * cos(drift)), h * (0.14f + 0.06f * sin(drift)))
+        val c2 = Offset(w * (0.86f + 0.08f * sin(drift * 0.8f)), h * (0.42f + 0.08f * cos(drift * 0.8f)))
+        val c3 = Offset(w * (0.34f + 0.10f * sin(drift * 0.6f)), h * (0.88f + 0.05f * cos(drift * 0.6f)))
+
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(accent.copy(alpha = 0.22f), Color.Transparent),
+                center = c1,
+                radius = w * 0.88f
+            ),
+            radius = w * 0.88f,
+            center = c1
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(softSecondary.copy(alpha = 0.55f), Color.Transparent),
+                center = c2,
+                radius = w * 0.92f
+            ),
+            radius = w * 0.92f,
+            center = c2
+        )
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(accent.copy(alpha = 0.14f), Color.Transparent),
+                center = c3,
+                radius = w * 0.78f
+            ),
+            radius = w * 0.78f,
+            center = c3
+        )
+    }
+}
+
+@Composable
 private fun VectorFlag(lang: AppLang, modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier.size(width = 44.dp, height = 30.dp).clip(RoundedCornerShape(8.dp)).border(1.dp, MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.28f), RoundedCornerShape(8.dp))) {
-        val w = size.width; val h = size.height
+    Canvas(
+        modifier = modifier
+            .size(width = 44.dp, height = 30.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .border(1.dp, MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.28f), RoundedCornerShape(8.dp))
+    ) {
+        val w = size.width
+        val h = size.height
         when (lang) {
             AppLang.UK -> {
                 drawRect(Color(0xFF0057B7), Offset.Zero, Size(w, h / 2f))
@@ -126,27 +220,49 @@ private fun VectorFlag(lang: AppLang, modifier: Modifier = Modifier) {
 
 @Composable
 private fun DeviceScanIntro(lang: AppLang, friendlyDevice: String, accent: Color) {
-    val phase by rememberInfiniteTransition(label = "dev_scan").animateFloat(0f, 1f, infiniteRepeatable(tween(1500, easing = LinearEasing), RepeatMode.Restart), label = "dev_scan_p")
+    val phase by rememberInfiniteTransition(label = "dev_scan").animateFloat(
+        0f, 1f,
+        infiniteRepeatable(tween(1500, easing = LinearEasing), RepeatMode.Restart),
+        label = "dev_scan_p"
+    )
     val isS21U = isRealGalaxyS21Ultra()
 
-    Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.padding(horizontal = 32.dp)) {
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        OnboardingAmbientBackground(accent = accent)
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.padding(horizontal = 32.dp)
+        ) {
             Box(modifier = Modifier.size(168.dp), contentAlignment = Alignment.Center) {
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val rMax = size.minDimension / 2f
                     for (k in 0..2) {
                         val p = (phase + k * 0.33f) % 1f
-                        drawCircle(color = accent.copy(alpha = (1f - p) * 0.45f), radius = rMax * (0.28f + p * 0.72f), style = Stroke(width = 4f))
+                        drawCircle(
+                            color = accent.copy(alpha = (1f - p) * 0.45f),
+                            radius = rMax * (0.28f + p * 0.72f),
+                            style = Stroke(width = 4f)
+                        )
                     }
                     drawCircle(color = accent.copy(alpha = 0.16f), radius = rMax * 0.36f)
                 }
                 Icon(Icons.Rounded.GraphicEq, null, tint = accent, modifier = Modifier.size(40.dp))
             }
             Spacer(Modifier.height(20.dp))
-            Text(tr(lang, "Определяем устройство…", "Визначаємо пристрій…", "Detecting device…"), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground, textAlign = TextAlign.Center)
+            Text(
+                tr(lang, "Определяем устройство…", "Визначаємо пристрій…", "Detecting device…"),
+                style = MaterialTheme.typography.titleLarge,
+                color = MaterialTheme.colorScheme.onBackground,
+                textAlign = TextAlign.Center
+            )
             Spacer(Modifier.height(8.dp))
-            Surface(shape = CircleShape, color = accent.copy(0.14f)) {
-                Text("$friendlyDevice • ${if (isS21U) "S21U Profile" else "Universal Audio"}", style = MaterialTheme.typography.labelLarge, color = accent, modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp))
+            Surface(shape = CircleShape, color = accent.copy(0.16f)) {
+                Text(
+                    "$friendlyDevice • ${if (isS21U) "S21U Profile" else "Universal Audio"}",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = accent,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp)
+                )
             }
         }
     }
@@ -168,131 +284,386 @@ fun OnboardingScreen(
 ) {
     var scanning by remember { mutableStateOf(true) }
     var step by remember { mutableIntStateOf(0) }
+    val totalSteps = 4
 
-    LaunchedEffect(Unit) { delay(1850L); scanning = false }
+    LaunchedEffect(Unit) {
+        delay(1750L)
+        scanning = false
+    }
 
     if (scanning) {
         DeviceScanIntro(lang = lang, friendlyDevice = friendlyDevice, accent = accent)
         return
     }
 
-    Column(
-        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().navigationBarsPadding().padding(horizontal = 22.dp, vertical = 14.dp)
-    ) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (i in 0..2) Box(modifier = Modifier.height(8.dp).width(if (i == step) 28.dp else 10.dp).clip(CircleShape).background(if (i == step) accent else MaterialTheme.colorScheme.surfaceVariant))
-            }
-            TextButton(onClick = { onHaptic(); onFinish() }) {
-                Text(tr(lang, "Пропустить", "Пропустити", "Skip"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
-            }
-        }
+    Box(modifier = Modifier.fillMaxSize()) {
+        OnboardingAmbientBackground(accent = accent)
 
-        Spacer(Modifier.height(14.dp))
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .statusBarsPadding()
+                .navigationBarsPadding()
+                .padding(horizontal = 22.dp, vertical = 14.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    for (i in 0 until totalSteps) {
+                        Box(
+                            modifier = Modifier
+                                .height(8.dp)
+                                .width(if (i == step) 28.dp else 10.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (i == step) accent
+                                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.24f)
+                                )
+                        )
+                    }
+                }
+                TextButton(onClick = { onHaptic(); onFinish() }) {
+                    Text(
+                        tr(lang, "Пропустить", "Пропустити", "Skip"),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
+            }
 
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            AnimatedContent(
-                targetState = step,
-                transitionSpec = {
-                    val dir = if (targetState > initialState) 1 else -1
-                    (slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { (it / 4) * dir } + fadeIn(tween(220))) togetherWith
-                        (slideOutHorizontally(tween(220)) { -(it / 6) * dir } + fadeOut(tween(150)))
-                },
-                label = "onboarding_step"
-            ) { s ->
-                when (s) {
-                    0 -> Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(tr(lang, "Выбери язык", "Обери мову", "Choose language"), style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onBackground)
-                        Text(tr(lang, "Интерфейс мгновенно переключится.", "Інтерфейс миттєво перемкнеться.", "Interface updates immediately."), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        Spacer(Modifier.height(10.dp))
-                        AppLang.entries.forEach { item ->
-                            val selected = item == lang
-                            Surface(onClick = { onHaptic(); onLangChange(item) }, shape = RoundedCornerShape(26.dp), color = if (selected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-                                Row(modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    VectorFlag(item)
-                                    Spacer(Modifier.width(16.dp))
-                                    Text(item.label, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-                                    if (selected) Box(modifier = Modifier.size(28.dp).clip(CircleShape).background(accent), contentAlignment = Alignment.Center) {
-                                        Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.size(16.dp))
+            Spacer(Modifier.height(14.dp))
+
+            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+                AnimatedContent(
+                    targetState = step,
+                    transitionSpec = {
+                        val dir = if (targetState > initialState) 1 else -1
+                        (slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { (it / 4) * dir } + fadeIn(tween(220))) togetherWith
+                            (slideOutHorizontally(tween(220)) { -(it / 6) * dir } + fadeOut(tween(150)))
+                    },
+                    label = "onboarding_step"
+                ) { s ->
+                    when (s) {
+                        0 -> Column(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text(
+                                tr(lang, "Выбери язык", "Обери мову", "Choose language"),
+                                style = MaterialTheme.typography.displaySmall,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                            Text(
+                                tr(lang, "Интерфейс мгновенно переключится.", "Інтерфейс миттєво перемкнеться.", "Interface updates immediately."),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            AppLang.entries.forEach { item ->
+                                val selected = item == lang
+                                Surface(
+                                    onClick = { onHaptic(); onLangChange(item) },
+                                    shape = RoundedCornerShape(26.dp),
+                                    color = if (selected) {
+                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.86f)
+                                    } else {
+                                        MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .border(
+                                            width = if (selected) 1.5.dp else 1.dp,
+                                            color = if (selected) accent.copy(alpha = 0.55f)
+                                            else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.06f),
+                                            shape = RoundedCornerShape(26.dp)
+                                        )
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 18.dp, vertical = 16.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        VectorFlag(item)
+                                        Spacer(Modifier.width(16.dp))
+                                        Text(
+                                            item.label,
+                                            style = MaterialTheme.typography.titleMedium,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        if (selected) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(28.dp)
+                                                    .clip(CircleShape)
+                                                    .background(accent),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Icon(
+                                                    Icons.Rounded.Check,
+                                                    null,
+                                                    tint = MaterialTheme.colorScheme.onPrimary,
+                                                    modifier = Modifier.size(16.dp)
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
                         }
-                    }
 
-                    1 -> Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text(tr(lang, "Тема и цвет", "Тема та колір", "Theme & color"), style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onBackground)
-                        AppThemeMode.entries.forEach { m ->
-                            val sel = m == themeMode
-                            Surface(onClick = { onHaptic(); onThemeChange(m) }, shape = RoundedCornerShape(22.dp), color = if (sel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-                                Row(modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Text(tr(lang, m.labelRu, m.labelUk, m.labelEn), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, modifier = Modifier.weight(1f))
-                                    if (sel) Icon(Icons.Rounded.Check, null, tint = accent, modifier = Modifier.size(20.dp))
+                        1 -> Column(
+                            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text(
+                                tr(lang, "Тема и цвет", "Тема та колір", "Theme & color"),
+                                style = MaterialTheme.typography.displaySmall,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                            AppThemeMode.entries.forEach { m ->
+                                val sel = m == themeMode
+                                Surface(
+                                    onClick = { onHaptic(); onThemeChange(m) },
+                                    shape = RoundedCornerShape(22.dp),
+                                    color = if (sel) {
+                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.86f)
+                                    } else {
+                                        MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)
+                                    },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .border(
+                                            width = 1.dp,
+                                            color = if (sel) accent.copy(0.45f) else MaterialTheme.colorScheme.onSurface.copy(0.05f),
+                                            shape = RoundedCornerShape(22.dp)
+                                        )
+                                ) {
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            tr(lang, m.labelRu, m.labelUk, m.labelEn),
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = MaterialTheme.colorScheme.onSurface,
+                                            modifier = Modifier.weight(1f)
+                                        )
+                                        if (sel) Icon(Icons.Rounded.Check, null, tint = accent, modifier = Modifier.size(20.dp))
+                                    }
                                 }
                             }
-                        }
-                        Spacer(Modifier.height(4.dp))
-                        Text(tr(lang, "Акцент (включая ч/б)", "Акцент (включаючи ч/б)", "Accent (incl. B/W)"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        accentSwatches.chunked(6).forEachIndexed { rowIdx, rowColors ->
-                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                rowColors.forEachIndexed { colIdx, col ->
-                                    val idx = rowIdx * 6 + colIdx
-                                    val sel = idx == accentIndex
-                                    Box(modifier = Modifier.size(40.dp).clip(CircleShape).background(col).border(if (sel) 2.5.dp else 1.dp, if (sel) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant.copy(0.25f), CircleShape).clickable { onHaptic(); onAccentChange(idx) }, contentAlignment = Alignment.Center) {
-                                        if (sel) Icon(Icons.Rounded.Check, null, tint = if (col == Color.White) Color.Black else Color.White, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                tr(lang, "Акцент (включая ч/б)", "Акцент (включаючи ч/б)", "Accent (incl. B/W)"),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            accentSwatches.chunked(6).forEachIndexed { rowIdx, rowColors ->
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    rowColors.forEachIndexed { colIdx, col ->
+                                        val idx = rowIdx * 6 + colIdx
+                                        val sel = idx == accentIndex
+                                        Box(
+                                            modifier = Modifier
+                                                .size(40.dp)
+                                                .clip(CircleShape)
+                                                .background(col)
+                                                .border(
+                                                    if (sel) 2.5.dp else 1.dp,
+                                                    if (sel) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant.copy(0.25f),
+                                                    CircleShape
+                                                )
+                                                .clickable { onHaptic(); onAccentChange(idx) },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            if (sel) Icon(
+                                                Icons.Rounded.Check,
+                                                null,
+                                                tint = if (col == Color.White) Color.Black else Color.White,
+                                                modifier = Modifier.size(18.dp)
+                                            )
+                                        }
                                     }
                                 }
                             }
                         }
-                    }
 
-                    else -> {
-                        val betaPulse by rememberInfiniteTransition(label = "beta_pulse").animateFloat(0.45f, 1f, infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "beta_alpha")
-                        Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            Text(tr(lang, "Что умеет плеер", "Що вміє плеєр", "Highlights"), style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onBackground)
+                        // Отдельный чистый шаг — только анимации и физика
+                        2 -> Column(
+                            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(14.dp)
+                        ) {
+                            Text(
+                                tr(lang, "Анимации и физика", "Анімації та фізика", "Motion & Physics"),
+                                style = MaterialTheme.typography.displaySmall,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                            Text(
+                                tr(
+                                    lang,
+                                    "Единый модуль Harmonia Motion отвечает за плавность переходов, карточек и ползунков.",
+                                    "Єдиний модуль Harmonia Motion відповідає за плавність переходів, карток і повзунків.",
+                                    "One unified Harmonia Motion engine drives transitions, cards & sliders."
+                                ),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
 
-                            Surface(shape = RoundedCornerShape(26.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
-                                Column(modifier = Modifier.padding(14.dp)) {
-                                    Text(tr(lang, "Движок Harmonia Motion", "Рушій Harmonia Motion", "Harmonia Motion Engine"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
-                                    Text(tr(lang, "Единая бесшовная физика переходов и ползунков.", "Єдина безшовна фізика переходів і повзунків.", "Unified seamless physics across transitions & sliders."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Spacer(Modifier.height(10.dp))
+                            Surface(
+                                shape = RoundedCornerShape(28.dp),
+                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.80f),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .border(1.dp, accent.copy(0.22f), RoundedCornerShape(28.dp))
+                            ) {
+                                Column(modifier = Modifier.padding(16.dp)) {
+                                    Text(
+                                        tr(lang, "Движок Harmonia Motion", "Рушій Harmonia Motion", "Harmonia Motion Engine"),
+                                        style = MaterialTheme.typography.titleMedium,
+                                        color = MaterialTheme.colorScheme.onSurface
+                                    )
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        tr(lang, "6 пресетов физики • 120 Гц с автосном LTPO", "6 пресетів фізики • 120 Гц з автосном LTPO", "6 physics presets • 120 Hz LTPO-friendly"),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                    Spacer(Modifier.height(14.dp))
                                     HarmoniaMotionShowcaseBanner(accent = accent)
                                 }
                             }
 
-                            Surface(shape = RoundedCornerShape(26.dp), color = accent.copy(0.12f), modifier = Modifier.fillMaxWidth()) {
-                                Column(modifier = Modifier.padding(14.dp)) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Box(modifier = Modifier.size(10.dp).alpha(betaPulse).clip(CircleShape).background(accent))
-                                        Spacer(Modifier.width(8.dp))
-                                        Text(tr(lang, "HARMONIA ENGINE • BETA", "HARMONIA ENGINE • BETA", "HARMONIA ENGINE • BETA"), style = MaterialTheme.typography.labelMedium, color = accent)
-                                    }
-                                    Spacer(Modifier.height(4.dp))
-                                    Text(tr(lang, "Собственный 32-bit float аудиодвижок в активной разработке: Sub-Bass, Warmth, Stereo Widener, Crossfeed и Reverb.", "Власний 32-bit float аудіорушій в активній розробці: Sub-Bass, Warmth, Stereo Widener, Crossfeed та Reverb.", "Custom 32-bit float audio engine in active beta: Sub-Bass, Warmth, Stereo Widener, Crossfeed & Reverb."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                    Spacer(Modifier.height(10.dp))
-                                    HarmoniaEngineWaveBanner(accent = accent, active = true)
-                                }
-                            }
+                            FeatureMiniCard(
+                                Icons.Rounded.TouchApp,
+                                tr(lang, "Мягкий отклик S21 Ultra", "М'який відгук S21 Ultra", "Velvet S21 Ultra Haptics"),
+                                tr(lang, "Плавная нарастающая вибрация вместо резких щелчков.", "Плавна наростаюча вібрація замість різких клацань.", "Slow-rise tactile swell instead of harsh clicks."),
+                                accent
+                            )
+                            FeatureMiniCard(
+                                Icons.Rounded.AutoAwesome,
+                                tr(lang, "Анимации спят на паузе", "Анімації сплять на паузі", "Idle-aware rendering"),
+                                tr(lang, "Экономит батарею и не греет телефон в фоне.", "Економить батарею і не гріє телефон у фоні.", "Saves battery and keeps thermals cool."),
+                                accent
+                            )
+                        }
 
-                            FeatureMiniCard(Icons.Rounded.MusicNote, tr(lang, "Честная карта громкости", "Чесна карта гучності", "Real RMS Waveform"), tr(lang, "Плавный зум при удержании и кэш на диске.", "Плавний зум при утриманні та кеш на диску.", "Smooth hold-to-zoom waveform cached to disk."), accent)
-                            FeatureMiniCard(Icons.Rounded.Speaker, tr(lang, "Профили устройств", "Профілі пристроїв", "Device Profiles"), tr(lang, "Режим S21 Ultra активируется только на S21 Ultra.", "Режим S21 Ultra активується лише на S21 Ultra.", "S21 Ultra profile locks exclusively to S21 Ultra."), accent)
-                            FeatureMiniCard(Icons.Rounded.OfflineBolt, tr(lang, "100% оффлайн и бесплатно", "100% офлайн і безкоштовно", "100% offline & free"), tr(lang, "Без рекламы, трекеров и лишнего мусора.", "Без реклами, трекерів і зайвого сміття.", "Zero ads, zero trackers, smooth 120 Hz."), accent)
+                        // Отдельный чистый шаг — звуковой движок
+                        else -> {
+                            val betaPulse by rememberInfiniteTransition(label = "beta_pulse").animateFloat(
+                                0.45f, 1f,
+                                infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+                                label = "beta_alpha"
+                            )
+                            Column(
+                                modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
+                            ) {
+                                Text(
+                                    tr(lang, "Звуковой движок", "Звуковий рушій", "Audio Engine"),
+                                    style = MaterialTheme.typography.displaySmall,
+                                    color = MaterialTheme.colorScheme.onBackground
+                                )
+
+                                Surface(
+                                    shape = RoundedCornerShape(28.dp),
+                                    color = accent.copy(0.14f),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .border(1.dp, accent.copy(0.28f), RoundedCornerShape(28.dp))
+                                ) {
+                                    Column(modifier = Modifier.padding(16.dp)) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(10.dp)
+                                                    .alpha(betaPulse)
+                                                    .clip(CircleShape)
+                                                    .background(accent)
+                                            )
+                                            Spacer(Modifier.width(8.dp))
+                                            Text(
+                                                "HARMONIA ENGINE • BETA",
+                                                style = MaterialTheme.typography.labelMedium,
+                                                color = accent
+                                            )
+                                        }
+                                        Spacer(Modifier.height(6.dp))
+                                        Text(
+                                            tr(
+                                                lang,
+                                                "Собственный 32-bit float аудиодвижок: Sub-Bass, Warmth, Stereo Widener, Crossfeed и Reverb с защитой от хрипов.",
+                                                "Власний 32-bit float аудіорушій: Sub-Bass, Warmth, Stereo Widener, Crossfeed та Reverb із захистом від хрипів.",
+                                                "Custom 32-bit float DSP: Sub-Bass, Warmth, Stereo Widener, Crossfeed & Reverb with soft-knee limiter."
+                                            ),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        Spacer(Modifier.height(12.dp))
+                                        HarmoniaEngineWaveBanner(accent = accent, active = true)
+                                    }
+                                }
+
+                                FeatureMiniCard(
+                                    Icons.Rounded.MusicNote,
+                                    tr(lang, "Честная карта громкости", "Чесна карта гучності", "Real RMS Waveform"),
+                                    tr(lang, "Плавный зум при удержании и кэш на диске.", "Плавний зум при утриманні та кеш на диску.", "Smooth hold-to-zoom waveform cached to disk."),
+                                    accent
+                                )
+                                FeatureMiniCard(
+                                    Icons.Rounded.Speaker,
+                                    tr(lang, "Профили устройств", "Профілі пристроїв", "Device Profiles"),
+                                    tr(lang, "Режим S21 Ultra активируется только на S21 Ultra.", "Режим S21 Ultra активується лише на S21 Ultra.", "S21 Ultra profile locks exclusively to S21 Ultra."),
+                                    accent
+                                )
+                                FeatureMiniCard(
+                                    Icons.Rounded.OfflineBolt,
+                                    tr(lang, "100% оффлайн и бесплатно", "100% офлайн і безкоштовно", "100% offline & free"),
+                                    tr(lang, "Без рекламы, трекеров и лишнего мусора.", "Без реклами, трекерів і зайвого сміття.", "Zero ads, zero trackers, smooth 120 Hz."),
+                                    accent
+                                )
+                            }
                         }
                     }
                 }
             }
-        }
 
-        Row(modifier = Modifier.fillMaxWidth().padding(top = 12.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            if (step > 0) {
-                Surface(onClick = { onHaptic(); step-- }, shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.height(54.dp)) {
-                    Box(modifier = Modifier.padding(horizontal = 22.dp), contentAlignment = Alignment.Center) {
-                        Text(tr(lang, "Назад", "Назад", "Back"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface)
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                if (step > 0) {
+                    Surface(
+                        onClick = { onHaptic(); step-- },
+                        shape = CircleShape,
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.85f),
+                        modifier = Modifier.height(54.dp)
+                    ) {
+                        Box(modifier = Modifier.padding(horizontal = 22.dp), contentAlignment = Alignment.Center) {
+                            Text(
+                                tr(lang, "Назад", "Назад", "Back"),
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
                     }
                 }
-            }
-            Button(onClick = { onHaptic(); if (step < 2) step++ else onFinish() }, shape = CircleShape, colors = ButtonDefaults.buttonColors(containerColor = accent), modifier = Modifier.weight(1f).height(54.dp)) {
-                Text(if (step < 2) tr(lang, "Далее", "Далі", "Next") else tr(lang, "Сохранить и начать", "Зберегти і почати", "Save & Start"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.ExtraBold)
+                Button(
+                    onClick = { onHaptic(); if (step < totalSteps - 1) step++ else onFinish() },
+                    shape = CircleShape,
+                    colors = ButtonDefaults.buttonColors(containerColor = accent),
+                    modifier = Modifier.weight(1f).height(54.dp)
+                ) {
+                    Text(
+                        if (step < totalSteps - 1) tr(lang, "Далее", "Далі", "Next")
+                        else tr(lang, "Сохранить и начать", "Зберегти і почати", "Save & Start"),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onPrimary,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
             }
         }
     }
@@ -300,9 +671,21 @@ fun OnboardingScreen(
 
 @Composable
 private fun FeatureMiniCard(icon: ImageVector, title: String, desc: String, accent: Color) {
-    Surface(shape = RoundedCornerShape(24.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+    Surface(
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surface.copy(alpha = 0.78f),
+        modifier = Modifier
+            .fillMaxWidth()
+            .border(1.dp, MaterialTheme.colorScheme.onSurface.copy(alpha = 0.05f), RoundedCornerShape(24.dp))
+    ) {
         Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(modifier = Modifier.size(44.dp).clip(RoundedCornerShape(15.dp)).background(accent.copy(0.16f)), contentAlignment = Alignment.Center) {
+            Box(
+                modifier = Modifier
+                    .size(44.dp)
+                    .clip(RoundedCornerShape(15.dp))
+                    .background(accent.copy(0.16f)),
+                contentAlignment = Alignment.Center
+            ) {
                 Icon(icon, null, tint = accent, modifier = Modifier.size(22.dp))
             }
             Spacer(Modifier.width(12.dp))
