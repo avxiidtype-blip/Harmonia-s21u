@@ -242,24 +242,11 @@ fun SettingsScreen(
                                 Text(tr(lang, "Включить Harmonia Engine", "Увімкнути Harmonia Engine", "Enable Harmonia Engine"), style = MaterialTheme.typography.titleSmall)
                                 Text(tr(lang, "При первом включении ставится Flagship-профиль", "При першому ввімкненні ставиться Flagship-профіль", "Auto-applies Flagship tuning for instant effect"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            Switch(
-                                checked = engine.enabled,
-                                onCheckedChange = { turningOn ->
-                                    if (turningOn) onEngineChange(applyEnginePreset(engine, engine.preset))
-                                    else onEngineChange(engine.copy(enabled = false))
-                                    onSliderResetHaptic()
-                                },
-                                colors = SwitchDefaults.colors(checkedTrackColor = accent)
-                            )
+                            Switch(checked = engine.enabled, onCheckedChange = { turningOn -> if (turningOn) onEngineChange(applyEnginePreset(engine, engine.preset)) else onEngineChange(engine.copy(enabled = false)); onSliderResetHaptic() }, colors = SwitchDefaults.colors(checkedTrackColor = accent))
                         }
                         Spacer(Modifier.height(10.dp))
                         Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            HarmoniaEnginePreset.entries.forEach { p ->
-                                FilterPill(tr(lang, p.labelRu, p.labelUk, p.labelEn), engine.enabled && engine.preset == p) {
-                                    onEngineChange(applyEnginePreset(engine, p))
-                                    onSliderResetHaptic()
-                                }
-                            }
+                            HarmoniaEnginePreset.entries.forEach { p -> FilterPill(tr(lang, p.labelRu, p.labelUk, p.labelEn), engine.enabled && engine.preset == p) { onEngineChange(applyEnginePreset(engine, p)); onSliderResetHaptic() } }
                         }
                         Spacer(Modifier.height(8.dp))
                         Text(tr(lang, "Подсказка: двойной тап по любому ползунку сбрасывает его", "Підказка: подвійний тап по повзунку скидає його", "Tip: double-tap any slider to reset it"), style = MaterialTheme.typography.labelSmall, color = accent)
@@ -349,22 +336,10 @@ fun SettingsScreen(
                             Text("Session #$realSessionId • ${tr(lang, "Бас 135 Hz • Лимитер ВКЛ", "Бас 135 Hz • Лімітер УВІМК", "Bass 135 Hz • Limiter ON")}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                         Spacer(Modifier.height(14.dp))
-                        Button(
-                            onClick = { if (isS21U) onWarmBassToggle() },
-                            enabled = isS21U,
-                            shape = CircleShape,
-                            colors = ButtonDefaults.buttonColors(containerColor = if (warmBassEnabled && isS21U) Color(0xFF10B981) else accent, disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant),
-                            modifier = Modifier.fillMaxWidth().height(52.dp)
-                        ) {
+                        Button(onClick = { if (isS21U) onWarmBassToggle() }, enabled = isS21U, shape = CircleShape, colors = ButtonDefaults.buttonColors(containerColor = if (warmBassEnabled && isS21U) Color(0xFF10B981) else accent, disabledContainerColor = MaterialTheme.colorScheme.surfaceVariant), modifier = Modifier.fillMaxWidth().height(52.dp)) {
                             Icon(if (!isS21U) Icons.Rounded.Lock else if (warmBassEnabled) Icons.Rounded.Check else Icons.Rounded.GraphicEq, null, tint = if (!isS21U) MaterialTheme.colorScheme.onSurfaceVariant else if (warmBassEnabled) Color.White else MaterialTheme.colorScheme.onPrimary)
                             Spacer(Modifier.width(8.dp))
-                            Text(
-                                if (!isS21U) tr(lang, "Доступно только на S21 Ultra", "Доступно лише на S21 Ultra", "Galaxy S21 Ultra only")
-                                else if (warmBassEnabled) tr(lang, "S21 Ultra Warm Bass — Активно", "S21 Ultra Warm Bass — Активно", "S21 Ultra Warm Bass — Active")
-                                else tr(lang, "Включить S21 Ultra Warm Bass", "Увімкнути S21 Ultra Warm Bass", "Enable S21 Ultra Warm Bass"),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = if (!isS21U) MaterialTheme.colorScheme.onSurfaceVariant else if (warmBassEnabled) Color.White else MaterialTheme.colorScheme.onPrimary
-                            )
+                            Text(if (!isS21U) tr(lang, "Доступно только на S21 Ultra", "Доступно лише на S21 Ultra", "Galaxy S21 Ultra only") else if (warmBassEnabled) tr(lang, "S21 Ultra Warm Bass — Активно", "S21 Ultra Warm Bass — Активно", "S21 Ultra Warm Bass — Active") else tr(lang, "Включить S21 Ultra Warm Bass", "Увімкнути S21 Ultra Warm Bass", "Enable S21 Ultra Warm Bass"), style = MaterialTheme.typography.labelLarge, color = if (!isS21U) MaterialTheme.colorScheme.onSurfaceVariant else if (warmBassEnabled) Color.White else MaterialTheme.colorScheme.onPrimary)
                         }
                     }
 
@@ -395,22 +370,14 @@ fun SettingsScreen(
                 SettingsSubpage.APPEARANCE -> {
                     ExpressiveSectionCard(tr(lang, "Тема и 12 акцентов (включая ч/б)", "Тема та 12 акцентів (включно з ч/б)", "Theme & 12 Accents (incl. B/W)")) {
                         Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            AppThemeMode.entries.forEach { m ->
-                                FilterPill(tr(lang, m.labelRu, m.labelUk, m.labelEn), m == themeMode) { onThemeChange(m) }
-                            }
+                            AppThemeMode.entries.forEach { m -> FilterPill(tr(lang, m.labelRu, m.labelUk, m.labelEn), m == themeMode) { onThemeChange(m) } }
                         }
                         Spacer(Modifier.height(14.dp))
                         accentSwatches.chunked(6).forEachIndexed { rowIdx, rowColors ->
                             Row(modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                                 rowColors.forEachIndexed { colIdx, col ->
-                                    val idx = rowIdx * 6 + colIdx
-                                    val sel = idx == accentIndex
-                                    Box(
-                                        modifier = Modifier.size(40.dp).clip(CircleShape).background(col)
-                                            .border(if (sel) 2.5.dp else 1.dp, if (sel) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant.copy(0.28f), CircleShape)
-                                            .clickable { onAccentChange(idx) },
-                                        contentAlignment = Alignment.Center
-                                    ) {
+                                    val idx = rowIdx * 6 + colIdx; val sel = idx == accentIndex
+                                    Box(modifier = Modifier.size(40.dp).clip(CircleShape).background(col).border(if (sel) 2.5.dp else 1.dp, if (sel) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant.copy(0.28f), CircleShape).clickable { onAccentChange(idx) }, contentAlignment = Alignment.Center) {
                                         if (sel) Icon(Icons.Rounded.Check, null, tint = if (col == Color.White) Color.Black else Color.White, modifier = Modifier.size(18.dp))
                                     }
                                 }
@@ -461,21 +428,16 @@ fun SettingsScreen(
 
                 SettingsSubpage.ANIMATIONS -> {
                     ExpressiveSectionCard(tr(lang, "Движок Harmonia Motion", "Рушій Harmonia Motion", "Harmonia Motion Engine")) {
-                        HarmoniaMotionShowcaseBanner(accent = accent, durationMs = animPreset.durationMs * 5 + 700)
+                        HarmoniaMotionShowcaseBanner(accent = accent, preset = animPreset)
                         Spacer(Modifier.height(10.dp))
                         Text(
-                            tr(
-                                lang,
-                                "Единый модуль физики (HarmoniaMotion.kt): автоматически управляет скоростью вкладок, вытягиванием поиска, блюром и вейвформ-ползунками. Все изменения применяются мгновенно — кнопка «Применить» не нужна.",
-                                "Єдиний модуль фізики (HarmoniaMotion.kt): автоматично керує швидкістю вкладок, пошуком, блюром і вейвформ-повзунками. Усі зміни застосовуються миттєво.",
-                                "Unified motion module (HarmoniaMotion.kt): drives tabs, search pull-out, blur glass, and waveform sliders instantaneously."
-                            ),
+                            tr(lang, "Превью сверху работает на реальной физике выбранного пресета (Spring / Smooth / Crisp / Expressive+ / Glide / Reduced).", "Прев’ю зверху працює на реальній фізиці обраного пресету.", "Preview above runs the live physics of the selected preset."),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                     ExpressiveSectionCard(tr(lang, "Физика и пресеты (6 вариантов)", "Фізика і пресети (6 варіантів)", "Motion Presets (6 options)")) {
-                        AnimPreset.entries.forEach { p -> OptionRowCard(p.label, tr(lang, p.descRu, p.descUk, p.descEn), p == animPreset, accent) { onAnimPresetChange(p) } }
+                        AnimPreset.entries.forEach { p -> OptionRowCard(p.label, tr(lang, p.descRu, p.descUk, p.descEn), p == animPreset, accent) { onAnimPresetChange(p); onSliderResetHaptic() } }
                     }
                     ExpressiveSectionCard(tr(lang, "Режимы блюра и зернистость", "Режими блюру та зернистість", "Blur Modes & Grain")) {
                         SegmentedChoiceRow(BlurMode.entries.map { it to tr(lang, it.ru, it.uk, it.en) }, blurMode, accent, onBlurModeChange)
@@ -498,32 +460,14 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun EngineSliderRow(
-    title: String,
-    desc: String,
-    valueText: String,
-    value: Float,
-    range: ClosedFloatingPointRange<Float>,
-    defaultValue: Float,
-    accent: Color,
-    onChange: (Float) -> Unit,
-    onResetHaptic: () -> Unit
-) {
+private fun EngineSliderRow(title: String, desc: String, valueText: String, value: Float, range: ClosedFloatingPointRange<Float>, defaultValue: Float, accent: Color, onChange: (Float) -> Unit, onResetHaptic: () -> Unit) {
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(title, style = MaterialTheme.typography.labelLarge)
             Text(valueText, style = MaterialTheme.typography.labelMedium, color = accent)
         }
         if (desc.isNotEmpty()) Text(desc, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        HarmoniaWaveformSlider(
-            value = value,
-            valueRange = range,
-            defaultValue = defaultValue,
-            accent = accent,
-            labelText = valueText,
-            onValueChange = onChange,
-            onResetHaptic = onResetHaptic
-        )
+        HarmoniaWaveformSlider(value, range, defaultValue, accent, valueText, onChange, onResetHaptic)
     }
 }
 
@@ -559,8 +503,7 @@ private fun SmoothSpectrumBarCanvas(fftBars: FloatArray, accent: Color) {
         val _t = frameTick
         val count = 12; val gap = 10f; val bw = ((size.width - gap * (count - 1)) / count).coerceAtLeast(6f)
         for (i in 0 until count) {
-            val v = smoothed[i].coerceIn(0.06f, 1f)
-            val bh = size.height * v
+            val v = smoothed[i].coerceIn(0.06f, 1f); val bh = size.height * v
             drawRoundRect(accent.copy((0.35f + v * 0.65f).coerceIn(0f, 1f)), Offset(i * (bw + gap), size.height - bh), Size(bw, bh), CornerRadius(bw / 2f, bw / 2f))
         }
     }
@@ -584,17 +527,11 @@ private fun AcousticPulseAnimation(accent: Color, active: Boolean) {
 
 @Composable
 private fun ButtonStyleMiniPreview(style: ButtonStyle, accent: Color) {
-    val shape: Shape = when (style) {
-        ButtonStyle.SOFT -> RoundedCornerShape(12.dp)
-        ButtonStyle.SQUIRCLE -> RoundedCornerShape(9.dp)
-        else -> CircleShape
-    }
+    val shape: Shape = when (style) { ButtonStyle.SOFT -> RoundedCornerShape(12.dp); ButtonStyle.SQUIRCLE -> RoundedCornerShape(9.dp); else -> CircleShape }
     val bg = if (style == ButtonStyle.OUTLINED || style == ButtonStyle.MINIMAL) Color.Transparent else accent
     val fg = if (style == ButtonStyle.OUTLINED || style == ButtonStyle.MINIMAL) accent else MaterialTheme.colorScheme.onPrimary
     val borderMod = if (style == ButtonStyle.OUTLINED) Modifier.border(2.dp, accent, shape) else Modifier
-    Box(modifier = Modifier.size(38.dp).clip(shape).then(borderMod).background(bg), contentAlignment = Alignment.Center) {
-        Icon(Icons.Rounded.PlayArrow, null, tint = fg, modifier = Modifier.size(20.dp))
-    }
+    Box(modifier = Modifier.size(38.dp).clip(shape).then(borderMod).background(bg), contentAlignment = Alignment.Center) { Icon(Icons.Rounded.PlayArrow, null, tint = fg, modifier = Modifier.size(20.dp)) }
 }
 
 @Composable
@@ -604,34 +541,17 @@ private fun SeekbarStyleMiniPreview(style: SeekbarStyle, accent: Color) {
         when (style) {
             SeekbarStyle.WAVEFORM -> {
                 val n = 26; val step = size.width / n
-                for (i in 0 until n) {
-                    val h = (0.35f + 0.6f * kotlin.math.abs(sin(i * 0.65f))) * size.height
-                    drawRoundRect(if (i / n.toFloat() <= p) accent else inactive, Offset(i * step + 1f, midY - h / 2f), Size(step * 0.55f, h), CornerRadius(3f, 3f))
-                }
+                for (i in 0 until n) { val h = (0.35f + 0.6f * kotlin.math.abs(sin(i * 0.65f))) * size.height; drawRoundRect(if (i / n.toFloat() <= p) accent else inactive, Offset(i * step + 1f, midY - h / 2f), Size(step * 0.55f, h), CornerRadius(3f, 3f)) }
             }
             SeekbarStyle.WAVY -> {
                 val path = Path()
                 for (i in 0..40) { val x = size.width * p * (i / 40f); val y = midY + sin(x * 0.14f) * 5f; if (i == 0) path.moveTo(x, y) else path.lineTo(x, y) }
-                drawPath(path, accent, style = Stroke(4.5f, cap = StrokeCap.Round))
-                drawLine(inactive, Offset(size.width * p + 4f, midY), Offset(size.width, midY), 4.5f, StrokeCap.Round)
+                drawPath(path, accent, style = Stroke(4.5f, cap = StrokeCap.Round)); drawLine(inactive, Offset(size.width * p + 4f, midY), Offset(size.width, midY), 4.5f, StrokeCap.Round)
             }
-            SeekbarStyle.PILL -> {
-                drawRoundRect(inactive, Offset(0f, midY - 5f), Size(size.width, 10f), CornerRadius(5f, 5f))
-                drawRoundRect(accent, Offset(0f, midY - 5f), Size(size.width * p, 10f), CornerRadius(5f, 5f))
-            }
-            SeekbarStyle.THIN -> {
-                drawLine(inactive, Offset(0f, midY), Offset(size.width, midY), 3.5f, StrokeCap.Round)
-                drawLine(accent, Offset(0f, midY), Offset(size.width * p, midY), 3.5f, StrokeCap.Round)
-                drawCircle(accent, 6f, Offset(size.width * p, midY))
-            }
-            SeekbarStyle.BLOCKS -> {
-                val n = 18; val gap = 4f; val sw = (size.width - gap * (n - 1)) / n
-                for (i in 0 until n) drawRoundRect(if (i / n.toFloat() <= p) accent else inactive, Offset(i * (sw + gap), midY - 5f), Size(sw, 10f), CornerRadius(3f, 3f))
-            }
-            SeekbarStyle.DOTTED -> {
-                val n = 18; val step = size.width / (n - 1)
-                for (i in 0 until n) drawCircle(if (i / (n - 1f) <= p) accent else inactive, 4f, Offset(i * step, midY))
-            }
+            SeekbarStyle.PILL -> { drawRoundRect(inactive, Offset(0f, midY - 5f), Size(size.width, 10f), CornerRadius(5f, 5f)); drawRoundRect(accent, Offset(0f, midY - 5f), Size(size.width * p, 10f), CornerRadius(5f, 5f)) }
+            SeekbarStyle.THIN -> { drawLine(inactive, Offset(0f, midY), Offset(size.width, midY), 3.5f, StrokeCap.Round); drawLine(accent, Offset(0f, midY), Offset(size.width * p, midY), 3.5f, StrokeCap.Round); drawCircle(accent, 6f, Offset(size.width * p, midY)) }
+            SeekbarStyle.BLOCKS -> { val n = 18; val gap = 4f; val sw = (size.width - gap * (n - 1)) / n; for (i in 0 until n) drawRoundRect(if (i / n.toFloat() <= p) accent else inactive, Offset(i * (sw + gap), midY - 5f), Size(sw, 10f), CornerRadius(3f, 3f)) }
+            SeekbarStyle.DOTTED -> { val n = 18; val step = size.width / (n - 1); for (i in 0 until n) drawCircle(if (i / (n - 1f) <= p) accent else inactive, 4f, Offset(i * step, midY)) }
         }
     }
 }
@@ -640,9 +560,7 @@ private fun SeekbarStyleMiniPreview(style: SeekbarStyle, accent: Color) {
 private fun SettingsHubCard(icon: ImageVector, title: String, subtitle: String, badge: String? = null, onClick: () -> Unit) {
     Surface(onClick = onClick, shape = RoundedCornerShape(26.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
         Row(modifier = Modifier.padding(16.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(modifier = Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp))
-            }
+            Box(modifier = Modifier.size(48.dp).clip(RoundedCornerShape(16.dp)).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) { Icon(icon, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(24.dp)) }
             Spacer(Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) { Text(title, style = MaterialTheme.typography.titleMedium); Spacer(Modifier.height(2.dp)); Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             if (badge != null) Surface(shape = CircleShape, color = MaterialTheme.colorScheme.primary) { Text(badge, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp)) }
@@ -674,9 +592,7 @@ private fun <T> SegmentedChoiceRow(items: List<Pair<T, String>>, selected: T, ac
             items.forEach { (value, label) ->
                 val isSel = value == selected
                 Surface(onClick = { onSelect(value) }, shape = CircleShape, color = if (isSel) accent else Color.Transparent, modifier = Modifier.weight(1f)) {
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 9.dp)) {
-                        Text(label, style = MaterialTheme.typography.labelMedium, color = if (isSel) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(vertical = 9.dp)) { Text(label, style = MaterialTheme.typography.labelMedium, color = if (isSel) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis) }
                 }
             }
         }
