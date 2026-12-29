@@ -175,7 +175,10 @@ fun FullPlayerScreen(
     val scope = rememberCoroutineScope()
     var realHeightPx by remember { mutableFloatStateOf(2000f) }
 
-    val vinylAngle by rememberInfiniteTransition(label = "vinyl").animateFloat(0f, 360f, infiniteRepeatable(tween(14000, easing = LinearEasing), RepeatMode.Restart), label = "vinyl_rot")
+    // LTPO-friendly: vinyl rotation only runs when VINYL style is visible AND playing!
+    val vinylAngle = if (playerStyle == PlayerStyle.VINYL && isPlaying) {
+        rememberInfiniteTransition(label = "vinyl").animateFloat(0f, 360f, infiniteRepeatable(tween(14000, easing = LinearEasing), RepeatMode.Restart), label = "vinyl_rot").value
+    } else 0f
     val coverScale by animateFloatAsState(if (isPlaying) 1f else 0.94f, spring(0.78f, 320f), label = "cover_breath")
 
     val trackSwitchBlur = remember { Animatable(0f) }
@@ -220,9 +223,7 @@ fun FullPlayerScreen(
                 }
             }
             .background(MaterialTheme.colorScheme.background)
-            .pointerInput(Unit) {
-                detectVerticalDragGestures(onVerticalDrag = { _, d -> onDragFraction(d / realHeightPx.coerceAtLeast(1f)) }, onDragEnd = { onDragEnd() }, onDragCancel = { onDragEnd() })
-            }
+            .pointerInput(Unit) { detectVerticalDragGestures(onVerticalDrag = { _, d -> onDragFraction(d / realHeightPx.coerceAtLeast(1f)) }, onDragEnd = { onDragEnd() }, onDragCancel = { onDragEnd() }) }
     ) {
         Column(modifier = Modifier.fillMaxSize().statusBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
             Column(modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -239,23 +240,11 @@ fun FullPlayerScreen(
 
                 Spacer(Modifier.height(12.dp))
 
-                val artSizeMod = when (playerStyle) {
-                    PlayerStyle.FULL_BLEED -> Modifier.fillMaxWidth().aspectRatio(1.06f)
-                    PlayerStyle.COMPACT -> Modifier.size(200.dp)
-                    PlayerStyle.VINYL -> Modifier.size(252.dp)
-                    PlayerStyle.CLASSIC -> Modifier.fillMaxWidth().aspectRatio(1.12f)
-                }
+                val artSizeMod = when (playerStyle) { PlayerStyle.FULL_BLEED -> Modifier.fillMaxWidth().aspectRatio(1.06f); PlayerStyle.COMPACT -> Modifier.size(200.dp); PlayerStyle.VINYL -> Modifier.size(252.dp); PlayerStyle.CLASSIC -> Modifier.fillMaxWidth().aspectRatio(1.12f) }
 
                 Box(
-                    modifier = artSizeMod
-                        .scale(coverScale)
-                        .clip(if (playerStyle == PlayerStyle.VINYL) CircleShape else RoundedCornerShape(30.dp))
-                        .graphicsLayer {
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                                val tb = trackSwitchBlur.value * 14f * blurMode.mult
-                                renderEffect = if (blurIntensity > 0.1f && tb > 0.35f) RenderEffect.createBlurEffect(tb, tb, Shader.TileMode.CLAMP).asComposeRenderEffect() else null
-                            }
-                        }
+                    modifier = artSizeMod.scale(coverScale).clip(if (playerStyle == PlayerStyle.VINYL) CircleShape else RoundedCornerShape(30.dp))
+                        .graphicsLayer { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) { val tb = trackSwitchBlur.value * 14f * blurMode.mult; renderEffect = if (blurIntensity > 0.1f && tb > 0.35f) RenderEffect.createBlurEffect(tb, tb, Shader.TileMode.CLAMP).asComposeRenderEffect() else null } }
                         .background(Brush.linearGradient(listOf(Color(track.gradientColors.first), Color(track.gradientColors.second)))),
                     contentAlignment = Alignment.Center
                 ) {
@@ -267,24 +256,9 @@ fun FullPlayerScreen(
                     if (visMode != VisualizerMode.OFF) {
                         Canvas(modifier = Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 20.dp)) {
                             when (visMode) {
-                                VisualizerMode.SPECTRUM -> {
-                                    val count = 12; val step = size.width / count
-                                    for (i in 0 until count) {
-                                        val src = (i * fftBars.size) / count
-                                        val v = if (isPlaying && fftBars.isNotEmpty()) fftBars[src].coerceAtLeast(0.08f) else 0.08f
-                                        val bh = size.height * 0.42f * v
-                                        drawRoundRect(Color.White.copy(0.78f), Offset(i * step + step * 0.22f, size.height * 0.52f - bh / 2f), Size(step * 0.56f, bh), CornerRadius(12f, 12f))
-                                    }
-                                }
-                                VisualizerMode.WAVE -> {
-                                    val p = Path()
-                                    for (i in 0..36) { val x = size.width * (i / 36f); val amp = if (isPlaying && fftBars.isNotEmpty()) (fftBars[i % fftBars.size] * 36f + 10f) else 10f; val y = size.height * 0.5f + sin(i * 0.45f) * amp; if (i == 0) p.moveTo(x, y) else p.lineTo(x, y) }
-                                    drawPath(p, Color.White.copy(0.85f), style = Stroke(5f, cap = StrokeCap.Round))
-                                }
-                                VisualizerMode.AURA -> {
-                                    val avg = if (isPlaying && fftBars.isNotEmpty()) fftBars.average().toFloat() else 0.1f
-                                    drawCircle(Brush.radialGradient(listOf(accent.copy(0.42f + avg * 0.35f), Color.Transparent)), radius = size.minDimension * (0.28f + avg * 0.24f))
-                                }
+                                VisualizerMode.SPECTRUM -> { val count = 12; val step = size.width / count; for (i in 0 until count) { val src = (i * fftBars.size) / count; val v = if (isPlaying && fftBars.isNotEmpty()) fftBars[src].coerceAtLeast(0.08f) else 0.08f; val bh = size.height * 0.42f * v; drawRoundRect(Color.White.copy(0.78f), Offset(i * step + step * 0.22f, size.height * 0.52f - bh / 2f), Size(step * 0.56f, bh), CornerRadius(12f, 12f)) } }
+                                VisualizerMode.WAVE -> { val p = Path(); for (i in 0..36) { val x = size.width * (i / 36f); val amp = if (isPlaying && fftBars.isNotEmpty()) (fftBars[i % fftBars.size] * 36f + 10f) else 10f; val y = size.height * 0.5f + sin(i * 0.45f) * amp; if (i == 0) p.moveTo(x, y) else p.lineTo(x, y) }; drawPath(p, Color.White.copy(0.85f), style = Stroke(5f, cap = StrokeCap.Round)) }
+                                VisualizerMode.AURA -> { val avg = if (isPlaying && fftBars.isNotEmpty()) fftBars.average().toFloat() else 0.1f; drawCircle(Brush.radialGradient(listOf(accent.copy(0.42f + avg * 0.35f), Color.Transparent)), radius = size.minDimension * (0.28f + avg * 0.24f)) }
                                 VisualizerMode.OFF -> Unit
                             }
                         }
@@ -378,27 +352,37 @@ private fun QuickSpecCard(modifier: Modifier = Modifier, label: String, value: S
 
 @Composable
 private fun HarmoniaPrecisionSeekbar(positionProvider: () -> Long, durationMs: Long, waveform: FloatArray?, style: SeekbarStyle, isPlaying: Boolean, accent: Color, onSeekTo: (Long) -> Unit) {
-    val safeDur = durationMs.coerceAtLeast(1L); val latestPos by rememberUpdatedState(positionProvider())
+    val safeDur = durationMs.coerceAtLeast(1L)
+    val latestProvider by rememberUpdatedState(positionProvider)
     var isDragging by remember { mutableStateOf(false) }; var dragProgress by remember { mutableFloatStateOf(0f) }
     var dragStartProg by remember { mutableFloatStateOf(0f) }; var dragAccumX by remember { mutableFloatStateOf(0f) }
     val zoom by animateFloatAsState(if (isDragging) 1f else 0f, spring(0.78f, 340f), label = "seek_zoom")
-    val displayProgress = if (isDragging) dragProgress else (latestPos.toFloat() / safeDur).coerceIn(0f, 1f)
-    val displayMs = (displayProgress * safeDur).toLong()
-    val wavePhase by rememberInfiniteTransition(label = "m3wave").animateFloat(0f, (2 * PI).toFloat(), infiniteRepeatable(tween(2200, easing = LinearEasing), RepeatMode.Restart), label = "m3phase")
+
+    // LTPO-friendly: wavy phase only runs when WAVY style is active AND music is playing!
+    val wavePhase = if (style == SeekbarStyle.WAVY && isPlaying) {
+        rememberInfiniteTransition(label = "m3wave").animateFloat(0f, (2 * PI).toFloat(), infiniteRepeatable(tween(2200, easing = LinearEasing), RepeatMode.Restart), label = "m3phase").value
+    } else 0f
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Box(modifier = Modifier.fillMaxWidth().height(26.dp), contentAlignment = Alignment.Center) {
-            if (zoom > 0.05f) Surface(shape = CircleShape, color = accent, modifier = Modifier.alpha(zoom).scale(0.85f + zoom * 0.15f)) { Text(formatTimeMs(displayMs, true), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) }
+            if (zoom > 0.05f) {
+                val bubbleMs = (dragProgress * safeDur).toLong()
+                Surface(shape = CircleShape, color = accent, modifier = Modifier.alpha(zoom).scale(0.85f + zoom * 0.15f)) {
+                    Text(formatTimeMs(bubbleMs, true), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
+                }
+            }
         }
         Box(modifier = Modifier.fillMaxWidth().height((44 + zoom * 14).dp).pointerInput(safeDur) {
             detectHorizontalDragGestures(
-                onDragStart = { val p = (latestPos.toFloat() / safeDur).coerceIn(0f, 1f); dragStartProg = p; dragProgress = p; dragAccumX = 0f; isDragging = true },
+                onDragStart = { val p = (latestProvider().toFloat() / safeDur).coerceIn(0f, 1f); dragStartProg = p; dragProgress = p; dragAccumX = 0f; isDragging = true },
                 onHorizontalDrag = { _, d -> dragAccumX += d; dragProgress = (dragStartProg + (dragAccumX / size.width.coerceAtLeast(1)) / (if (style == SeekbarStyle.WAVEFORM) 1.6f else 1f)).coerceIn(0f, 1f) },
                 onDragEnd = { onSeekTo((dragProgress * safeDur).toLong()); isDragging = false },
                 onDragCancel = { isDragging = false }
             )
         }) {
+            // Read positionProvider() strictly in Canvas draw phase -> zero recomposition while playing!
             Canvas(modifier = Modifier.fillMaxSize()) {
+                val displayProgress = if (isDragging) dragProgress else (latestProvider().toFloat() / safeDur).coerceIn(0f, 1f)
                 val midY = size.height / 2f; val inactive = accent.copy(0.24f)
                 when (style) {
                     SeekbarStyle.WAVEFORM -> {
@@ -416,9 +400,9 @@ private fun HarmoniaPrecisionSeekbar(positionProvider: () -> Long, durationMs: L
                                 }
                             }
                             drawRoundRect(accent, Offset(size.width / 2f - 2.5f, midY - size.height * 0.44f), Size(5f, size.height * 0.88f), CornerRadius(4f, 4f))
-                        } else drawWavyM3(displayProgress, if (isPlaying) wavePhase else 0f, accent, inactive)
+                        } else drawWavyM3(displayProgress, wavePhase, accent, inactive)
                     }
-                    SeekbarStyle.WAVY -> drawWavyM3(displayProgress, if (isPlaying) wavePhase else 0f, accent, inactive)
+                    SeekbarStyle.WAVY -> drawWavyM3(displayProgress, wavePhase, accent, inactive)
                     SeekbarStyle.PILL -> { val h = 14f + zoom * 6f; drawRoundRect(inactive, Offset(0f, midY - h / 2f), Size(size.width, h), CornerRadius(h, h)); drawRoundRect(accent, Offset(0f, midY - h / 2f), Size(size.width * displayProgress, h), CornerRadius(h, h)); drawRoundRect(accent, Offset(size.width * displayProgress - 5f, midY - h - 8f), Size(10f, h * 2 + 16f), CornerRadius(6f, 6f)) }
                     SeekbarStyle.THIN -> { drawLine(inactive, Offset(0f, midY), Offset(size.width, midY), 6f, StrokeCap.Round); drawLine(accent, Offset(0f, midY), Offset(size.width * displayProgress, midY), 6f, StrokeCap.Round); drawCircle(accent, 12f + zoom * 6f, Offset(size.width * displayProgress, midY)) }
                     SeekbarStyle.BLOCKS -> { val segs = 28; val gap = 6f; val sw = (size.width - gap * (segs - 1)) / segs; val h = 18f + zoom * 6f; for (i in 0 until segs) drawRoundRect(if ((i / segs.toFloat()) <= displayProgress) accent else inactive, Offset(i * (sw + gap), midY - h / 2f), Size(sw, h), CornerRadius(4f, 4f)) }
@@ -426,8 +410,9 @@ private fun HarmoniaPrecisionSeekbar(positionProvider: () -> Long, durationMs: L
                 }
             }
         }
+        val labelMs = if (isDragging) (dragProgress * safeDur).toLong() else positionProvider().coerceIn(0L, safeDur)
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text(formatTimeMs(displayMs), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(formatTimeMs(labelMs), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text(formatTimeMs(safeDur), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
@@ -447,7 +432,11 @@ private fun TransportControls(isPlaying: Boolean, shuffleEnabled: Boolean, repea
     val prevStretch = remember { Animatable(1f) }; val nextStretch = remember { Animatable(1f) }
     val shufPop = remember { Animatable(1f) }; val shufRot = remember { Animatable(0f) }
     val repPop = remember { Animatable(1f) }; val repRot = remember { Animatable(0f) }
-    val idlePulse by rememberInfiniteTransition(label = "btn_idle").animateFloat(1f, 1.07f, infiniteRepeatable(tween(1150, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "btn_pulse")
+
+    // LTPO-friendly: idle pulse only animates when Shuffle OR Repeat is actually enabled!
+    val idlePulse = if (shuffleEnabled || repeatEnabled) {
+        rememberInfiniteTransition(label = "btn_idle").animateFloat(1f, 1.07f, infiniteRepeatable(tween(1150, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "btn_pulse").value
+    } else 1f
 
     val playShape: Shape = when (buttonStyle) { ButtonStyle.SOFT -> RoundedCornerShape(24.dp); ButtonStyle.SQUIRCLE -> RoundedCornerShape(18.dp); else -> CircleShape }
     val playBg = if (buttonStyle == ButtonStyle.OUTLINED || buttonStyle == ButtonStyle.MINIMAL) Color.Transparent else accent
