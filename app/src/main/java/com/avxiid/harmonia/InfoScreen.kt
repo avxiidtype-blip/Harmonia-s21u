@@ -106,9 +106,9 @@ private data class ChangelogEntry(val version: String, val itemsRu: List<String>
 private val FullChangelog = listOf(
     ChangelogEntry(
         "v8.1 Stable / BETA",
-        listOf("Полная стабилизация: права, очередь по mediaId, скорость/питч, таймер сна", "120 Гц свайп плеера без лишней перекомпозиции и замер реальной высоты", "Плавное перестроение списка (animateItemPlacement) и скользящая капсула внизу", "Каскадное раскрытие меню сортировки + BackHandler", "Честный блюр до 0 dp и точное соответствие пресетов Harmonia Motion"),
-        listOf("Повна стабілізація: дозволи, черга за mediaId, швидкість/пітч, таймер сну", "120 Гц свайп плеєра без зайвої перекомпозиції та реальна висота екрану", "Плавне переміщення списку (animateItemPlacement) і ковзна капсула знизу", "Каскадне розкриття меню сортування + BackHandler", "Чесний блюр до 0 dp і точна відповідність пресетів Harmonia Motion"),
-        listOf("Stabilization: permissions, mediaId queue sync, speed/pitch & sleep timer", "120 Hz zero-recomposition player swipe & real measured height", "Smooth list reordering (animateItemPlacement) & gliding bottom-nav capsule", "Staggered sort menu reveal + BackHandler", "True 0 dp blur & motion presets matching previews 1-to-1")
+        listOf("Энергосбережение LTPO 10/120 Гц: анимации спят на паузе и когда не активны", "Оптимизирован виджет (обновление ~раз в 7 с во время игры, сразу на смене трека)", "Полная стабилизация: права, очередь по mediaId, скорость/питч, таймер сна", "120 Гц свайп плеера без лишней перекомпозиции и animateItemPlacement", "Скользящая капсула внизу, каскадная сортировка + BackHandler, лимит 99+"),
+        listOf("Енергозбереження LTPO 10/120 Гц: анімації сплять на паузі та коли не активні", "Оптимізований віджет (оновлення ~раз на 7 с під час гри, одразу на зміні треку)", "Повна стабілізація: дозволи, черга за mediaId, швидкість/пітч, таймер сну", "120 Гц свайп плеєра без зайвої перекомпозиції та animateItemPlacement", "Ковзна капсула знизу, каскадне сортування + BackHandler, ліміт 99+"),
+        listOf("LTPO 10/120 Hz friendly: idle animations sleep when paused or inactive", "Throttled widget updates (~7 s while playing, instant on track change)", "Stabilization: permissions, mediaId queue sync, speed/pitch & sleep timer", "120 Hz zero-recomposition player swipe & animateItemPlacement", "Gliding bottom capsule, staggered sort + BackHandler, 99+ cap")
     ),
     ChangelogEntry("v8.0", listOf("Свой 32-bit float аудиодвижок Harmonia Engine (BETA) с пресетами", "Модуль анимаций HarmoniaMotion.kt и толстые вейвформ-ползунки", "Мягкое втягивающееся вибро S21 Ultra (PRIMITIVE_SLOW_RISE)"), listOf("Власний 32-bit float аудіорушій Harmonia Engine (BETA) з пресетами", "Модуль анімацій HarmoniaMotion.kt і товсті вейвформ-повзунки", "М’яке вібро S21 Ultra (PRIMITIVE_SLOW_RISE)"), listOf("Custom 32-bit float Harmonia Engine (BETA) with presets", "Unified HarmoniaMotion.kt & thick waveform sliders", "Velvety S21 Ultra swell haptics (PRIMITIVE_SLOW_RISE)")),
     ChangelogEntry("v7.0 – v7.7", listOf("Release R8, виджет Music 11, онбординг, DynamicsProcessing DSP"), listOf("Release R8, віджет Music 11, онбординг, DynamicsProcessing DSP"), listOf("Release R8, Music 11 widget, onboarding & DynamicsProcessing DSP"))
@@ -144,12 +144,7 @@ fun InfoScreen(lang: AppLang, friendlyDevice: String, accent: Color, onOpenInsta
                                 Text("Stable version / BETA", style = MaterialTheme.typography.labelLarge, color = accent, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 14.dp, vertical = 5.dp))
                             }
                             Spacer(Modifier.height(6.dp))
-                            Text(
-                                tr(lang, "Идёт активная стабилизация проекта • Полностью бесплатный • v8.1", "Йде активна стабілізація проєкту • Повністю безкоштовний • v8.1", "Active project stabilization in progress • Completely free • v8.1"),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                textAlign = TextAlign.Center
-                            )
+                            Text(tr(lang, "Идёт активная стабилизация проекта • Полностью бесплатный • v8.1", "Йде активна стабілізація проєкту • Повністю безкоштовний • v8.1", "Active project stabilization in progress • Completely free • v8.1"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                         }
                     }
 
@@ -173,6 +168,10 @@ fun InfoScreen(lang: AppLang, friendlyDevice: String, accent: Color, onOpenInsta
                                 Text(tr(lang, "Спасибо: ", "Дякую: ", "Thanks: "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text("@gogy19", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.ExtraBold)
                             }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(tr(lang, "Спасибо: ", "Дякую: ", "Thanks: "), style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("@WillieWille78", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.ExtraBold)
+                            }
 
                             Spacer(Modifier.height(2.dp))
                             Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(MaterialTheme.colorScheme.surfaceVariant))
@@ -188,9 +187,9 @@ fun InfoScreen(lang: AppLang, friendlyDevice: String, accent: Color, onOpenInsta
                         Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Text(tr(lang, "Движки Harmonia", "Рушії Harmonia", "Harmonia Engines"), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
                             Text(
-                                tr(lang, "• Harmonia Engine (BETA) — собственный 32-bit float аудиопроцессор внутри ExoPlayer: авто-headroom, soft-knee лимитер, Sub-Bass Low-Shelf, Warmth, Stereo Widener, Crossfeed и Reverb.\n• Harmonia Motion — единый модуль физики, блюра и вейвформ-ползунков для плавных 120 Гц.\n• Устройство: $friendlyDevice (профиль S21 Ultra активируется только на S21 Ultra).",
-                                   "• Harmonia Engine (BETA) — власний 32-bit float аудіопроцесор всередині ExoPlayer: авто-headroom, soft-knee лімітер, Sub-Bass Low-Shelf, Warmth, Stereo Widener, Crossfeed та Reverb.\n• Harmonia Motion — єдиний модуль фізики, блюру і вейвформ-повзунків для плавних 120 Гц.\n• Пристрій: $friendlyDevice (профіль S21 Ultra активується лише на S21 Ultra).",
-                                   "• Harmonia Engine (BETA) — custom 32-bit float ExoPlayer DSP with auto-headroom, soft-knee limiter, Sub-Bass Low-Shelf, Warmth, Stereo Widener, Crossfeed & Reverb.\n• Harmonia Motion — unified motion, glass blur & waveform slider module for smooth 120 Hz.\n• Device: $friendlyDevice (S21 Ultra profile locks exclusively to S21 Ultra)."),
+                                tr(lang, "• Harmonia Engine (BETA) — собственный 32-bit float аудиопроцессор внутри ExoPlayer: авто-headroom, soft-knee лимитер, Sub-Bass Low-Shelf, Warmth, Stereo Widener, Crossfeed и Reverb.\n• Harmonia Motion — единый модуль физики, блюра и вейвформ-ползунков (LTPO 10–120 Гц).\n• Устройство: $friendlyDevice (профиль S21 Ultra активируется только на S21 Ultra).",
+                                   "• Harmonia Engine (BETA) — власний 32-bit float аудіопроцесор всередині ExoPlayer: авто-headroom, soft-knee лімітер, Sub-Bass Low-Shelf, Warmth, Stereo Widener, Crossfeed та Reverb.\n• Harmonia Motion — єдиний модуль фізики, блюру і вейвформ-повзунків (LTPO 10–120 Гц).\n• Пристрій: $friendlyDevice (профіль S21 Ultra активується лише на S21 Ultra).",
+                                   "• Harmonia Engine (BETA) — custom 32-bit float ExoPlayer DSP with auto-headroom, soft-knee limiter, Sub-Bass Low-Shelf, Warmth, Stereo Widener, Crossfeed & Reverb.\n• Harmonia Motion — unified motion, glass blur & waveform slider module (LTPO 10–120 Hz).\n• Device: $friendlyDevice (S21 Ultra profile locks exclusively to S21 Ultra)."),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
