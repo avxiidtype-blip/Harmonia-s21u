@@ -243,8 +243,9 @@ fun SettingsScreen(
                 }
 
                 SettingsSubpage.AUDIO_EQ -> {
-                    // NEW: Full 32-bit float Harmonia Engine inside ExoPlayer!
                     ExpressiveSectionCard(tr(lang, "Harmonia Engine (32-bit Float)", "Harmonia Engine (32-bit Float)", "Harmonia Engine (32-bit Float)")) {
+                        HarmoniaEngineWaveBanner(accent = accent, active = engine.enabled)
+                        Spacer(Modifier.height(12.dp))
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(tr(lang, "Включить Harmonia Engine", "Увімкнути Harmonia Engine", "Enable Harmonia Engine"), style = MaterialTheme.typography.titleSmall)
@@ -268,7 +269,6 @@ fun SettingsScreen(
                         }
                     }
 
-                    // Speed, Pitch & Sleep Timer
                     ExpressiveSectionCard(tr(lang, "Скорость, тон и таймер сна", "Швидкість, тон і таймер сну", "Speed, Pitch & Sleep Timer")) {
                         EngineSliderRow(tr(lang, "Скорость (Speed)", "Швидкість (Speed)", "Speed"), tr(lang, "Ускорение или замедление без искажений", "Прискорення або уповільнення без спотворень", "Time-stretched playback speed"), "%.2f×".format(engine.speed), engine.speed, 0.5f..2.0f, accent) { onEngineChange(engine.copy(speed = it)) }
                         EngineSliderRow(tr(lang, "Высота тона (Pitch)", "Висота тону (Pitch)", "Pitch"), tr(lang, "Сдвиг тональности трека и вокала", "Зсув тональності треку та вокалу", "Shift pitch of track and vocals"), "%.2f×".format(engine.pitch), engine.pitch, 0.5f..2.0f, accent) { onEngineChange(engine.copy(pitch = it)) }
@@ -278,10 +278,9 @@ fun SettingsScreen(
                         SegmentedChoiceRow(listOf(0 to tr(lang, "Выкл", "Вимк", "Off"), 15 to "15м", 30 to "30м", 45 to "45м", 60 to "60м"), engine.sleepTimerMin, accent) { onEngineChange(engine.copy(sleepTimerMin = it)) }
                     }
 
-                    // Smooth EMA-interpolated FFT Spectrum (no lag!)
                     ExpressiveSectionCard(tr(lang, "Лёгкий спектр (FFT)", "Легкий спектр (FFT)", "Light Spectrum (FFT)")) {
                         if (!hasMicPerm) {
-                            Text(tr(lang, "Для живых частот Android требует разрешение RECORD_AUDIO (запись звука не ведётся).", "Для живих частот Android потребує дозвіл RECORD_AUDIO (запис звуку не ведеться).", "Android requires RECORD_AUDIO permission for live frequencies."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text(tr(lang, "Для живых частот Android требует разрешение RECORD_AUDIO (запись звука не ведётся).", "Для живих частот Android потребує дозвіл RECORD_AUDIO (запис звуку не веддеться).", "Android requires RECORD_AUDIO permission for live frequencies."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Spacer(Modifier.height(10.dp))
                             Button(onClick = onRequestMic, shape = CircleShape, colors = ButtonDefaults.buttonColors(containerColor = accent)) {
                                 Icon(Icons.Rounded.Mic, null, modifier = Modifier.size(18.dp))
@@ -312,7 +311,6 @@ fun SettingsScreen(
                         }
                     }
 
-                    // Stereo balance OFF by default (100% / 100%)
                     ExpressiveSectionCard(tr(lang, "Баланс стереодинамиков", "Баланс стереодинаміків", "Stereo Speaker Balance")) {
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                             Column(modifier = Modifier.weight(1f)) {
@@ -530,7 +528,6 @@ private fun SmoothSpectrumBarCanvas(fftBars: FloatArray, accent: Color) {
                 val src = fftBars
                 for (i in 0 until 12) {
                     val target = if (src.isNotEmpty()) src[(i * src.size) / 12].coerceIn(0.06f, 1f) else 0.06f
-                    // Fast attack, silky smooth release
                     val factor = if (target > smoothed[i]) 0.34f else 0.14f
                     smoothed[i] = smoothed[i] + (target - smoothed[i]) * factor
                 }
@@ -539,7 +536,7 @@ private fun SmoothSpectrumBarCanvas(fftBars: FloatArray, accent: Color) {
         }
     }
     Canvas(modifier = Modifier.fillMaxWidth().height(76.dp)) {
-        val _t = frameTick // read tick to redraw only this Canvas at display refresh rate
+        val _t = frameTick
         val count = 12; val gap = 10f; val bw = ((size.width - gap * (count - 1)) / count).coerceAtLeast(6f)
         for (i in 0 until count) {
             val v = smoothed[i].coerceIn(0.06f, 1f)
