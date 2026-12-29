@@ -2,6 +2,7 @@ package com.avxiid.harmonia
 
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -64,23 +65,56 @@ data class HarmoniaMotionProfile(
     val blurMode: BlurMode,
     val blurDp: Float
 ) {
-    val effectiveBlurDp: Float = (blurDp * blurMode.mult).coerceIn(2f, 28f)
-    val navBlurPeakDp: Float = (effectiveBlurDp * 0.42f).coerceIn(2f, 12f)
+    // Allow true 0f blur when user turns it off
+    val effectiveBlurDp: Float = (blurDp * blurMode.mult).coerceIn(0f, 28f)
+    val navBlurPeakDp: Float = if (effectiveBlurDp <= 0.1f) 0f else (effectiveBlurDp * 0.42f).coerceIn(0f, 12f)
     val glassAlpha: Float = when (blurMode) {
         BlurMode.CRISP -> 0.98f
         BlurMode.SOFT -> 0.95f
         BlurMode.LIQUID -> 0.91f
     }
     val durationMs: Int = preset.durationMs
-    val tabScaleInSpec = spring<Float>(dampingRatio = preset.dampingRatio.coerceIn(0.55f, 1f), stiffness = preset.stiffness)
-    val tabScaleOutSpec = tween<Float>(durationMillis = (preset.durationMs * 0.62f).toInt().coerceIn(90, 320), easing = FastOutSlowInEasing)
-    val fadeInSpec = tween<Float>(durationMillis = (preset.durationMs * 0.75f).toInt().coerceIn(90, 380), easing = FastOutSlowInEasing)
-    val fadeOutSpec = tween<Float>(durationMillis = (preset.durationMs * 0.48f).toInt().coerceIn(70, 220), easing = FastOutSlowInEasing)
-    val searchExpandSpec = tween<IntSize>(durationMillis = (preset.durationMs * 0.88f).toInt().coerceIn(110, 420), easing = FastOutSlowInEasing)
-    val searchCollapseSpec = tween<IntSize>(durationMillis = (preset.durationMs * 0.68f).toInt().coerceIn(90, 320), easing = FastOutSlowInEasing)
-    val sortOpenSpec = spring<Float>(dampingRatio = preset.dampingRatio.coerceIn(0.68f, 1f), stiffness = preset.stiffness)
-    val sortCloseSpec = tween<Float>(durationMillis = (preset.durationMs * 0.65f).toInt().coerceIn(90, 300), easing = FastOutSlowInEasing)
-    val navBlurOutSpec = tween<Float>(durationMillis = (preset.durationMs * 0.85f).toInt().coerceIn(120, 420), easing = FastOutSlowInEasing)
+    private val usesTween: Boolean = preset == AnimPreset.SMOOTH || preset == AnimPreset.GLIDE || preset == AnimPreset.REDUCED
+
+    // Real transitions now match the preview banner 1-to-1!
+    val tabScaleInSpec: FiniteAnimationSpec<Float> = if (usesTween) {
+        tween(durationMillis = preset.durationMs, easing = FastOutSlowInEasing)
+    } else {
+        spring(dampingRatio = preset.dampingRatio.coerceIn(0.55f, 1f), stiffness = preset.stiffness)
+    }
+    val tabScaleOutSpec: FiniteAnimationSpec<Float> = tween(
+        durationMillis = (preset.durationMs * 0.62f).toInt().coerceIn(80, 320),
+        easing = FastOutSlowInEasing
+    )
+    val fadeInSpec: FiniteAnimationSpec<Float> = tween(
+        durationMillis = (preset.durationMs * 0.75f).toInt().coerceIn(80, 380),
+        easing = FastOutSlowInEasing
+    )
+    val fadeOutSpec: FiniteAnimationSpec<Float> = tween(
+        durationMillis = (preset.durationMs * 0.48f).toInt().coerceIn(60, 220),
+        easing = FastOutSlowInEasing
+    )
+    val searchExpandSpec: FiniteAnimationSpec<IntSize> = tween(
+        durationMillis = (preset.durationMs * 0.88f).toInt().coerceIn(90, 420),
+        easing = FastOutSlowInEasing
+    )
+    val searchCollapseSpec: FiniteAnimationSpec<IntSize> = tween(
+        durationMillis = (preset.durationMs * 0.68f).toInt().coerceIn(80, 320),
+        easing = FastOutSlowInEasing
+    )
+    val sortOpenSpec: FiniteAnimationSpec<Float> = if (usesTween) {
+        tween(durationMillis = preset.durationMs, easing = FastOutSlowInEasing)
+    } else {
+        spring(dampingRatio = preset.dampingRatio.coerceIn(0.68f, 1f), stiffness = preset.stiffness)
+    }
+    val sortCloseSpec: FiniteAnimationSpec<Float> = tween(
+        durationMillis = (preset.durationMs * 0.65f).toInt().coerceIn(80, 300),
+        easing = FastOutSlowInEasing
+    )
+    val navBlurOutSpec: FiniteAnimationSpec<Float> = tween(
+        durationMillis = (preset.durationMs * 0.85f).toInt().coerceIn(100, 420),
+        easing = FastOutSlowInEasing
+    )
 }
 
 @Composable
@@ -140,42 +174,24 @@ fun HarmoniaWaveformSlider(
         contentAlignment = Alignment.Center
     ) {
         Canvas(modifier = Modifier.fillMaxWidth().height(34.dp)) {
-            val midY = size.height / 2f
-            val gap = 4.5f
+            val midY = size.height / 2f; val gap = 4.5f
             val bw = ((size.width - gap * (barCount - 1)) / barCount).coerceAtLeast(3.5f)
             val activeX = size.width * norm
-
             for (i in 0 until barCount) {
-                val t = i / (barCount - 1f)
-                val cx = i * (bw + gap) + bw / 2f
+                val t = i / (barCount - 1f); val cx = i * (bw + gap) + bw / 2f
                 val dist = abs(cx - activeX) / (size.width * 0.16f).coerceAtLeast(1f)
                 val localBoost = if (dragging && dist < 1f) (1f - dist) * 0.34f else 0f
                 val shapeH = 0.36f + 0.44f * abs(sin(i * 0.58f + 0.4f))
                 val bh = (size.height * (shapeH * zoom + localBoost)).coerceIn(8f, size.height * 1.15f)
-                val filled = t <= norm + 0.005f
-                drawRoundRect(
-                    color = if (filled) accent else accent.copy(alpha = 0.22f),
-                    topLeft = Offset(i * (bw + gap), midY - bh / 2f),
-                    size = Size(bw, bh),
-                    cornerRadius = CornerRadius(bw / 2f, bw / 2f)
-                )
+                drawRoundRect(if (t <= norm + 0.005f) accent else accent.copy(0.22f), Offset(i * (bw + gap), midY - bh / 2f), Size(bw, bh), CornerRadius(bw / 2f, bw / 2f))
             }
-            val thumbH = (size.height * if (dragging) 1.12f else 0.92f)
-            drawRoundRect(
-                color = accent,
-                topLeft = Offset((activeX - 3.5f).coerceIn(0f, size.width - 7f), midY - thumbH / 2f),
-                size = Size(7f, thumbH),
-                cornerRadius = CornerRadius(3.5f, 3.5f)
-            )
+            val thumbH = size.height * if (dragging) 1.12f else 0.92f
+            drawRoundRect(accent, Offset((activeX - 3.5f).coerceIn(0f, size.width - 7f), midY - thumbH / 2f), Size(7f, thumbH), CornerRadius(3.5f, 3.5f))
         }
 
         if (dragging && labelText.isNotEmpty()) {
             val xOff = ((widthPx * norm) - 44f).coerceIn(4f, (widthPx - 88f).coerceAtLeast(4f)).roundToInt()
-            Surface(
-                shape = CircleShape,
-                color = accent,
-                modifier = Modifier.align(Alignment.TopStart).offset { IntOffset(xOff, -24) }
-            ) {
+            Surface(shape = CircleShape, color = accent, modifier = Modifier.align(Alignment.TopStart).offset { IntOffset(xOff, -24) }) {
                 Text(labelText, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp))
             }
         }
@@ -185,43 +201,24 @@ fun HarmoniaWaveformSlider(
 @Composable
 fun HarmoniaEngineWaveBanner(accent: Color, active: Boolean) {
     val transition = rememberInfiniteTransition(label = "harmonia_engine_orb")
-    val phase by transition.animateFloat(
-        initialValue = 0f,
-        targetValue = (2.0 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(tween(if (active) 3600 else 6200, easing = LinearEasing), RepeatMode.Restart),
-        label = "engine_phase"
-    )
+    val phase by transition.animateFloat(0f, (2.0 * PI).toFloat(), infiniteRepeatable(tween(if (active) 3600 else 6200, easing = LinearEasing), RepeatMode.Restart), label = "engine_phase")
     val surfaceBg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
     val borderCol = accent.copy(alpha = if (active) 0.30f else 0.14f)
     val mutedCol = MaterialTheme.colorScheme.onSurfaceVariant
 
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(92.dp)
-            .clip(RoundedCornerShape(22.dp))
-            .background(Brush.horizontalGradient(listOf(surfaceBg, accent.copy(alpha = if (active) 0.14f else 0.05f), surfaceBg)))
-            .border(1.dp, borderCol, RoundedCornerShape(22.dp))
-    ) {
+    Box(modifier = Modifier.fillMaxWidth().height(92.dp).clip(RoundedCornerShape(22.dp)).background(Brush.horizontalGradient(listOf(surfaceBg, accent.copy(alpha = if (active) 0.14f else 0.05f), surfaceBg))).border(1.dp, borderCol, RoundedCornerShape(22.dp))) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width; val h = size.height; val midY = h / 2f
-            val baseColor = if (active) accent else mutedCol
-            val ampScale = if (active) 1f else 0.42f
-
+            val baseColor = if (active) accent else mutedCol; val ampScale = if (active) 1f else 0.42f
             val glowX = w * (0.5f + 0.24f * cos(phase.toDouble()).toFloat())
-            drawCircle(
-                brush = Brush.radialGradient(listOf(baseColor.copy(alpha = if (active) 0.26f else 0.08f), Color.Transparent), Offset(glowX, midY), h * 1.1f),
-                radius = h * 1.1f, center = Offset(glowX, midY)
-            )
+            drawCircle(Brush.radialGradient(listOf(baseColor.copy(alpha = if (active) 0.26f else 0.08f), Color.Transparent), Offset(glowX, midY), h * 1.1f), h * 1.1f, Offset(glowX, midY))
             for (wv in 0..2) {
-                val path = Path()
-                val freq = 1.6f + wv * 0.55f
+                val path = Path(); val freq = 1.6f + wv * 0.55f
                 val amp = (h * (0.28f - wv * 0.05f)) * ampScale
                 val alpha = (if (active) 0.85f - wv * 0.24f else 0.36f - wv * 0.08f).coerceIn(0.08f, 1f)
                 val strokeW = (4.2f - wv * 1.0f).coerceAtLeast(1.8f)
                 for (i in 0..64) {
-                    val t = i / 64f
-                    val env = sin(t * PI).toFloat()
+                    val t = i / 64f; val env = sin(t * PI).toFloat()
                     val y = midY + sin((t * freq * 2.0 * PI) + phase * (wv + 1) + wv * 1.15f).toFloat() * amp * env
                     if (i == 0) path.moveTo(w * t, y) else path.lineTo(w * t, y)
                 }
@@ -229,66 +226,51 @@ fun HarmoniaEngineWaveBanner(accent: Color, active: Boolean) {
             }
             for (k in 0..2) {
                 val angle = phase + k * (2f * PI.toFloat() / 3f)
-                val nx = w * (0.5f + 0.30f * sin(angle.toDouble()).toFloat())
-                val ny = midY + cos((angle * 2f).toDouble()).toFloat() * (h * 0.16f * ampScale)
-                drawCircle(baseColor.copy(alpha = if (active) 0.90f else 0.32f), if (active) 4.8f else 3.2f, Offset(nx, ny))
+                drawCircle(baseColor.copy(alpha = if (active) 0.90f else 0.32f), if (active) 4.8f else 3.2f, Offset(w * (0.5f + 0.30f * sin(angle.toDouble()).toFloat()), midY + cos((angle * 2f).toDouble()).toFloat() * (h * 0.16f * ampScale)))
             }
         }
     }
 }
 
-/**
- * Живое превью РЕАЛЬНОЙ физики выбранного пресета (Spring / Smooth / Crisp / Expressive+ / Glide / Reduced).
- */
 @Composable
 fun HarmoniaMotionShowcaseBanner(accent: Color, preset: AnimPreset = AnimPreset.SPRING) {
-    val ballPos = remember { Animatable(0f) }
+    val ballPos = remember { Animatable(if (preset == AnimPreset.REDUCED) 0.5f else 0f) }
 
     LaunchedEffect(preset) {
+        if (preset == AnimPreset.REDUCED) {
+            // Truly calm / reduced motion — static centered indicator with no infinite travel
+            ballPos.animateTo(0.5f, tween(110, easing = FastOutSlowInEasing))
+            return@LaunchedEffect
+        }
         ballPos.snapTo(0f)
         while (isActive) {
             val target = if (ballPos.value < 0.5f) 1f else 0f
-            when (preset) {
-                AnimPreset.SMOOTH, AnimPreset.GLIDE, AnimPreset.REDUCED -> {
-                    ballPos.animateTo(target, tween(preset.durationMs, easing = FastOutSlowInEasing))
-                }
-                else -> {
-                    ballPos.animateTo(target, spring(dampingRatio = preset.dampingRatio, stiffness = preset.stiffness))
-                }
+            if (preset == AnimPreset.SMOOTH || preset == AnimPreset.GLIDE) {
+                ballPos.animateTo(target, tween(preset.durationMs, easing = FastOutSlowInEasing))
+            } else {
+                ballPos.animateTo(target, spring(dampingRatio = preset.dampingRatio, stiffness = preset.stiffness))
             }
-            delay(if (preset == AnimPreset.REDUCED) 700L else 380L)
+            delay(380L)
         }
     }
 
     val trackCol = MaterialTheme.colorScheme.surfaceVariant.copy(0.65f)
     val labelCol = MaterialTheme.colorScheme.onSurfaceVariant
 
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .height(92.dp)
-            .clip(RoundedCornerShape(22.dp))
-            .background(trackCol)
-            .border(1.dp, accent.copy(0.22f), RoundedCornerShape(22.dp))
-            .padding(horizontal = 14.dp, vertical = 10.dp)
-    ) {
+    Box(modifier = Modifier.fillMaxWidth().height(92.dp).clip(RoundedCornerShape(22.dp)).background(trackCol).border(1.dp, accent.copy(0.22f), RoundedCornerShape(22.dp)).padding(horizontal = 14.dp, vertical = 10.dp)) {
         Text(
-            text = "${preset.label} • ${preset.durationMs}ms • d=${preset.dampingRatio}",
+            text = if (preset == AnimPreset.REDUCED) "${preset.label} • ${preset.durationMs}ms • minimal" else "${preset.label} • ${preset.durationMs}ms • d=${preset.dampingRatio}",
             style = MaterialTheme.typography.labelSmall,
             color = labelCol,
             modifier = Modifier.align(Alignment.TopStart)
         )
         Canvas(modifier = Modifier.fillMaxSize().padding(top = 14.dp)) {
-            val midY = size.height / 2f
-            val pad = 28f
-            val span = (size.width - pad * 2f).coerceAtLeast(10f)
-            val p = ballPos.value
-            val cx = (pad + span * p).coerceIn(10f, size.width - 10f)
-
+            val midY = size.height / 2f; val pad = 28f; val span = (size.width - pad * 2f).coerceAtLeast(10f)
+            val cx = (pad + span * ballPos.value).coerceIn(10f, size.width - 10f)
             drawLine(accent.copy(0.20f), Offset(pad, midY), Offset(size.width - pad, midY), 10f, StrokeCap.Round)
             drawLine(accent.copy(0.55f), Offset(pad, midY), Offset(cx, midY), 10f, StrokeCap.Round)
-            drawCircle(accent.copy(0.24f), radius = 26f, center = Offset(cx, midY))
-            drawCircle(accent, radius = 14f, center = Offset(cx, midY))
+            drawCircle(accent.copy(0.24f), 26f, Offset(cx, midY))
+            drawCircle(accent, 14f, Offset(cx, midY))
         }
     }
 }
