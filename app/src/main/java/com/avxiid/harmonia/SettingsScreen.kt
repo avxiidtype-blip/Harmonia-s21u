@@ -143,9 +143,10 @@ fun SettingsScreen(
     onWidgetShowArtistChange: (Boolean) -> Unit,
     onRefreshWidget: () -> Unit,
     onSliderResetHaptic: () -> Unit = {},
-    isPlaying: Boolean = true
+    isPlaying: Boolean = true,
+    resolvedAccent: Color? = null
 ) {
-    val accent = accentSwatches[accentIndex]
+    val accent = resolvedAccent ?: accentSwatches[accentIndex]
     val isS21U = isRealGalaxyS21Ultra()
 
     AnimatedContent(
@@ -171,21 +172,21 @@ fun SettingsScreen(
                     Text(tr(lang, "Опции", "Опції", "Options"), style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onBackground)
                     SettingsHubCard(Icons.Rounded.Equalizer, tr(lang, "Звук и Harmonia Engine", "Звук і Harmonia Engine", "Sound & Harmonia Engine"), if (engine.enabled) tr(lang, "Активен • ${engine.preset.labelRu} • BETA", "Активний • ${engine.preset.labelUk} • BETA", "Active • ${engine.preset.labelEn} • BETA") else tr(lang, "Эквалайзер, Reverb, Stereo, Sub-Bass и спектр", "Еквалайзер, Reverb, Stereo, Sub-Bass і спектр", "EQ, Reverb, Stereo, Sub-Bass & FFT"), if (engine.enabled) "ON" else "BETA") { onNavigate(SettingsSubpage.AUDIO_EQ) }
                     SettingsHubCard(Icons.Rounded.Speaker, tr(lang, "Устройство и вывод", "Пристрій і вивід", "Device & Output"), if (isS21U) tr(lang, "Galaxy S21 Ultra • виброотклик и движки BETA", "Galaxy S21 Ultra • вібровідгук і рушії BETA", "Galaxy S21 Ultra • haptics & BETA engines") else tr(lang, "Профиль S21U заблокирован • вибро и вывод", "Профіль S21U заблоковано • вібро і вивід", "S21U locked • haptics & output"), if (warmBassEnabled && isS21U) "WARM" else null) { onNavigate(SettingsSubpage.DEVICE_OUTPUT) }
-                    SettingsHubCard(Icons.Rounded.Palette, tr(lang, "Внешний вид", "Зовнішній вигляд", "Appearance"), tr(lang, "12 цветов, системная тема, 6 кнопок и дорожек", "12 кольорів, системна тема, 6 кнопок і доріжок", "12 colors, system theme, 6 styles w/ previews")) { onNavigate(SettingsSubpage.APPEARANCE) }
+                    SettingsHubCard(Icons.Rounded.Palette, tr(lang, "Внешний вид и стекло", "Зовнішній вигляд і скло", "Appearance & Glass"), tr(lang, "Темы, акценты, блюр, зерно и стили плеера", "Теми, акценти, блюр, зерно і стилі плеєра", "Themes, blur, grain & player styles")) { onNavigate(SettingsSubpage.APPEARANCE) }
                     SettingsHubCard(Icons.Rounded.AutoAwesome, tr(lang, "Анимации и Harmonia Motion", "Анімації та Harmonia Motion", "Animations & Harmonia Motion"), tr(lang, "Единый движок физики, блюр и 6 пресетов", "Єдиний рушій фізики, блюр і 6 пресетів", "Motion engine, blur modes & 6 presets")) { onNavigate(SettingsSubpage.ANIMATIONS) }
-                    SettingsHubCard(Icons.Rounded.Widgets, tr(lang, "Виджет", "Віджет", "Widget"), tr(lang, "Адаптивный Music 11 (2×2 / 4×1 / 4×2)", "Адаптивний Music 11 (2×2 / 4×1 / 4×2)", "Adaptive Music 11 (2×2 / 4×1 / 4×2)"), "NEW") { onNavigate(SettingsSubpage.WIDGET) }
+                    SettingsHubCard(Icons.Rounded.Widgets, tr(lang, "Виджет", "Віджет", "Widget"), tr(lang, "Адаптивный Material You (2×2 / 4×1 / 4×2)", "Адаптивний Material You (2×2 / 4×1 / 4×2)", "Adaptive Material You (2×2 / 4×1 / 4×2)"), "NEW") { onNavigate(SettingsSubpage.WIDGET) }
                 }
 
                 SettingsSubpage.WIDGET -> {
-                    ExpressiveSectionCard(tr(lang, "Предпросмотр Music 11", "Попередній перегляд Music 11", "Music 11 Preview")) {
+                    ExpressiveSectionCard(tr(lang, "Предпросмотр виджета", "Попередній перегляд віджета", "Widget Preview")) {
                         val previewBg = when (widgetStyle) { "accent" -> accent.copy(alpha = widgetOpacity); "cover" -> Color(0xFF1F2937).copy(alpha = widgetOpacity); else -> MaterialTheme.colorScheme.surfaceVariant.copy(alpha = widgetOpacity) }
                         val onPrev = if (widgetStyle == "accent" || widgetStyle == "cover") Color.White else MaterialTheme.colorScheme.onSurface
                         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                             Surface(shape = RoundedCornerShape(widgetCorner.dp), color = previewBg, modifier = Modifier.size(width = 210.dp, height = 190.dp)) {
                                 Column(modifier = Modifier.fillMaxSize().padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.SpaceBetween) {
                                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                        Text("Not Like Us", style = MaterialTheme.typography.titleMedium, color = onPrev, maxLines = 1)
-                                        if (widgetShowArtist) Text("Kendrick Lamar", style = MaterialTheme.typography.bodySmall, color = onPrev.copy(0.7f), maxLines = 1)
+                                        Text("Leave me Alone", style = MaterialTheme.typography.titleMedium, color = onPrev, maxLines = 1)
+                                        if (widgetShowArtist) Text("Avxiid", style = MaterialTheme.typography.bodySmall, color = onPrev.copy(0.7f), maxLines = 1)
                                     }
                                     Row(horizontalArrangement = Arrangement.spacedBy(18.dp), verticalAlignment = Alignment.CenterVertically) {
                                         Icon(Icons.Rounded.SkipPrevious, null, tint = onPrev, modifier = Modifier.size(26.dp))
@@ -230,6 +231,10 @@ fun SettingsScreen(
                         }
                         Spacer(Modifier.height(10.dp))
                         Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterPill(
+                                if (engine.enabled) tr(lang, "A/B: Обработка", "A/B: Обробка", "A/B: Wet") else tr(lang, "A/B: Чистый", "A/B: Чистий", "A/B: Bypass"),
+                                engine.enabled
+                            ) { onEngineChange(engine.copy(enabled = !engine.enabled)); onSliderResetHaptic() }
                             HarmoniaEnginePreset.entries.forEach { p -> FilterPill(tr(lang, p.labelRu, p.labelUk, p.labelEn), engine.enabled && engine.preset == p) { onEngineChange(applyEnginePreset(engine, p)); onSliderResetHaptic() } }
                         }
                         Spacer(Modifier.height(8.dp))
@@ -357,7 +362,29 @@ fun SettingsScreen(
                             }
                         }
                     }
-                    ExpressiveSectionCard(tr(lang, "Стиль плеера", "Стиль плеєра", "Player Style")) { PlayerStyle.entries.forEach { st -> OptionRowCard(st.label, tr(lang, st.descRu, st.descUk, st.descEn), st == playerStyle, accent) { onPlayerStyleChange(st) } } }
+                    ExpressiveSectionCard(tr(lang, "Стиль плеера", "Стиль плеєра", "Player Style")) {
+                        PlayerStyle.entries.forEach { st ->
+                            val sel = st == playerStyle
+                            Surface(onClick = { onPlayerStyleChange(st) }, shape = RoundedCornerShape(22.dp), color = if (sel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(0.5f), modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)) {
+                                Row(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    PlayerStyleMiniPreview(st, accent); Spacer(Modifier.width(12.dp))
+                                    Column(modifier = Modifier.weight(1f)) { Text(st.label, style = MaterialTheme.typography.titleSmall, color = if (sel) accent else MaterialTheme.colorScheme.onSurface); Text(tr(lang, st.descRu, st.descUk, st.descEn), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                                    if (sel) Icon(Icons.Rounded.Check, null, tint = accent, modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        }
+                    }
+                    ExpressiveSectionCard(tr(lang, "Режимы блюра и зернистость", "Режими блюру та зернистість", "Blur Modes & Grain")) {
+                        SegmentedChoiceRow(BlurMode.entries.map { it to tr(lang, it.ru, it.uk, it.en) }, blurMode, accent, onBlurModeChange)
+                        Spacer(Modifier.height(12.dp))
+                        EngineSliderRow(tr(lang, "Сила блюра и жидкости", "Сила блюру та рідини", "Blur & liquid strength"), tr(lang, "0 dp полностью выключает блюр", "0 dp повністю вимикає блюр", "0 dp fully disables blur"), "${blurIntensity.roundToInt()} dp", blurIntensity, 0f..36f, 22f, accent, onBlurChange, onSliderResetHaptic)
+                        EngineSliderRow(tr(lang, "Матовость и зернистость", "Матовість і зернистість", "Matte frosted grain"), tr(lang, "Двойной тап сбрасывает на 45%", "Подвійний тап скидає на 45%", "Double-tap resets to 45%"), "${(grainIntensity * 100).roundToInt()}%", grainIntensity, 0f..1f, 0.45f, accent, onGrainChange, onSliderResetHaptic)
+                        Spacer(Modifier.height(8.dp))
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                            Column(modifier = Modifier.weight(1f)) { Text(tr(lang, "Градиент в такт музыке", "Градієнт в такт музиці", "Beat-reactive gradient"), style = MaterialTheme.typography.titleSmall); Text(tr(lang, "Реагирует на бас, середину и верха", "Реагує на бас, середину та верхи", "Reacts to bass, mids & highs"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+                            Switch(checked = beatGradientEnabled, onCheckedChange = onBeatGradientChange, colors = SwitchDefaults.colors(checkedTrackColor = accent))
+                        }
+                    }
                     ExpressiveSectionCard(tr(lang, "Стиль кнопок (6 вариантов)", "Стиль кнопок (6 варіантів)", "Button Style (6 options)")) {
                         ButtonStyle.entries.forEach { st ->
                             val sel = st == buttonStyle
@@ -393,17 +420,7 @@ fun SettingsScreen(
                         Text(tr(lang, "Превью сверху работает на реальной физике выбранного пресета. В покое экран S21 Ultra сам снижает частоту LTPO до 10–24 Гц.", "Прев’ю зверху працює на реальній фізиці обраного пресету. У спокої екран LTPO сам знижує частоту до 10–24 Гц.", "Preview runs live preset physics. Idle screens let LTPO drop to 10–24 Hz."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     ExpressiveSectionCard(tr(lang, "Физика и пресеты (6 вариантов)", "Фізика і пресети (6 варіантів)", "Motion Presets (6 options)")) { AnimPreset.entries.forEach { p -> OptionRowCard(p.label, tr(lang, p.descRu, p.descUk, p.descEn), p == animPreset, accent) { onAnimPresetChange(p); onSliderResetHaptic() } } }
-                    ExpressiveSectionCard(tr(lang, "Режимы блюра и зернистость", "Режими блюру та зернистість", "Blur Modes & Grain")) {
-                        SegmentedChoiceRow(BlurMode.entries.map { it to tr(lang, it.ru, it.uk, it.en) }, blurMode, accent, onBlurModeChange)
-                        Spacer(Modifier.height(12.dp))
-                        EngineSliderRow(tr(lang, "Сила блюра и жидкости", "Сила блюру та рідини", "Blur & liquid strength"), tr(lang, "0 dp полностью выключает блюр", "0 dp повністю вимикає блюр", "0 dp fully disables blur"), "${blurIntensity.roundToInt()} dp", blurIntensity, 0f..36f, 22f, accent, onBlurChange, onSliderResetHaptic)
-                        EngineSliderRow(tr(lang, "Матовость и зернистость", "Матовість і зернистість", "Matte frosted grain"), tr(lang, "Двойной тап сбрасывает на 45%", "Подвійний тап скидає на 45%", "Double-tap resets to 45%"), "${(grainIntensity * 100).roundToInt()}%", grainIntensity, 0f..1f, 0.45f, accent, onGrainChange, onSliderResetHaptic)
-                        Spacer(Modifier.height(8.dp))
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                            Column(modifier = Modifier.weight(1f)) { Text(tr(lang, "Градиент в такт музыке", "Градієнт в такт музиці", "Beat-reactive gradient"), style = MaterialTheme.typography.titleSmall); Text(tr(lang, "Реагирует на бас, середину и верха", "Реагує на бас, середину та верхи", "Reacts to bass, mids & highs"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                            Switch(checked = beatGradientEnabled, onCheckedChange = onBeatGradientChange, colors = SwitchDefaults.colors(checkedTrackColor = accent))
-                        }
-                    }
+
                 }
             }
         }
@@ -544,5 +561,32 @@ private fun <T> SegmentedChoiceRow(items: List<Pair<T, String>>, selected: T, ac
                 }
             }
         }
+    }
+}
+
+
+@Composable
+private fun PlayerStyleMiniPreview(style: PlayerStyle, accent: Color) {
+    val shape: Shape = if (style == PlayerStyle.VINYL) CircleShape else RoundedCornerShape(10.dp)
+    Box(
+        modifier = Modifier
+            .size(38.dp)
+            .clip(RoundedCornerShape(10.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)),
+        contentAlignment = Alignment.Center
+    ) {
+        val innerSize = when (style) {
+            PlayerStyle.FULL_BLEED -> 34.dp
+            PlayerStyle.COMPACT -> 20.dp
+            PlayerStyle.VINYL -> 28.dp
+            PlayerStyle.CLASSIC -> 26.dp
+        }
+        Box(
+            modifier = Modifier
+                .size(innerSize)
+                .clip(shape)
+                .background(accent.copy(alpha = 0.78f))
+                .then(if (style == PlayerStyle.VINYL) Modifier.border(2.dp, Color.White.copy(0.6f), CircleShape) else Modifier)
+        )
     }
 }

@@ -1,5 +1,8 @@
 package com.avxiid.harmonia
 
+import android.graphics.Bitmap
+import android.graphics.BitmapShader
+import android.graphics.Shader
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
@@ -38,12 +41,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
@@ -59,24 +64,61 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.random.Random
+
+/**
+ * Cached 128x128 tileable photographic grain shader (~0% GPU overhead vs drawing hundreds of circles per frame).
+ */
+private object HarmoniaGrainCache {
+    private val tileBitmap: Bitmap by lazy {
+        val size = 128
+        val pixels = IntArray(size * size)
+        val rng = Random(2026)
+        for (i in pixels.indices) {
+            val v = rng.nextInt(256)
+            val a = rng.nextInt(22, 68)
+            pixels[i] = (a shl 24) or (v shl 16) or (v shl 8) or v
+        }
+        Bitmap.createBitmap(pixels, size, size, Bitmap.Config.ARGB_8888)
+    }
+
+    val brush: ShaderBrush by lazy {
+        ShaderBrush(BitmapShader(tileBitmap, Shader.TileMode.REPEAT, Shader.TileMode.REPEAT))
+    }
+}
+
+@Composable
+fun Modifier.matteGrainOverlay(intensity: Float, tintColor: Color): Modifier {
+    val strength = intensity.coerceIn(0f, 1f)
+    return this.drawWithContent {
+        drawContent()
+        if (strength > 0.02f) {
+            drawRect(color = tintColor.copy(alpha = strength * 0.06f))
+            drawRect(brush = HarmoniaGrainCache.brush, alpha = (strength * 0.24f).coerceIn(0f, 0.26f))
+        }
+    }
+}
 
 data class HarmoniaMotionProfile(
     val preset: AnimPreset,
     val blurMode: BlurMode,
     val blurDp: Float
 ) {
-    // Allow true 0f blur when user turns it off
     val effectiveBlurDp: Float = (blurDp * blurMode.mult).coerceIn(0f, 28f)
     val navBlurPeakDp: Float = if (effectiveBlurDp <= 0.1f) 0f else (effectiveBlurDp * 0.42f).coerceIn(0f, 12f)
     val glassAlpha: Float = when (blurMode) {
-        BlurMode.CRISP -> 0.98f
-        BlurMode.SOFT -> 0.95f
-        BlurMode.LIQUID -> 0.91f
+        BlurMode.CRISP -> 0.88f
+        BlurMode.SOFT -> 0.72f
+        BlurMode.LIQUID -> 0.58f
+    }
+    val hazeNoiseFactor: Float = when (blurMode) {
+        BlurMode.CRISP -> 0.08f
+        BlurMode.SOFT -> 0.16f
+        BlurMode.LIQUID -> 0.24f
     }
     val durationMs: Int = preset.durationMs
     private val usesTween: Boolean = preset == AnimPreset.SMOOTH || preset == AnimPreset.GLIDE || preset == AnimPreset.REDUCED
 
-    // Real transitions now match the preview banner 1-to-1!
     val tabScaleInSpec: FiniteAnimationSpec<Float> = if (usesTween) {
         tween(durationMillis = preset.durationMs, easing = FastOutSlowInEasing)
     } else {
@@ -198,15 +240,25 @@ fun HarmoniaWaveformSlider(
     }
 }
 
+// LTPO-friendly: infinite wave sleeps completely when active == false
 @Composable
 fun HarmoniaEngineWaveBanner(accent: Color, active: Boolean) {
-    val transition = rememberInfiniteTransition(label = "harmonia_engine_orb")
-    val phase by transition.animateFloat(0f, (2.0 * PI).toFloat(), infiniteRepeatable(tween(if (active) 3600 else 6200, easing = LinearEasing), RepeatMode.Restart), label = "engine_phase")
+    val phase = if (active) {
+        rememberInfiniteTransition(label = "harmonia_engine_orb")
+            .animateFloat(0f, (2.0 * PI).toFloat(), infiniteRepeatable(tween(3600, easing = LinearEasing), RepeatMode.Restart), label = "engine_phase").value
+    } else 0.7f
     val surfaceBg = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
     val borderCol = accent.copy(alpha = if (active) 0.30f else 0.14f)
     val mutedCol = MaterialTheme.colorScheme.onSurfaceVariant
 
-    Box(modifier = Modifier.fillMaxWidth().height(92.dp).clip(RoundedCornerShape(22.dp)).background(Brush.horizontalGradient(listOf(surfaceBg, accent.copy(alpha = if (active) 0.14f else 0.05f), surfaceBg))).border(1.dp, borderCol, RoundedCornerShape(22.dp))) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(92.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .background(Brush.horizontalGradient(listOf(surfaceBg, accent.copy(alpha = if (active) 0.14f else 0.05f), surfaceBg)))
+            .border(1.dp, borderCol, RoundedCornerShape(22.dp))
+    ) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width; val h = size.height; val midY = h / 2f
             val baseColor = if (active) accent else mutedCol; val ampScale = if (active) 1f else 0.42f
@@ -238,7 +290,6 @@ fun HarmoniaMotionShowcaseBanner(accent: Color, preset: AnimPreset = AnimPreset.
 
     LaunchedEffect(preset) {
         if (preset == AnimPreset.REDUCED) {
-            // Truly calm / reduced motion — static centered indicator with no infinite travel
             ballPos.animateTo(0.5f, tween(110, easing = FastOutSlowInEasing))
             return@LaunchedEffect
         }

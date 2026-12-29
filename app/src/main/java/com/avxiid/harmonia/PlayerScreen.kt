@@ -93,6 +93,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.roundToInt
+import kotlin.math.cos
 import kotlin.math.sin
 
 // UNTOUCHED favorite/unfavorite AGSL liquid wave shader
@@ -225,6 +226,49 @@ fun FullPlayerScreen(
             .background(MaterialTheme.colorScheme.background)
             .pointerInput(Unit) { detectVerticalDragGestures(onVerticalDrag = { _, d -> onDragFraction(d / realHeightPx.coerceAtLeast(1f)) }, onDragEnd = { onDragEnd() }, onDragCancel = { onDragEnd() }) }
     ) {
+        // Seamless looping matte grainy accent backdrop (never resets or jumps on play/pause)
+        val bgPhase by rememberInfiniteTransition(label = "player_bg_orb").animateFloat(
+            initialValue = 0f,
+            targetValue = (2f * PI).toFloat(),
+            animationSpec = infiniteRepeatable(tween(14000, easing = LinearEasing), RepeatMode.Restart),
+            label = "player_bg_phase"
+        )
+        val bgIntensity by animateFloatAsState(
+            targetValue = if (isPlaying) 1f else 0.58f,
+            animationSpec = tween(1100, easing = FastOutSlowInEasing),
+            label = "player_bg_intensity"
+        )
+        val baseBg = MaterialTheme.colorScheme.background
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .matteGrainOverlay(grainIntensity.coerceAtLeast(0.40f), MaterialTheme.colorScheme.surfaceVariant)
+        ) {
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val w = size.width; val h = size.height
+                drawRect(baseBg)
+                val c1 = Offset(w * (0.28f + 0.16f * cos(bgPhase)), h * (0.20f + 0.08f * sin(bgPhase)))
+                val c2 = Offset(w * (0.78f + 0.14f * sin(bgPhase * 0.7f)), h * (0.68f + 0.10f * cos(bgPhase * 0.7f)))
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(accent.copy(alpha = 0.28f * bgIntensity), Color.Transparent),
+                        center = c1,
+                        radius = w * 0.95f
+                    ),
+                    radius = w * 0.95f,
+                    center = c1
+                )
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        colors = listOf(accent.copy(alpha = 0.18f * bgIntensity), Color.Transparent),
+                        center = c2,
+                        radius = w * 0.88f
+                    ),
+                    radius = w * 0.88f,
+                    center = c2
+                )
+            }
+        }
         Column(modifier = Modifier.fillMaxSize().statusBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
             Column(modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(modifier = Modifier.padding(top = 8.dp, bottom = 8.dp).width(46.dp).height(5.dp).clip(CircleShape).background(MaterialTheme.colorScheme.onSurfaceVariant.copy(0.4f)).clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onCollapse() })
@@ -245,12 +289,12 @@ fun FullPlayerScreen(
                 Box(
                     modifier = artSizeMod.scale(coverScale).clip(if (playerStyle == PlayerStyle.VINYL) CircleShape else RoundedCornerShape(30.dp))
                         .graphicsLayer { if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) { val tb = trackSwitchBlur.value * 14f * blurMode.mult; renderEffect = if (blurIntensity > 0.1f && tb > 0.35f) RenderEffect.createBlurEffect(tb, tb, Shader.TileMode.CLAMP).asComposeRenderEffect() else null } }
-                        .background(Brush.linearGradient(listOf(Color(track.gradientColors.first), Color(track.gradientColors.second)))),
+                        .background(Brush.linearGradient(listOf(accent.copy(alpha = 0.26f), MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.92f)))),
                     contentAlignment = Alignment.Center
                 ) {
                     AnimatedContent(targetState = Pair(track.id, bitmap), transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(180)) }, label = "cover_swap") { (_, bmp) ->
                         if (bmp != null) Image(bmp.asImageBitmap(), track.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().graphicsLayer { if (playerStyle == PlayerStyle.VINYL && isPlaying) rotationZ = vinylAngle })
-                        else Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(track.initials, color = Color.White, fontWeight = FontWeight.Black, fontSize = 62.sp, modifier = Modifier.graphicsLayer { if (playerStyle == PlayerStyle.VINYL && isPlaying) rotationZ = vinylAngle }) }
+                        else Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Canvas(modifier = Modifier.size(96.dp).graphicsLayer { if (playerStyle == PlayerStyle.VINYL && isPlaying) rotationZ = vinylAngle }) { val gap = size.width * 0.14f; val bw = (size.width - gap * 3) / 4f; val hs = floatArrayOf(0.42f, 0.96f, 0.68f, 0.36f); for (i in 0 until 4) { val h = size.height * hs[i]; drawRoundRect(accent.copy(alpha = 0.86f), Offset(i * (bw + gap), (size.height - h) / 2f), Size(bw, h), CornerRadius(bw / 2f, bw / 2f)) } } }
                     }
 
                     if (visMode != VisualizerMode.OFF) {

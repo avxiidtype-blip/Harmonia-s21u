@@ -158,21 +158,21 @@ private data class ChangelogEntry(
 
 private val FullChangelog = listOf(
     ChangelogEntry(
-        "v8.2 • Premium Easter Egg",
+        "v9.0 • Glass & Audio Update",
         listOf(
-            "Секретная пасхалка «Harmonia Premium» (тёмно-золотой и бело-золотой стили)",
+            "Эксклюзивный стиль «Harmonia Premium» (тёмно-золотой и бело-золотой стили)",
             "Новая адаптивная Material You иконка (3 волны + монохромный слой)",
             "Обновлён онбординг: живой mesh-градиент и разделены Анимации / Движок",
             "Убран тяжёлый blur при переключении вкладок Опции ↔ Треки"
         ),
         listOf(
-            "Секретна пасхалка «Harmonia Premium» (темно-золотий та біло-золотий стилі)",
+            "Ексклюзивний стиль «Harmonia Premium» (темно-золотий та біло-золотий стилі)",
             "Нова адаптивна Material You іконка (3 хвилі + монохромний шар)",
             "Оновлено онбординг: живий mesh-градієнт і розділено Анімації / Рушій",
             "Прибрано важкий blur при перемиканні вкладок Опції ↔ Треки"
         ),
         listOf(
-            "Secret Harmonia Premium Easter egg (dark-gold & pearl-gold themes)",
+            "Exclusive Harmonia Premium edition (dark-gold & pearl-gold themes)",
             "New adaptive Material You icon (3 layered waves + monochrome)",
             "Refreshed onboarding: ambient mesh gradient & split Motion / Engine steps",
             "Removed heavy full-screen blur pulse during tab switches"
@@ -341,9 +341,9 @@ fun InfoScreen(
                             Text(
                                 tr(
                                     lang,
-                                    "Идёт активная стабилизация проекта • Полностью бесплатный • v8.2",
-                                    "Йде активна стабілізація проєкту • Повністю безкоштовний • v8.2",
-                                    "Active project stabilization in progress • Completely free • v8.2"
+                                    "Идёт активная стабилизация проекта • Полностью бесплатный • v9.0",
+                                    "Йде активна стабілізація проєкту • Повністю безкоштовний • v9.0",
+                                    "Active project stabilization in progress • Completely free • v9.0"
                                 ),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -56,10 +56,27 @@ class HarmoniaWidget : AppWidgetProvider() {
     }
 
     private fun sendMediaAction(context: Context, action: String) {
-        try { context.startService(Intent(context, PlaybackService::class.java).apply { this.action = action }) } catch (_: Throwable) {}
+        val serviceIntent = Intent(context, PlaybackService::class.java).apply { this.action = action }
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                ContextCompat.startForegroundService(context, serviceIntent)
+            } else {
+                context.startService(serviceIntent)
+            }
+        } catch (_: Throwable) {
+            // Android 12+ fallback if background service start is restricted
+            try { context.startService(serviceIntent) } catch (_: Throwable) {}
+        }
     }
 
     companion object {
+        fun persistLastTrack(context: Context, title: String, artist: String) {
+            HarmoniaPrefs.prefs(context).edit()
+                .putString("last_widget_title", title)
+                .putString("last_widget_artist", artist)
+                .apply()
+        }
+
         fun refreshAll(context: Context) {
             val manager = AppWidgetManager.getInstance(context)
             val ids = manager.getAppWidgetIds(ComponentName(context, HarmoniaWidget::class.java))
@@ -83,7 +100,13 @@ class HarmoniaWidget : AppWidgetProvider() {
             val useAccentBg = styleId == "accent"
             val useCoverBg = styleId == "cover"
 
-            // True Material You dynamic system palette on Android 12+ (S21 Ultra One UI)
+            val titleText = if (HarmoniaWidgetState.title == "Leave me Alone") {
+                prefs.getString("last_widget_title", HarmoniaWidgetState.title) ?: HarmoniaWidgetState.title
+            } else HarmoniaWidgetState.title
+            val artistText = if (HarmoniaWidgetState.artist == "Avxiid") {
+                prefs.getString("last_widget_artist", HarmoniaWidgetState.artist) ?: HarmoniaWidgetState.artist
+            } else HarmoniaWidgetState.artist
+
             val dark = HarmoniaWidgetState.isDarkTheme
             val sysAccent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                 try { ContextCompat.getColor(context, if (dark) android.R.color.system_accent1_200 else android.R.color.system_accent1_600) }
@@ -104,15 +127,14 @@ class HarmoniaWidget : AppWidgetProvider() {
 
             val views = RemoteViews(context.packageName, R.layout.widget_harmonia)
             views.setImageViewBitmap(R.id.widget_bg, bgBmp)
-            views.setTextViewText(R.id.widget_title, HarmoniaWidgetState.title)
+            views.setTextViewText(R.id.widget_title, titleText)
             views.setTextColor(R.id.widget_title, fgPrimary)
-            views.setTextViewText(R.id.widget_artist, HarmoniaWidgetState.artist)
+            views.setTextViewText(R.id.widget_artist, artistText)
             views.setTextColor(R.id.widget_artist, fgMuted)
             views.setViewVisibility(R.id.widget_artist, if (showArtist) View.VISIBLE else View.GONE)
             views.setViewVisibility(R.id.widget_progress, if (showProgress) View.VISIBLE else View.GONE)
             views.setProgressBar(R.id.widget_progress, 100, (HarmoniaWidgetState.progress.coerceIn(0f, 1f) * 100).toInt(), false)
 
-            // Crisp square native-size icons — zero stretching at any widget size!
             views.setImageViewBitmap(R.id.btn_widget_prev, drawSkipButtonBitmap(96, fgPrimary, forward = false))
             views.setImageViewBitmap(R.id.btn_widget_play, drawPlayButtonBitmap(128, btnFill, btnIcon, HarmoniaWidgetState.isPlaying))
             views.setImageViewBitmap(R.id.btn_widget_next, drawSkipButtonBitmap(96, fgPrimary, forward = true))

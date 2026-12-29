@@ -15,9 +15,9 @@ import kotlin.math.sqrt
 import kotlin.math.tanh
 
 enum class HarmoniaReverbPreset(val labelRu: String, val labelUk: String, val labelEn: String, val feedback: Float, val damp: Float) {
-    ROOM("Комната", "Кімната", "Room", 0.70f, 0.42f),
-    STUDIO("Студия", "Студія", "Studio", 0.78f, 0.30f),
-    HALL("Зал", "Зал", "Hall", 0.86f, 0.22f)
+    ROOM("Комната", "Кімната", "Room", 0.68f, 0.44f),
+    STUDIO("Студия", "Студія", "Studio", 0.76f, 0.32f),
+    HALL("Зал", "Зал", "Hall", 0.84f, 0.24f)
 }
 
 @OptIn(UnstableApi::class)
@@ -43,12 +43,24 @@ class HarmoniaAudioProcessor : BaseAudioProcessor() {
     private var hsB0 = 1.0; private var hsB1 = 0.0; private var hsB2 = 0.0; private var hsA1 = 0.0; private var hsA2 = 0.0
     private var hsZ1L = 0.0; private var hsZ2L = 0.0; private var hsZ1R = 0.0; private var hsZ2R = 0.0
 
+    // Cached scalar gains so pow()/tanh() aren't recomputed every audio buffer
+    private var cachedPreampKey = Float.NaN
+    private var cachedPreamp = 1f
+    private var cachedWarmKey = Float.NaN
+    private var cachedWarmDrive = 1f
+    private var cachedWarmNorm = 1f
+
     private var lastSubGain = -999f
     private var lastLoudness = false
 
     private var cfCoeff = 0.9f
     private var cfL = 0f
     private var cfR = 0f
+
+    // 180 Hz one-pole HPF state before reverb so sub-bass stays punchy and clean
+    private var revHpfCoeff = 0.97f
+    private var revHpfPrevIn = 0f
+    private var revHpfPrevOut = 0f
 
     @Volatile private var fadeGain = 1f
     private var fadeStep = 0.0002f
@@ -76,9 +88,11 @@ class HarmoniaAudioProcessor : BaseAudioProcessor() {
         sampleRate = inputAudioFormat.sampleRate.coerceAtLeast(8000)
         encoding = enc
         cfCoeff = exp(-2.0 * PI * 700.0 / sampleRate).toFloat()
+        revHpfCoeff = exp(-2.0 * PI * 180.0 / sampleRate).toFloat()
         fadeStep = 1f / (sampleRate * 0.12f).coerceAtLeast(1f)
         allocateReverbBuffers()
         lastSubGain = -999f
+        cachedPreampKey = Float.NaN
         updateFiltersIfNeeded()
         return inputAudioFormat
     }
@@ -129,7 +143,6 @@ class HarmoniaAudioProcessor : BaseAudioProcessor() {
         }
     }
 
-    // Transparent soft-knee limiter prevents harsh crackling on loud masters
     private fun softLimit(x: Float): Float {
         val ax = abs(x)
         if (ax <= 0.84f) return x
@@ -152,15 +165,24 @@ class HarmoniaAudioProcessor : BaseAudioProcessor() {
         }
 
         updateFiltersIfNeeded()
-        // Automatic headroom guard: softens gain automatically when bass/loudness are boosted
         val autoHeadroomDb = -((subBassDb * 0.42f) + (if (loudnessEnabled) 1.8f else 0f) + (warmth * 1.2f))
         val effectivePreampDb = (preampDb + autoHeadroomDb).coerceIn(-16f, 2f)
-        val preamp = if (enabled) 10.0.pow(effectivePreampDb / 20.0).toFloat() else 1f
+        if (effectivePreampDb != cachedPreampKey) {
+            cachedPreampKey = effectivePreampDb
+            cachedPreamp = 10.0.pow(effectivePreampDb / 20.0).toFloat()
+        }
+        val warm = if (enabled) warmth else 0f
+        if (warm != cachedWarmKey) {
+            cachedWarmKey = warm
+            cachedWarmDrive = 1f + warm * 1.25f
+            cachedWarmNorm = if (warm > 0.01f) tanh(cachedWarmDrive.toDouble()).toFloat() else 1f
+        }
+
+        val preamp = if (enabled) cachedPreamp else 1f
         val subActive = enabled && (subBassDb > 0.05f || loudnessEnabled)
         val loudActive = enabled && loudnessEnabled
         val width = if (enabled) stereoWidth else 0f
         val cf = if (enabled) crossfeed else 0f
-        val warm = if (enabled) warmth else 0f
         val revMix = if (enabled) reverbMix else 0f
         val revPreset = reverbPreset
         val fb = revPreset.feedback
@@ -168,8 +190,8 @@ class HarmoniaAudioProcessor : BaseAudioProcessor() {
         val invDamp = 1f - damp
         val doSwap = enabled && swapChannels
         val doMono = enabled && monoEnabled
-        val warmDrive = 1f + warm * 1.25f
-        val warmNorm = if (warm > 0.01f) tanh(warmDrive.toDouble()).toFloat() else 1f
+        val warmDrive = cachedWarmDrive
+        val warmNorm = cachedWarmNorm
 
         val bytesPerFrame = if (encoding == C.ENCODING_PCM_16BIT) 4 else 8
         val frames = remaining / bytesPerFrame
@@ -228,7 +250,13 @@ class HarmoniaAudioProcessor : BaseAudioProcessor() {
                     r = mid - side
                 }
                 if (revMix > 0.01f && combL.isNotEmpty()) {
-                    val revIn = (l + r) * 0.22f
+                    // Clean 180 Hz HPF keeps reverb airy without muddying sub-bass
+                    val rawMono = (l + r) * 0.22f
+                    val hpfOut = revHpfCoeff * (revHpfPrevOut + rawMono - revHpfPrevIn)
+                    revHpfPrevIn = rawMono
+                    revHpfPrevOut = hpfOut
+                    val revIn = hpfOut
+
                     var accL = 0f; var accR = 0f
                     for (c in 0 until 4) {
                         val bL = combL[c]; val iL = combIdxL[c]; val oL = bL[iL]
@@ -257,8 +285,8 @@ class HarmoniaAudioProcessor : BaseAudioProcessor() {
                         apIdxR[a] = if (iR + 1 >= bR.size) 0 else iR + 1
                         accR = yR
                     }
-                    l = l * (1f - revMix * 0.30f) + accL * (revMix * 0.52f)
-                    r = r * (1f - revMix * 0.30f) + accR * (revMix * 0.52f)
+                    l = l * (1f - revMix * 0.30f) + accL * (revMix * 0.50f)
+                    r = r * (1f - revMix * 0.30f) + accR * (revMix * 0.50f)
                 }
                 if (warm > 0.01f) {
                     l = (1f - warm) * l + warm * (tanh((l * warmDrive).toDouble()).toFloat() / warmNorm)
@@ -290,6 +318,7 @@ class HarmoniaAudioProcessor : BaseAudioProcessor() {
         lsZ1L = 0.0; lsZ2L = 0.0; lsZ1R = 0.0; lsZ2R = 0.0
         hsZ1L = 0.0; hsZ2L = 0.0; hsZ1R = 0.0; hsZ2R = 0.0
         cfL = 0f; cfR = 0f
+        revHpfPrevIn = 0f; revHpfPrevOut = 0f
         combL.forEach { it.fill(0f) }; combR.forEach { it.fill(0f) }
         apL.forEach { it.fill(0f) }; apR.forEach { it.fill(0f) }
         combFilterL.fill(0f); combFilterR.fill(0f)

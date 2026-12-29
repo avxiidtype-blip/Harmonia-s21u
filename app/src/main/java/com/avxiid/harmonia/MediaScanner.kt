@@ -14,27 +14,20 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.nio.ByteOrder
-import kotlin.math.abs
+import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.sqrt
 
 object HarmoniaMediaScanner {
 
     private val allowedExt = setOf("mp3", "flac", "wav", "aac", "m4a", "ogg", "opus", "alac", "wma")
 
-    private val gradientPalettes = listOf(
-        Pair(0xFF7C3AEDL, 0xFF2563EBL),
-        Pair(0xFFEC4899L, 0xFF8B5CF6L),
-        Pair(0xFF0EA5E9L, 0xFF10B981L),
-        Pair(0xFFF59E0BL, 0xFFEF4444L),
-        Pair(0xFF6366F1L, 0xFF06B6D4L),
-        Pair(0xFF14B8A6L, 0xFF3B82F6L),
-        Pair(0xFFF97316L, 0xFFDB2777L),
-        Pair(0xFFA855F7L, 0xFFEC4899L)
-    )
+    // Thread-safe LRU cover cache and missing-art tracker
+    private val artCache = LruCache<Long, Bitmap>(140)
+    private val noArtSet: MutableSet<Long> = ConcurrentHashMap.newKeySet()
+    private val waveformMemCache = LruCache<Long, FloatArray>(160)
+    private val neutralPalette = Pair(0xFF2B2836L, 0xFF1A1822L)
 
-    private val artCache = LruCache<Long, Bitmap>(64)
-    private val noArtSet = mutableSetOf<Long>()
-    private val waveformMemCache = LruCache<Long, FloatArray>(128)
+    fun getCachedArt(trackId: Long): Bitmap? = artCache.get(trackId)
 
     suspend fun scanTracksAsync(context: Context): List<AudioTrack> = withContext(Dispatchers.IO) {
         val list = mutableListOf<AudioTrack>()
@@ -88,7 +81,6 @@ object HarmoniaMediaScanner {
 
                     val (cleanTitle, cleanArtist) = cleanTrackMetadata(rawTitle, rawArtist, displayName)
                     val uri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
-                    val palette = gradientPalettes[abs((id * 31L + cleanTitle.hashCode()).toInt()) % gradientPalettes.size]
 
                     list.add(
                         AudioTrack(
@@ -104,7 +96,7 @@ object HarmoniaMediaScanner {
                             extension = ext.uppercase(),
                             qualityLabel = qualityLabelFor(ext),
                             initials = extractInitials(cleanTitle),
-                            gradientColors = palette
+                            gradientColors = neutralPalette
                         )
                     )
                 }
@@ -165,7 +157,7 @@ object HarmoniaMediaScanner {
 
     suspend fun loadAlbumArt(context: Context, track: AudioTrack): Bitmap? = withContext(Dispatchers.IO) {
         artCache.get(track.id)?.let { return@withContext it }
-        if (track.id in noArtSet) return@withContext null
+        if (noArtSet.contains(track.id)) return@withContext null
 
         val retriever = MediaMetadataRetriever()
         try {
@@ -292,8 +284,8 @@ object HarmoniaMediaScanner {
                                 }
                                 if (samples > 0) {
                                     val rms = sqrt(sumSq / samples).toFloat()
-                                    bucketRms.set(bar, bucketRms.get(bar) + rms)
-                                    bucketCount.set(bar, bucketCount.get(bar) + 1)
+                                    bucketRms[bar] = bucketRms[bar] + rms
+                                    bucketCount[bar] = bucketCount[bar] + 1
                                     decodedOne = true
                                 }
                             }
@@ -306,16 +298,16 @@ object HarmoniaMediaScanner {
 
             var maxRms = 0.001f
             val avgRms = FloatArray(barsCount) { i ->
-                val cnt = bucketCount.get(i)
-                val v = if (cnt > 0) bucketRms.get(i) / cnt.toFloat() else 0f
+                val cnt = bucketCount[i]
+                val v = if (cnt > 0) bucketRms[i] / cnt.toFloat() else 0f
                 if (v > maxRms) maxRms = v
                 v
             }
 
             val result = FloatArray(barsCount) { i ->
-                val raw = if (bucketCount.get(i) > 0) avgRms.get(i) else {
-                    val prev = if (i > 0) avgRms.get(i - 1) else maxRms * 0.35f
-                    val next = if (i + 1 < barsCount) avgRms.get(i + 1) else prev
+                val raw = if (bucketCount[i] > 0) avgRms[i] else {
+                    val prev = if (i > 0) avgRms[i - 1] else maxRms * 0.35f
+                    val next = if (i + 1 < barsCount) avgRms[i + 1] else prev
                     (prev + next) * 0.5f
                 }
                 (raw / maxRms).coerceIn(0.10f, 1.0f)
@@ -324,7 +316,7 @@ object HarmoniaMediaScanner {
             waveformMemCache.put(track.id, result)
             val file = waveformFile(context, track.id)
             file.parentFile?.mkdirs()
-            val bytes = ByteArray(barsCount) { i -> (result.get(i) * 255f).toInt().coerceIn(0, 255).toByte() }
+            val bytes = ByteArray(barsCount) { i -> (result[i] * 255f).toInt().coerceIn(0, 255).toByte() }
             file.writeBytes(bytes)
 
             result

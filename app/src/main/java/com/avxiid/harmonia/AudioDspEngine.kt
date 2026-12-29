@@ -24,11 +24,9 @@ object HarmoniaAudioHub {
     private val _visualizerActive = MutableStateFlow(false)
     val visualizerActive: StateFlow<Boolean> = _visualizerActive.asStateFlow()
 
-    // 24 normalized FFT magnitude bars (0f..1f)
     private val _fftBars = MutableStateFlow(FloatArray(24))
     val fftBars: StateFlow<FloatArray> = _fftBars.asStateFlow()
 
-    // 3 smoothed energy bands for beat-reactive ambient gradient
     private val _bassEnergy = MutableStateFlow(0f)
     val bassEnergy: StateFlow<Float> = _bassEnergy.asStateFlow()
 
@@ -86,18 +84,15 @@ object HarmoniaAudioHub {
             }
 
             val engine = dp ?: return false
-
             val shouldBoost = config.warmBassEnabled || config.eqBands.any { kotlin.math.abs(it.gainDb) > 0.1f }
             engine.enabled = shouldBoost
 
-            // Preamp & Dual-Speaker Balance
             val basePreamp = if (config.warmBassEnabled) config.preampDb else 0f
             val leftDb = basePreamp + linearToDb(config.topGain.coerceIn(0.4f, 1.4f))
             val rightDb = basePreamp + linearToDb(config.bottomGain.coerceIn(0.4f, 1.4f))
             engine.setInputGainbyChannel(0, leftDb)
             engine.setInputGainbyChannel(1, rightDb)
 
-            // Apply Pre-EQ bands
             for (ch in 0..1) {
                 config.eqBands.forEachIndexed { idx, band ->
                     val gain = if (config.warmBassEnabled || kotlin.math.abs(band.gainDb) > 0.05f) band.gainDb else 0f
@@ -106,17 +101,9 @@ object HarmoniaAudioHub {
                 }
             }
 
-            // Soft limiter protection
             if (config.limiterEnabled) {
                 val limiter = DynamicsProcessing.Limiter(
-                    true,
-                    true,
-                    0,
-                    1.0f,
-                    60.0f,
-                    4.0f,
-                    -0.8f,
-                    0.0f
+                    true, true, 0, 1.0f, 60.0f, 4.0f, -0.8f, 0.0f
                 )
                 engine.setLimiterAllChannelsTo(limiter)
             }
@@ -150,17 +137,8 @@ object HarmoniaAudioHub {
             val vis = Visualizer(session).apply {
                 this.captureSize = captureSize
                 setDataCaptureListener(object : Visualizer.OnDataCaptureListener {
-                    override fun onWaveFormDataCapture(
-                        v: Visualizer?,
-                        waveform: ByteArray?,
-                        samplingRate: Int
-                    ) = Unit
-
-                    override fun onFftDataCapture(
-                        v: Visualizer?,
-                        fft: ByteArray?,
-                        samplingRate: Int
-                    ) {
+                    override fun onWaveFormDataCapture(v: Visualizer?, waveform: ByteArray?, samplingRate: Int) = Unit
+                    override fun onFftDataCapture(v: Visualizer?, fft: ByteArray?, samplingRate: Int) {
                         if (fft == null || fft.size < 8) return
                         processFft(fft)
                     }
@@ -184,7 +162,6 @@ object HarmoniaAudioHub {
         var highSum = 0f
 
         for (i in 0 until maxBars) {
-            // Logarithmic grouping so low bass isn't squished into 1 bar
             val startRatio = (i.toFloat() / maxBars).let { it * it }
             val endRatio = ((i + 1).toFloat() / maxBars).let { it * it }
             val startBin = max(1, (startRatio * bins * 0.72f).toInt())
@@ -194,15 +171,12 @@ object HarmoniaAudioHub {
             for (b in startBin until endBin) {
                 val idx = b * 2
                 if (idx + 1 < fft.size) {
-                    val re = fft[idx].toFloat()
-                    val im = fft[idx + 1].toFloat()
-                    val mag = hypot(re, im)
+                    val mag = hypot(fft[idx].toFloat(), fft[idx + 1].toFloat())
                     if (mag > peak) peak = mag
                 }
             }
             val norm = (peak / 95f).coerceIn(0f, 1f)
             val prev = smoothedBars[i]
-            // Fast attack, smooth decay
             val next = if (norm > prev) prev * 0.35f + norm * 0.65f else prev * 0.78f + norm * 0.22f
             smoothedBars[i] = next
 
@@ -227,14 +201,25 @@ object HarmoniaAudioHub {
         _highEnergy.value = smoothHigh
     }
 
+    // LTPO 10 Hz friendly: stops allocating/emitting completely once bars settle to 0
     fun decayWhenPaused() {
+        var anyActive = false
         for (i in smoothedBars.indices) {
-            smoothedBars[i] *= 0.82f
-            if (smoothedBars[i] < 0.01f) smoothedBars[i] = 0f
+            val v = smoothedBars[i]
+            if (v > 0f) {
+                anyActive = true
+                val next = v * 0.82f
+                smoothedBars[i] = if (next < 0.01f) 0f else next
+            }
         }
-        smoothBass *= 0.82f
-        smoothMid *= 0.82f
-        smoothHigh *= 0.82f
+        if (smoothBass > 0f || smoothMid > 0f || smoothHigh > 0f) {
+            anyActive = true
+            smoothBass = if (smoothBass * 0.82f < 0.005f) 0f else smoothBass * 0.82f
+            smoothMid = if (smoothMid * 0.82f < 0.005f) 0f else smoothMid * 0.82f
+            smoothHigh = if (smoothHigh * 0.82f < 0.005f) 0f else smoothHigh * 0.82f
+        }
+        if (!anyActive) return
+
         _fftBars.value = smoothedBars.copyOf()
         _bassEnergy.value = smoothBass
         _midEnergy.value = smoothMid

@@ -183,7 +183,7 @@ private data class PremiumCopy(
 
 private fun getPremiumCopy(langCode: String): PremiumCopy = when (langCode.lowercase()) {
     "uk" -> PremiumCopy(
-        eyebrow = "HARMONIA • БЕТА-ПАСХАЛКА",
+        eyebrow = "HARMONIA • SPECIAL EDITION",
         title = "Harmonia Premium",
         subtitle = "Ексклюзивне оформлення для тих, хто помітив більше за інших.",
         price = "2 400 ₴",
@@ -202,7 +202,7 @@ private fun getPremiumCopy(langCode: String): PremiumCopy = when (langCode.lower
         unlockedDone = "Забрати стиль"
     )
     "en" -> PremiumCopy(
-        eyebrow = "HARMONIA • BETA EASTER EGG",
+        eyebrow = "HARMONIA • SPECIAL EDITION",
         title = "Harmonia Premium",
         subtitle = "Exclusive gold styling for those who look a little closer.",
         price = "$53.22",
@@ -221,7 +221,7 @@ private fun getPremiumCopy(langCode: String): PremiumCopy = when (langCode.lower
         unlockedDone = "Apply Gold Style"
     )
     else -> PremiumCopy(
-        eyebrow = "HARMONIA • БЕТА-ПАСХАЛКА",
+        eyebrow = "HARMONIA • SPECIAL EDITION",
         title = "Harmonia Premium",
         subtitle = "Эксклюзивное оформление для тех, кто смотрит внимательнее остальных.",
         price = "4 364 ₽",
