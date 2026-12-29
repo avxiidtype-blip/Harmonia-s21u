@@ -62,42 +62,25 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
-import kotlin.math.PI
-import kotlin.math.sin
 
 @Composable
 fun HarmoniaSplashScreen(lang: AppLang, accent: Color) {
-    val pulse by rememberInfiniteTransition(label = "splash_pulse").animateFloat(
-        initialValue = 0.94f, targetValue = 1.04f,
-        animationSpec = infiniteRepeatable(tween(720, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "splash_scale"
-    )
-    val barWave by rememberInfiniteTransition(label = "splash_wave").animateFloat(
-        initialValue = 0.45f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(640, easing = FastOutSlowInEasing), RepeatMode.Reverse),
-        label = "splash_bars"
-    )
+    val pulse by rememberInfiniteTransition(label = "splash_pulse").animateFloat(0.94f, 1.04f, infiniteRepeatable(tween(720, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "splash_scale")
+    val barWave by rememberInfiniteTransition(label = "splash_wave").animateFloat(0.45f, 1f, infiniteRepeatable(tween(640, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "splash_bars")
 
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.Center) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(
-                modifier = Modifier.size(92.dp).scale(pulse).clip(RoundedCornerShape(30.dp)).background(MaterialTheme.colorScheme.primaryContainer),
-                contentAlignment = Alignment.Center
-            ) {
+            Box(modifier = Modifier.size(92.dp).scale(pulse).clip(RoundedCornerShape(30.dp)).background(MaterialTheme.colorScheme.primaryContainer), contentAlignment = Alignment.Center) {
                 Canvas(modifier = Modifier.size(48.dp)) {
                     val heights = listOf(0.45f * barWave, 1f, 0.72f * barWave, 0.5f)
-                    val gap = size.width * 0.12f
-                    val bw = (size.width - gap * 3) / 4f
+                    val gap = size.width * 0.12f; val bw = (size.width - gap * 3) / 4f
                     heights.forEachIndexed { idx, hf ->
                         val h = (size.height * hf).coerceAtLeast(size.height * 0.25f)
                         drawRoundRect(accent, Offset(idx * (bw + gap), (size.height - h) / 2f), Size(bw, h), CornerRadius(bw / 2f, bw / 2f))
@@ -114,12 +97,7 @@ fun HarmoniaSplashScreen(lang: AppLang, accent: Color) {
 
 @Composable
 private fun VectorFlag(lang: AppLang, modifier: Modifier = Modifier) {
-    Canvas(
-        modifier = modifier
-            .size(width = 44.dp, height = 30.dp)
-            .clip(RoundedCornerShape(8.dp))
-            .border(1.dp, MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.28f), RoundedCornerShape(8.dp))
-    ) {
+    Canvas(modifier = modifier.size(width = 44.dp, height = 30.dp).clip(RoundedCornerShape(8.dp)).border(1.dp, MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.28f), RoundedCornerShape(8.dp))) {
         val w = size.width; val h = size.height
         when (lang) {
             AppLang.UK -> {
@@ -146,51 +124,9 @@ private fun VectorFlag(lang: AppLang, modifier: Modifier = Modifier) {
     }
 }
 
-/**
- * Seamless looping harmonic wave ribbon replacing the old linear BETA bar.
- */
-@Composable
-private fun SeamlessBetaWaveRibbon(accent: Color) {
-    val phase by rememberInfiniteTransition(label = "beta_ribbon").animateFloat(
-        initialValue = 0f,
-        targetValue = (2 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(tween(2600, easing = LinearEasing), RepeatMode.Restart),
-        label = "beta_ribbon_phase"
-    )
-    Canvas(modifier = Modifier.fillMaxWidth().height(18.dp)) {
-        val midY = size.height / 2f
-        val path = Path()
-        val backPath = Path()
-        for (i in 0..64) {
-            val t = i / 64f
-            val x = size.width * t
-            val env = sin(t * PI).toFloat()
-            val y1 = midY + sin(t * 14f + phase) * 5.2f * env
-            val y2 = midY + sin(t * 10f - phase) * 3.8f * env
-            if (i == 0) {
-                path.moveTo(x, y1)
-                backPath.moveTo(x, y2)
-            } else {
-                path.lineTo(x, y1)
-                backPath.lineTo(x, y2)
-            }
-        }
-        drawLine(accent.copy(0.16f), Offset(0f, midY), Offset(size.width, midY), strokeWidth = 5f, cap = StrokeCap.Round)
-        drawPath(backPath, Brush.horizontalGradient(listOf(Color.Transparent, accent.copy(0.45f), Color.Transparent)), style = Stroke(3.2f, cap = StrokeCap.Round))
-        drawPath(path, Brush.horizontalGradient(listOf(Color.Transparent, accent, accent.copy(0.85f), Color.Transparent)), style = Stroke(4.2f, cap = StrokeCap.Round))
-    }
-}
-
-/**
- * First-launch device detection radar animation (~1.8 s) before onboarding steps.
- */
 @Composable
 private fun DeviceScanIntro(lang: AppLang, friendlyDevice: String, accent: Color) {
-    val phase by rememberInfiniteTransition(label = "dev_scan").animateFloat(
-        initialValue = 0f, targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(1500, easing = LinearEasing), RepeatMode.Restart),
-        label = "dev_scan_p"
-    )
+    val phase by rememberInfiniteTransition(label = "dev_scan").animateFloat(0f, 1f, infiniteRepeatable(tween(1500, easing = LinearEasing), RepeatMode.Restart), label = "dev_scan_p")
     val isS21U = isRealGalaxyS21Ultra()
 
     Box(modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background), contentAlignment = Alignment.Center) {
@@ -200,31 +136,17 @@ private fun DeviceScanIntro(lang: AppLang, friendlyDevice: String, accent: Color
                     val rMax = size.minDimension / 2f
                     for (k in 0..2) {
                         val p = (phase + k * 0.33f) % 1f
-                        drawCircle(
-                            color = accent.copy(alpha = (1f - p) * 0.45f),
-                            radius = rMax * (0.28f + p * 0.72f),
-                            style = Stroke(width = 4f)
-                        )
+                        drawCircle(color = accent.copy(alpha = (1f - p) * 0.45f), radius = rMax * (0.28f + p * 0.72f), style = Stroke(width = 4f))
                     }
                     drawCircle(color = accent.copy(alpha = 0.16f), radius = rMax * 0.36f)
                 }
                 Icon(Icons.Rounded.GraphicEq, null, tint = accent, modifier = Modifier.size(40.dp))
             }
             Spacer(Modifier.height(20.dp))
-            Text(
-                text = tr(lang, "Определяем устройство…", "Визначаємо пристрій…", "Detecting device…"),
-                style = MaterialTheme.typography.titleLarge,
-                color = MaterialTheme.colorScheme.onBackground,
-                textAlign = TextAlign.Center
-            )
+            Text(tr(lang, "Определяем устройство…", "Визначаємо пристрій…", "Detecting device…"), style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onBackground, textAlign = TextAlign.Center)
             Spacer(Modifier.height(8.dp))
             Surface(shape = CircleShape, color = accent.copy(0.14f)) {
-                Text(
-                    text = "$friendlyDevice • ${if (isS21U) "S21U Profile" else "Universal Audio"}",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = accent,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp)
-                )
+                Text("$friendlyDevice • ${if (isS21U) "S21U Profile" else "Universal Audio"}", style = MaterialTheme.typography.labelLarge, color = accent, modifier = Modifier.padding(horizontal = 16.dp, vertical = 7.dp))
             }
         }
     }
@@ -247,10 +169,7 @@ fun OnboardingScreen(
     var scanning by remember { mutableStateOf(true) }
     var step by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(Unit) {
-        delay(1850L)
-        scanning = false
-    }
+    LaunchedEffect(Unit) { delay(1850L); scanning = false }
 
     if (scanning) {
         DeviceScanIntro(lang = lang, friendlyDevice = friendlyDevice, accent = accent)
@@ -258,18 +177,11 @@ fun OnboardingScreen(
     }
 
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .statusBarsPadding()
-            .navigationBarsPadding()
-            .padding(horizontal = 22.dp, vertical = 14.dp)
+        modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).statusBarsPadding().navigationBarsPadding().padding(horizontal = 22.dp, vertical = 14.dp)
     ) {
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                for (i in 0..2) {
-                    Box(modifier = Modifier.height(8.dp).width(if (i == step) 28.dp else 10.dp).clip(CircleShape).background(if (i == step) accent else MaterialTheme.colorScheme.surfaceVariant))
-                }
+                for (i in 0..2) Box(modifier = Modifier.height(8.dp).width(if (i == step) 28.dp else 10.dp).clip(CircleShape).background(if (i == step) accent else MaterialTheme.colorScheme.surfaceVariant))
             }
             TextButton(onClick = { onHaptic(); onFinish() }) {
                 Text(tr(lang, "Пропустить", "Пропустити", "Skip"), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelLarge)
@@ -326,12 +238,7 @@ fun OnboardingScreen(
                                 rowColors.forEachIndexed { colIdx, col ->
                                     val idx = rowIdx * 6 + colIdx
                                     val sel = idx == accentIndex
-                                    Box(
-                                        modifier = Modifier.size(40.dp).clip(CircleShape).background(col)
-                                            .border(if (sel) 2.5.dp else 1.dp, if (sel) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant.copy(0.25f), CircleShape)
-                                            .clickable { onHaptic(); onAccentChange(idx) },
-                                        contentAlignment = Alignment.Center
-                                    ) {
+                                    Box(modifier = Modifier.size(40.dp).clip(CircleShape).background(col).border(if (sel) 2.5.dp else 1.dp, if (sel) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant.copy(0.25f), CircleShape).clickable { onHaptic(); onAccentChange(idx) }, contentAlignment = Alignment.Center) {
                                         if (sel) Icon(Icons.Rounded.Check, null, tint = if (col == Color.White) Color.Black else Color.White, modifier = Modifier.size(18.dp))
                                     }
                                 }
@@ -341,24 +248,35 @@ fun OnboardingScreen(
 
                     else -> {
                         val betaPulse by rememberInfiniteTransition(label = "beta_pulse").animateFloat(0.45f, 1f, infiniteRepeatable(tween(900, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "beta_alpha")
-                        Column(modifier = Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             Text(tr(lang, "Что умеет плеер", "Що вміє плеєр", "Highlights"), style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onBackground)
-                            FeatureMiniCard(Icons.Rounded.MusicNote, tr(lang, "Честная карта громкости", "Чесна карта гучності", "Real RMS Waveform"), tr(lang, "Плавный зум при удержании и кэш на диске.", "Плавний зум при утриманні та кеш на диску.", "Smooth hold-to-zoom waveform cached to disk."), accent)
-                            FeatureMiniCard(Icons.Rounded.Speaker, tr(lang, "Профили устройств", "Профілі пристроїв", "Device Profiles"), tr(lang, "Режим S21 Ultra активируется только на S21 Ultra.", "Режим S21 Ultra активується лише на S21 Ultra.", "S21 Ultra profile locks exclusively to S21 Ultra."), accent)
-                            FeatureMiniCard(Icons.Rounded.OfflineBolt, tr(lang, "100% оффлайн и бесплатно", "100% офлайн і безкоштовно", "100% offline & free"), tr(lang, "Без рекламы, трекеров и лишнего мусора.", "Без реклами, трекерів і зайвого сміття.", "Zero ads, zero trackers, smooth 120 Hz."), accent)
-                            Surface(shape = RoundedCornerShape(26.dp), color = accent.copy(0.14f), modifier = Modifier.fillMaxWidth()) {
-                                Column(modifier = Modifier.padding(16.dp)) {
+
+                            Surface(shape = RoundedCornerShape(26.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
+                                Column(modifier = Modifier.padding(14.dp)) {
+                                    Text(tr(lang, "Движок Harmonia Motion", "Рушій Harmonia Motion", "Harmonia Motion Engine"), style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+                                    Text(tr(lang, "Единая бесшовная физика переходов и ползунков.", "Єдина безшовна фізика переходів і повзунків.", "Unified seamless physics across transitions & sliders."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Spacer(Modifier.height(10.dp))
+                                    HarmoniaMotionShowcaseBanner(accent = accent)
+                                }
+                            }
+
+                            Surface(shape = RoundedCornerShape(26.dp), color = accent.copy(0.12f), modifier = Modifier.fillMaxWidth()) {
+                                Column(modifier = Modifier.padding(14.dp)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         Box(modifier = Modifier.size(10.dp).alpha(betaPulse).clip(CircleShape).background(accent))
                                         Spacer(Modifier.width(8.dp))
-                                        Text(tr(lang, "АКТИВНАЯ РАЗРАБОТКА • BETA", "АКТИВНА РОЗРОБКА • BETA", "ACTIVE DEVELOPMENT • BETA"), style = MaterialTheme.typography.labelMedium, color = accent)
+                                        Text(tr(lang, "HARMONIA ENGINE • BETA", "HARMONIA ENGINE • BETA", "HARMONIA ENGINE • BETA"), style = MaterialTheme.typography.labelMedium, color = accent)
                                     }
-                                    Spacer(Modifier.height(6.dp))
-                                    Text(tr(lang, "Часть функций и аудиодвижков ещё в бете и активно дорабатывается.", "Частина функцій і аудіорушіїв ще в беті та активно допрацьовується.", "Several audio engines and features are in active beta development."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(tr(lang, "Собственный 32-bit float аудиодвижок в активной разработке: Sub-Bass, Warmth, Stereo Widener, Crossfeed и Reverb.", "Власний 32-bit float аудіорушій в активній розробці: Sub-Bass, Warmth, Stereo Widener, Crossfeed та Reverb.", "Custom 32-bit float audio engine in active beta: Sub-Bass, Warmth, Stereo Widener, Crossfeed & Reverb."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                     Spacer(Modifier.height(10.dp))
-                                    SeamlessBetaWaveRibbon(accent = accent)
+                                    HarmoniaEngineWaveBanner(accent = accent, active = true)
                                 }
                             }
+
+                            FeatureMiniCard(Icons.Rounded.MusicNote, tr(lang, "Честная карта громкости", "Чесна карта гучності", "Real RMS Waveform"), tr(lang, "Плавный зум при удержании и кэш на диске.", "Плавний зум при утриманні та кеш на диску.", "Smooth hold-to-zoom waveform cached to disk."), accent)
+                            FeatureMiniCard(Icons.Rounded.Speaker, tr(lang, "Профили устройств", "Профілі пристроїв", "Device Profiles"), tr(lang, "Режим S21 Ultra активируется только на S21 Ultra.", "Режим S21 Ultra активується лише на S21 Ultra.", "S21 Ultra profile locks exclusively to S21 Ultra."), accent)
+                            FeatureMiniCard(Icons.Rounded.OfflineBolt, tr(lang, "100% оффлайн и бесплатно", "100% офлайн і безкоштовно", "100% offline & free"), tr(lang, "Без рекламы, трекеров и лишнего мусора.", "Без реклами, трекерів і зайвого сміття.", "Zero ads, zero trackers, smooth 120 Hz."), accent)
                         }
                     }
                 }
@@ -373,12 +291,7 @@ fun OnboardingScreen(
                     }
                 }
             }
-            Button(
-                onClick = { onHaptic(); if (step < 2) step++ else onFinish() },
-                shape = CircleShape,
-                colors = ButtonDefaults.buttonColors(containerColor = accent),
-                modifier = Modifier.weight(1f).height(54.dp)
-            ) {
+            Button(onClick = { onHaptic(); if (step < 2) step++ else onFinish() }, shape = CircleShape, colors = ButtonDefaults.buttonColors(containerColor = accent), modifier = Modifier.weight(1f).height(54.dp)) {
                 Text(if (step < 2) tr(lang, "Далее", "Далі", "Next") else tr(lang, "Сохранить и начать", "Зберегти і почати", "Save & Start"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onPrimary, fontWeight = FontWeight.ExtraBold)
             }
         }
