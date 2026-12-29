@@ -384,7 +384,7 @@ fun FullPlayerScreen(
                 }
             }
 
-            HarmoniaBottomNav(currentNavIndex, favCount, lang, grainIntensity, onSelectNavIndex)
+            HarmoniaBottomNav(currentNavIndex, favCount, lang, grainIntensity, onSelectIndex = onSelectNavIndex)
         }
     }
 }
