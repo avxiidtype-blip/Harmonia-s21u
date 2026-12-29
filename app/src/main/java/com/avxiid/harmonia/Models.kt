@@ -18,9 +18,9 @@ enum class AppThemeMode(val id: String, val labelRu: String, val labelUk: String
 }
 
 enum class BlurMode(val id: String, val ru: String, val uk: String, val en: String, val mult: Float) {
-    SOFT("soft", "Мягкое стекло", "М’яке скло", "Soft Frosted", 0.75f),
-    LIQUID("liquid", "Глубокое", "Глибоке", "Liquid Depth", 1.35f),
-    CRISP("crisp", "Чёткое", "Чітке", "Crisp Glass", 0.35f)
+    SOFT("soft", "Мягкое стекло", "М’яке скло", "Soft Frosted", 0.85f),
+    LIQUID("liquid", "Глубокое", "Глибоке", "Liquid Depth", 1.45f),
+    CRISP("crisp", "Чёткое", "Чітке", "Crisp Glass", 0.40f)
 }
 
 enum class PlayerStyle(val id: String, val label: String, val descRu: String, val descUk: String, val descEn: String) {
@@ -60,10 +60,10 @@ enum class AnimPreset(
 ) {
     SPRING("spring", "Spring", "Упругая живая физика", "Пружна жива фізика", "Bouncy expressive physics", 340, 0.72f, 360f),
     SMOOTH("smooth", "Smooth", "Мягко и без отскока", "М’яко та без відскоку", "Fluid silky transitions", 380, 0.94f, 260f),
-    CRISP("crisp", "Crisp", "Быстро и собрано", "Швидко та зібрано", "Snappy tight response", 200, 0.88f, 600f),
-    BOUNCE("bounce", "Expressive+", "Выразительный мягкий отскок", "Виразний м’який відскік", "Playful elastic motion", 360, 0.58f, 320f),
-    GLIDE("glide", "Glide", "Плавное скольжение без спешки", "Плавне ковзання без поспіху", "Slow calm glide", 480, 0.98f, 210f),
-    REDUCED("reduced", "Reduced", "Минимум движения", "Мінімум руху", "Minimal motion", 110, 1.0f, 900f)
+    CRISP("crisp", "Crisp", "Быстро и собрано", "Швидко та зібрано", "Snappy tight response", 190, 0.88f, 620f),
+    BOUNCE("bounce", "Expressive+", "Выразительный мягкий отскок", "Виразний м’який відскік", "Playful elastic motion", 360, 0.56f, 300f),
+    GLIDE("glide", "Glide", "Плавное скольжение без спешки", "Плавне ковзання без поспіху", "Slow calm glide", 500, 0.98f, 190f),
+    REDUCED("reduced", "Reduced", "Минимум движения", "Мінімум руху", "Minimal motion", 110, 1.0f, 920f)
 }
 
 enum class VisualizerMode(val id: String, val ru: String, val uk: String, val en: String) {
@@ -107,22 +107,37 @@ enum class SettingsSubpage {
     WIDGET
 }
 
+enum class HarmoniaEnginePreset(val id: String, val labelRu: String, val labelUk: String, val labelEn: String) {
+    FLAGSHIP("flagship", "Flagship", "Flagship", "Flagship"),
+    BASS_WARM("bass", "Bass Warm", "Bass Warm", "Bass Warm"),
+    STUDIO_WIDE("studio", "Studio Wide", "Studio Wide", "Studio Wide"),
+    NIGHT("night", "Ночь", "Ніч", "Night")
+}
+
 data class HarmoniaEngineState(
     val enabled: Boolean = false,
-    val preampDb: Float = 0f,
-    val subBassDb: Float = 0f,
-    val warmth: Float = 0f,
-    val stereoWidth: Float = 0f,
-    val crossfeed: Float = 0f,
-    val reverbMix: Float = 0f,
+    val preset: HarmoniaEnginePreset = HarmoniaEnginePreset.FLAGSHIP,
+    val preampDb: Float = -1.5f,
+    val subBassDb: Float = 4.0f,
+    val warmth: Float = 0.28f,
+    val stereoWidth: Float = 0.42f,
+    val crossfeed: Float = 0.18f,
+    val reverbMix: Float = 0.14f,
     val reverbPreset: HarmoniaReverbPreset = HarmoniaReverbPreset.STUDIO,
-    val loudnessEnabled: Boolean = false,
+    val loudnessEnabled: Boolean = true,
     val monoEnabled: Boolean = false,
     val swapChannels: Boolean = false,
     val speed: Float = 1.0f,
     val pitch: Float = 1.0f,
     val sleepTimerMin: Int = 0
 )
+
+fun applyEnginePreset(current: HarmoniaEngineState, preset: HarmoniaEnginePreset): HarmoniaEngineState = when (preset) {
+    HarmoniaEnginePreset.FLAGSHIP -> current.copy(enabled = true, preset = preset, preampDb = -1.5f, subBassDb = 4.0f, warmth = 0.28f, stereoWidth = 0.42f, crossfeed = 0.18f, reverbMix = 0.14f, reverbPreset = HarmoniaReverbPreset.STUDIO, loudnessEnabled = true)
+    HarmoniaEnginePreset.BASS_WARM -> current.copy(enabled = true, preset = preset, preampDb = -2.5f, subBassDb = 6.5f, warmth = 0.48f, stereoWidth = 0.22f, crossfeed = 0.10f, reverbMix = 0.08f, reverbPreset = HarmoniaReverbPreset.ROOM, loudnessEnabled = true)
+    HarmoniaEnginePreset.STUDIO_WIDE -> current.copy(enabled = true, preset = preset, preampDb = -1.0f, subBassDb = 1.8f, warmth = 0.12f, stereoWidth = 0.72f, crossfeed = 0.28f, reverbMix = 0.26f, reverbPreset = HarmoniaReverbPreset.HALL, loudnessEnabled = false)
+    HarmoniaEnginePreset.NIGHT -> current.copy(enabled = true, preset = preset, preampDb = -3.0f, subBassDb = 3.0f, warmth = 0.35f, stereoWidth = 0.18f, crossfeed = 0.36f, reverbMix = 0.10f, reverbPreset = HarmoniaReverbPreset.ROOM, loudnessEnabled = true)
+}
 
 data class AudioTrack(
     val id: Long,
