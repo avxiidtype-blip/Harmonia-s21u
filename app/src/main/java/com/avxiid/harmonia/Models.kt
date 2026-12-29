@@ -1,6 +1,7 @@
 package com.avxiid.harmonia
 
 import android.net.Uri
+import android.os.Build
 
 enum class AppLang(val code: String, val label: String, val flag: String) {
     UK("uk", "Українська", "🇺🇦"),
@@ -9,10 +10,17 @@ enum class AppLang(val code: String, val label: String, val flag: String) {
 }
 
 enum class AppThemeMode(val id: String, val labelRu: String, val labelUk: String, val labelEn: String) {
+    AUTO("auto", "Системная", "Системна", "System"),
     OLED("oled", "OLED Чёрный", "OLED Чорний", "OLED Black"),
     TONAL("tonal", "Тональная", "Тональна", "Tonal"),
     LIGHT("light", "Светлая", "Світла", "Light"),
     SEPIA("sepia", "Сепия", "Сепія", "Sepia")
+}
+
+enum class BlurMode(val id: String, val ru: String, val uk: String, val en: String, val mult: Float) {
+    SOFT("soft", "Мягкое стекло", "М’яке скло", "Soft Frosted", 0.75f),
+    LIQUID("liquid", "Глубокое", "Глибоке", "Liquid Depth", 1.35f),
+    CRISP("crisp", "Чёткое", "Чітке", "Crisp Glass", 0.35f)
 }
 
 enum class PlayerStyle(val id: String, val label: String, val descRu: String, val descUk: String, val descEn: String) {
@@ -24,15 +32,20 @@ enum class PlayerStyle(val id: String, val label: String, val descRu: String, va
 
 enum class ButtonStyle(val id: String, val label: String, val descRu: String, val descUk: String, val descEn: String) {
     EXPRESSIVE("expressive", "Expressive", "Соединённая капсула M3", "З’єднана капсула M3", "Connected M3 pill"),
-    PILL("pill", "Pill", "Полностью круглые кнопки", "Повністю круглі кнопки", "Soft circular buttons"),
-    SOFT("soft", "Soft", "Скруглённые мягкие блоки", "Заокруглені м’які блоки", "Gentle rounded controls")
+    PILL("pill", "Pill", "Круглые контрастные кнопки", "Круглі контрастні кнопки", "Bold circular buttons"),
+    SOFT("soft", "Soft", "Мягкие скруглённые кнопки", "М’які заокруглені кнопки", "Gentle rounded controls"),
+    SQUIRCLE("squircle", "Squircle", "Современные квадраты One UI", "Сучасні квадрати One UI", "Modern One UI squircles"),
+    OUTLINED("outlined", "Outlined", "Тонкий контур без заливки", "Тонкий контур без заливки", "Clean outlined ring"),
+    MINIMAL("minimal", "Minimal", "Воздушный плоский стиль", "Повітряний плоский стиль", "Flat airy controls")
 }
 
 enum class SeekbarStyle(val id: String, val label: String, val descRu: String, val descUk: String, val descEn: String) {
     WAVEFORM("waveform", "Waveform", "Реальная карта громкости", "Реальна карта гучності", "Real RMS waveform"),
     WAVY("wavy", "Wavy M3", "Живая волна Material 3", "Жива хвиля Material 3", "Animated M3 wave"),
     PILL("pill", "Pill", "Толстая капсульная полоса", "Товста капсульна смуга", "Chunky pill slider"),
-    THIN("thin", "Minimal", "Тонкая чистая линия", "Тонка чиста лінія", "Clean minimal line")
+    THIN("thin", "Minimal", "Тонкая чистая линия", "Тонка чиста лінія", "Clean minimal line"),
+    BLOCKS("blocks", "Blocks", "Плотные сегменты эквалайзера", "Щільні сегменти еквалайзера", "EQ segment blocks"),
+    DOTTED("dotted", "Dotted", "Аккуратная пунктирная дорожка", "Акуратна пунктирна доріжка", "Clean dotted track")
 }
 
 enum class AnimPreset(
@@ -48,6 +61,8 @@ enum class AnimPreset(
     SPRING("spring", "Spring", "Упругая живая физика", "Пружна жива фізика", "Bouncy expressive physics", 340, 0.72f, 360f),
     SMOOTH("smooth", "Smooth", "Мягко и без отскока", "М’яко та без відскоку", "Fluid silky transitions", 380, 0.94f, 260f),
     CRISP("crisp", "Crisp", "Быстро и собрано", "Швидко та зібрано", "Snappy tight response", 200, 0.88f, 600f),
+    BOUNCE("bounce", "Expressive+", "Выразительный мягкий отскок", "Виразний м’який відскік", "Playful elastic motion", 360, 0.58f, 320f),
+    GLIDE("glide", "Glide", "Плавное скольжение без спешки", "Плавне ковзання без поспіху", "Slow calm glide", 480, 0.98f, 210f),
     REDUCED("reduced", "Reduced", "Минимум движения", "Мінімум руху", "Minimal motion", 110, 1.0f, 900f)
 }
 
@@ -181,11 +196,16 @@ fun formatTimeMs(ms: Long, showTenths: Boolean = false): String {
     }
 }
 
+fun isRealGalaxyS21Ultra(): Boolean {
+    val upper = Build.MODEL.uppercase()
+    return upper.contains("SM-G998") || upper.contains("S21 ULTRA")
+}
+
 fun resolveFriendlyDeviceName(rawModel: String): String {
     val upper = rawModel.uppercase()
     return if (upper.contains("SM-G998") || upper.contains("S21 ULTRA")) {
         "Galaxy S21 Ultra"
     } else {
-        rawModel.ifBlank { "Galaxy S21 Ultra" }
+        rawModel.ifBlank { "Android Device" }
     }
 }
