@@ -168,7 +168,8 @@ fun FullPlayerScreen(
     onCollapse: () -> Unit,
     onQuickOpenSettings: (SettingsSubpage) -> Unit,
     onDragFraction: (Float) -> Unit,
-    onDragEnd: () -> Unit
+    onDragEnd: () -> Unit,
+    onSoftHaptic: () -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
@@ -178,10 +179,7 @@ fun FullPlayerScreen(
     val coverScale by animateFloatAsState(if (isPlaying) 1f else 0.94f, spring(0.78f, 320f), label = "cover_breath")
 
     val trackSwitchBlur = remember { Animatable(0f) }
-    LaunchedEffect(track.id) {
-        trackSwitchBlur.snapTo(1f)
-        trackSwitchBlur.animateTo(0f, tween(340, easing = FastOutSlowInEasing))
-    }
+    LaunchedEffect(track.id) { trackSwitchBlur.snapTo(1f); trackSwitchBlur.animateTo(0f, tween(340, easing = FastOutSlowInEasing)) }
 
     val pauseImpulse = remember { Animatable(0f) }
     val liquidWave = remember { Animatable(0f) }
@@ -190,9 +188,7 @@ fun FullPlayerScreen(
     val heartExhale = remember { Animatable(1f) }
 
     val agslShader = remember {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            try { RuntimeShader(PLAYER_LIQUID_AGSL) } catch (_: Throwable) { null }
-        } else null
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) { try { RuntimeShader(PLAYER_LIQUID_AGSL) } catch (_: Throwable) { null } } else null
     }
 
     val collapse = (1f - sheetProgress).coerceIn(0f, 1f)
@@ -204,9 +200,8 @@ fun FullPlayerScreen(
             .graphicsLayer {
                 transformOrigin = TransformOrigin(0.5f, 0.88f)
                 val imp = pauseImpulse.value
-                val morphScale = (0.80f + sheetProgress * 0.20f) * (1f - imp * 0.015f)
                 scaleX = (0.90f + sheetProgress * 0.10f) * (1f - imp * 0.015f)
-                scaleY = morphScale
+                scaleY = (0.80f + sheetProgress * 0.20f) * (1f - imp * 0.015f)
                 translationY = collapse * maxHeightPx * 0.045f
                 alpha = ((sheetProgress - 0.08f) / 0.92f).coerceIn(0f, 1f)
                 shape = RoundedCornerShape(morphCornerDp)
@@ -226,11 +221,7 @@ fun FullPlayerScreen(
             }
             .background(MaterialTheme.colorScheme.background)
             .pointerInput(Unit) {
-                detectVerticalDragGestures(
-                    onVerticalDrag = { _, d -> onDragFraction(d / maxHeightPx) },
-                    onDragEnd = { onDragEnd() },
-                    onDragCancel = { onDragEnd() }
-                )
+                detectVerticalDragGestures(onVerticalDrag = { _, d -> onDragFraction(d / maxHeightPx) }, onDragEnd = { onDragEnd() }, onDragCancel = { onDragEnd() })
             }
     ) {
         Column(modifier = Modifier.fillMaxSize().statusBarsPadding(), horizontalAlignment = Alignment.CenterHorizontally) {
@@ -240,22 +231,9 @@ fun FullPlayerScreen(
                 Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
                     Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 9.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         val rightName = if (outputProfile == OutputProfile.S21U_SPEAKERS) "Speakers" else outputProfile.label
-                        Text(
-                            "$friendlyDevice × $rightName",
-                            style = MaterialTheme.typography.labelLarge,
-                            color = MaterialTheme.colorScheme.onSurface,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f)
-                        )
+                        Text("$friendlyDevice × $rightName", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         Spacer(Modifier.width(10.dp))
-                        Text(
-                            "${track.extension} · ${track.qualityLabel}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = accent,
-                            maxLines = 1,
-                            softWrap = false
-                        )
+                        Text("${track.extension} · ${track.qualityLabel}", style = MaterialTheme.typography.labelMedium, color = accent, maxLines = 1, softWrap = false)
                     }
                 }
 
@@ -282,13 +260,8 @@ fun FullPlayerScreen(
                     contentAlignment = Alignment.Center
                 ) {
                     AnimatedContent(targetState = Pair(track.id, bitmap), transitionSpec = { fadeIn(tween(260)) togetherWith fadeOut(tween(180)) }, label = "cover_swap") { (_, bmp) ->
-                        if (bmp != null) {
-                            Image(bmp.asImageBitmap(), track.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().graphicsLayer { if (playerStyle == PlayerStyle.VINYL && isPlaying) rotationZ = vinylAngle })
-                        } else {
-                            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                Text(track.initials, color = Color.White, fontWeight = FontWeight.Black, fontSize = 62.sp, modifier = Modifier.graphicsLayer { if (playerStyle == PlayerStyle.VINYL && isPlaying) rotationZ = vinylAngle })
-                            }
-                        }
+                        if (bmp != null) Image(bmp.asImageBitmap(), track.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize().graphicsLayer { if (playerStyle == PlayerStyle.VINYL && isPlaying) rotationZ = vinylAngle })
+                        else Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { Text(track.initials, color = Color.White, fontWeight = FontWeight.Black, fontSize = 62.sp, modifier = Modifier.graphicsLayer { if (playerStyle == PlayerStyle.VINYL && isPlaying) rotationZ = vinylAngle }) }
                     }
 
                     if (visMode != VisualizerMode.OFF) {
@@ -305,12 +278,7 @@ fun FullPlayerScreen(
                                 }
                                 VisualizerMode.WAVE -> {
                                     val p = Path()
-                                    for (i in 0..36) {
-                                        val x = size.width * (i / 36f)
-                                        val amp = if (isPlaying && fftBars.isNotEmpty()) (fftBars[i % fftBars.size] * 36f + 10f) else 10f
-                                        val y = size.height * 0.5f + sin(i * 0.45f) * amp
-                                        if (i == 0) p.moveTo(x, y) else p.lineTo(x, y)
-                                    }
+                                    for (i in 0..36) { val x = size.width * (i / 36f); val amp = if (isPlaying && fftBars.isNotEmpty()) (fftBars[i % fftBars.size] * 36f + 10f) else 10f; val y = size.height * 0.5f + sin(i * 0.45f) * amp; if (i == 0) p.moveTo(x, y) else p.lineTo(x, y) }
                                     drawPath(p, Color.White.copy(0.85f), style = Stroke(5f, cap = StrokeCap.Round))
                                 }
                                 VisualizerMode.AURA -> {
@@ -326,7 +294,7 @@ fun FullPlayerScreen(
                         Row(modifier = Modifier.padding(4.dp)) {
                             VisualizerMode.entries.forEach { m ->
                                 val active = m == visMode
-                                Surface(onClick = { onVisModeChange(m) }, shape = CircleShape, color = if (active) accent else Color.Transparent) {
+                                Surface(onClick = { onSoftHaptic(); onVisModeChange(m) }, shape = CircleShape, color = if (active) accent else Color.Transparent) {
                                     Text(tr(lang, m.ru, m.uk, m.en), color = if (active) MaterialTheme.colorScheme.onPrimary else Color.White, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
                                 }
                             }
@@ -361,9 +329,7 @@ fun FullPlayerScreen(
                                 }
                             },
                         contentAlignment = Alignment.Center
-                    ) {
-                        Icon(if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, null, tint = if (isFavorite) accent else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(24.dp))
-                    }
+                    ) { Icon(if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder, null, tint = if (isFavorite) accent else MaterialTheme.colorScheme.onSurface, modifier = Modifier.size(24.dp)) }
                 }
 
                 Spacer(Modifier.height(8.dp))
@@ -372,15 +338,17 @@ fun FullPlayerScreen(
 
                 TransportControls(
                     isPlaying, shuffleEnabled, repeatEnabled, buttonStyle, accent,
-                    onTogglePlay = { onTogglePlay(); scope.launch { pauseImpulse.snapTo(1f); pauseImpulse.animateTo(0f, tween(300, easing = FastOutSlowInEasing)) } },
-                    onNext, onPrev, onToggleShuffle, onToggleRepeat
+                    onTogglePlay = { onSoftHaptic(); onTogglePlay(); scope.launch { pauseImpulse.snapTo(1f); pauseImpulse.animateTo(0f, tween(300, easing = FastOutSlowInEasing)) } },
+                    onNext, onPrev,
+                    onToggleShuffle = { onSoftHaptic(); onToggleShuffle() },
+                    onToggleRepeat = { onSoftHaptic(); onToggleRepeat() }
                 )
 
                 Spacer(Modifier.height(14.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    QuickSpecCard(Modifier.weight(1f), "ENGINE", if (outputProfile.isBeta) "${outputProfile.label}*" else "Harmonia") { onQuickOpenSettings(SettingsSubpage.DEVICE_OUTPUT) }
-                    QuickSpecCard(Modifier.weight(1f), "EQ", if (dspActive && warmBassEnabled) "Warm ON" else "Custom") { onQuickOpenSettings(SettingsSubpage.AUDIO_EQ) }
-                    QuickSpecCard(Modifier.weight(1f), "DEVICE", if (isRealGalaxyS21Ultra()) "S21 Ultra" else friendlyDevice.take(10)) { onQuickOpenSettings(SettingsSubpage.DEVICE_OUTPUT) }
+                    QuickSpecCard(Modifier.weight(1f), "ENGINE", if (outputProfile.isBeta) "${outputProfile.label}*" else "Harmonia", onSoftHaptic) { onQuickOpenSettings(SettingsSubpage.DEVICE_OUTPUT) }
+                    QuickSpecCard(Modifier.weight(1f), "EQ", if (dspActive && warmBassEnabled) "Warm ON" else "Custom", onSoftHaptic) { onQuickOpenSettings(SettingsSubpage.AUDIO_EQ) }
+                    QuickSpecCard(Modifier.weight(1f), "DEVICE", if (isRealGalaxyS21Ultra()) "S21 Ultra" else friendlyDevice.take(10), onSoftHaptic) { onQuickOpenSettings(SettingsSubpage.DEVICE_OUTPUT) }
                 }
             }
 
@@ -390,9 +358,27 @@ fun FullPlayerScreen(
 }
 
 @Composable
-private fun QuickSpecCard(modifier: Modifier = Modifier, label: String, value: String, onClick: () -> Unit) {
-    Surface(onClick = onClick, shape = RoundedCornerShape(22.dp), color = MaterialTheme.colorScheme.surfaceVariant, modifier = modifier) {
-        Column(modifier = Modifier.padding(vertical = 12.dp, horizontal = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+private fun QuickSpecCard(modifier: Modifier = Modifier, label: String, value: String, onSoftHaptic: () -> Unit, onClick: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    val pop = remember { Animatable(1f) }
+    Box(
+        modifier = modifier
+            .scale(pop.value)
+            .clip(RoundedCornerShape(22.dp))
+            .background(MaterialTheme.colorScheme.surfaceVariant)
+            .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                onSoftHaptic()
+                scope.launch {
+                    pop.animateTo(0.91f, tween(80))
+                    pop.animateTo(1.04f, spring(0.58f, 420f))
+                    pop.animateTo(1f, spring(0.75f, 360f))
+                    onClick()
+                }
+            }
+            .padding(vertical = 12.dp, horizontal = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(label, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             Spacer(Modifier.height(3.dp))
             Text(value, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -401,15 +387,7 @@ private fun QuickSpecCard(modifier: Modifier = Modifier, label: String, value: S
 }
 
 @Composable
-private fun HarmoniaPrecisionSeekbar(
-    positionProvider: () -> Long,
-    durationMs: Long,
-    waveform: FloatArray?,
-    style: SeekbarStyle,
-    isPlaying: Boolean,
-    accent: Color,
-    onSeekTo: (Long) -> Unit
-) {
+private fun HarmoniaPrecisionSeekbar(positionProvider: () -> Long, durationMs: Long, waveform: FloatArray?, style: SeekbarStyle, isPlaying: Boolean, accent: Color, onSeekTo: (Long) -> Unit) {
     val safeDur = durationMs.coerceAtLeast(1L)
     val latestPos by rememberUpdatedState(positionProvider())
     var isDragging by remember { mutableStateOf(false) }
@@ -424,11 +402,7 @@ private fun HarmoniaPrecisionSeekbar(
 
     Column(modifier = Modifier.fillMaxWidth()) {
         Box(modifier = Modifier.fillMaxWidth().height(26.dp), contentAlignment = Alignment.Center) {
-            if (zoom > 0.05f) {
-                Surface(shape = CircleShape, color = accent, modifier = Modifier.alpha(zoom).scale(0.85f + zoom * 0.15f)) {
-                    Text(formatTimeMs(displayMs, true), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp))
-                }
-            }
+            if (zoom > 0.05f) Surface(shape = CircleShape, color = accent, modifier = Modifier.alpha(zoom).scale(0.85f + zoom * 0.15f)) { Text(formatTimeMs(displayMs, true), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimary, modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp)) }
         }
         Box(
             modifier = Modifier.fillMaxWidth().height((44 + zoom * 14).dp).pointerInput(safeDur) {
@@ -461,31 +435,10 @@ private fun HarmoniaPrecisionSeekbar(
                         } else drawWavyM3(displayProgress, if (isPlaying) wavePhase else 0f, accent, inactive)
                     }
                     SeekbarStyle.WAVY -> drawWavyM3(displayProgress, if (isPlaying) wavePhase else 0f, accent, inactive)
-                    SeekbarStyle.PILL -> {
-                        val h = 14f + zoom * 6f
-                        drawRoundRect(inactive, Offset(0f, midY - h / 2f), Size(size.width, h), CornerRadius(h, h))
-                        drawRoundRect(accent, Offset(0f, midY - h / 2f), Size(size.width * displayProgress, h), CornerRadius(h, h))
-                        drawRoundRect(accent, Offset(size.width * displayProgress - 5f, midY - h - 8f), Size(10f, h * 2 + 16f), CornerRadius(6f, 6f))
-                    }
-                    SeekbarStyle.THIN -> {
-                        drawLine(inactive, Offset(0f, midY), Offset(size.width, midY), 6f, StrokeCap.Round)
-                        drawLine(accent, Offset(0f, midY), Offset(size.width * displayProgress, midY), 6f, StrokeCap.Round)
-                        drawCircle(accent, 12f + zoom * 6f, Offset(size.width * displayProgress, midY))
-                    }
-                    SeekbarStyle.BLOCKS -> {
-                        val segs = 28; val gap = 6f; val sw = (size.width - gap * (segs - 1)) / segs; val h = 18f + zoom * 6f
-                        for (i in 0 until segs) {
-                            val active = (i / segs.toFloat()) <= displayProgress
-                            drawRoundRect(if (active) accent else inactive, Offset(i * (sw + gap), midY - h / 2f), Size(sw, h), CornerRadius(4f, 4f))
-                        }
-                    }
-                    SeekbarStyle.DOTTED -> {
-                        val dots = 32; val step = size.width / (dots - 1)
-                        for (i in 0 until dots) {
-                            val active = (i / (dots - 1f)) <= displayProgress
-                            drawCircle(if (active) accent else inactive, if (active) 6.5f + zoom * 2f else 5f, Offset(i * step, midY))
-                        }
-                    }
+                    SeekbarStyle.PILL -> { val h = 14f + zoom * 6f; drawRoundRect(inactive, Offset(0f, midY - h / 2f), Size(size.width, h), CornerRadius(h, h)); drawRoundRect(accent, Offset(0f, midY - h / 2f), Size(size.width * displayProgress, h), CornerRadius(h, h)); drawRoundRect(accent, Offset(size.width * displayProgress - 5f, midY - h - 8f), Size(10f, h * 2 + 16f), CornerRadius(6f, 6f)) }
+                    SeekbarStyle.THIN -> { drawLine(inactive, Offset(0f, midY), Offset(size.width, midY), 6f, StrokeCap.Round); drawLine(accent, Offset(0f, midY), Offset(size.width * displayProgress, midY), 6f, StrokeCap.Round); drawCircle(accent, 12f + zoom * 6f, Offset(size.width * displayProgress, midY)) }
+                    SeekbarStyle.BLOCKS -> { val segs = 28; val gap = 6f; val sw = (size.width - gap * (segs - 1)) / segs; val h = 18f + zoom * 6f; for (i in 0 until segs) drawRoundRect(if ((i / segs.toFloat()) <= displayProgress) accent else inactive, Offset(i * (sw + gap), midY - h / 2f), Size(sw, h), CornerRadius(4f, 4f)) }
+                    SeekbarStyle.DOTTED -> { val dots = 32; val step = size.width / (dots - 1); for (i in 0 until dots) { val active = (i / (dots - 1f)) <= displayProgress; drawCircle(if (active) accent else inactive, if (active) 6.5f + zoom * 2f else 5f, Offset(i * step, midY)) } }
                 }
             }
         }
@@ -498,10 +451,7 @@ private fun HarmoniaPrecisionSeekbar(
 
 private fun DrawScope.drawWavyM3(progress: Float, phase: Float, activeColor: Color, inactiveColor: Color) {
     val midY = size.height / 2f; val splitX = size.width * progress; val path = Path()
-    for (i in 0..72) {
-        val x = splitX * (i / 72f); val y = midY + sin(x * 0.045f + phase) * 9f
-        if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
-    }
+    for (i in 0..72) { val x = splitX * (i / 72f); val y = midY + sin(x * 0.045f + phase) * 9f; if (i == 0) path.moveTo(x, y) else path.lineTo(x, y) }
     drawPath(path, activeColor, style = Stroke(8f, cap = StrokeCap.Round))
     drawLine(inactiveColor, Offset(splitX + 6f, midY), Offset(size.width, midY), 8f, StrokeCap.Round)
     drawRoundRect(activeColor, Offset(splitX - 4f, midY - 18f), Size(8f, 36f), CornerRadius(6f, 6f))
@@ -523,13 +473,13 @@ private fun TransportControls(
     val scope = rememberCoroutineScope()
     val prevStretch = remember { Animatable(1f) }
     val nextStretch = remember { Animatable(1f) }
-    val idlePulse by rememberInfiniteTransition(label = "btn_idle").animateFloat(1f, 1.08f, infiniteRepeatable(tween(1100, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "btn_pulse")
+    val shufPop = remember { Animatable(1f) }
+    val shufRot = remember { Animatable(0f) }
+    val repPop = remember { Animatable(1f) }
+    val repRot = remember { Animatable(0f) }
+    val idlePulse by rememberInfiniteTransition(label = "btn_idle").animateFloat(1f, 1.07f, infiniteRepeatable(tween(1150, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "btn_pulse")
 
-    val playShape: Shape = when (buttonStyle) {
-        ButtonStyle.SOFT -> RoundedCornerShape(24.dp)
-        ButtonStyle.SQUIRCLE -> RoundedCornerShape(18.dp)
-        else -> CircleShape
-    }
+    val playShape: Shape = when (buttonStyle) { ButtonStyle.SOFT -> RoundedCornerShape(24.dp); ButtonStyle.SQUIRCLE -> RoundedCornerShape(18.dp); else -> CircleShape }
     val playBg = if (buttonStyle == ButtonStyle.OUTLINED || buttonStyle == ButtonStyle.MINIMAL) Color.Transparent else accent
     val playFg = if (buttonStyle == ButtonStyle.OUTLINED || buttonStyle == ButtonStyle.MINIMAL) accent else MaterialTheme.colorScheme.onPrimary
 
@@ -538,11 +488,17 @@ private fun TransportControls(
 
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Box(
-            modifier = Modifier.size(48.dp).scale(if (shuffleEnabled) idlePulse else 1f).clip(CircleShape)
+            modifier = Modifier.size(48.dp).scale(shufPop.value * if (shuffleEnabled) idlePulse else 1f).clip(CircleShape)
                 .background(if (shuffleEnabled) accent.copy(0.22f) else MaterialTheme.colorScheme.surfaceVariant)
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onToggleShuffle() },
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                    onToggleShuffle()
+                    scope.launch {
+                        launch { shufPop.animateTo(0.84f, tween(75)); shufPop.animateTo(1.12f, spring(0.52f, 420f)); shufPop.animateTo(1f, spring(0.75f, 360f)) }
+                        shufRot.snapTo(0f); shufRot.animateTo(14f, tween(80)); shufRot.animateTo(-10f, tween(90)); shufRot.animateTo(0f, spring(0.6f, 360f))
+                    }
+                },
             contentAlignment = Alignment.Center
-        ) { Icon(Icons.Rounded.Shuffle, null, tint = if (shuffleEnabled) accent else MaterialTheme.colorScheme.onSurfaceVariant) }
+        ) { Icon(Icons.Rounded.Shuffle, null, tint = if (shuffleEnabled) accent else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.graphicsLayer { rotationZ = shufRot.value }) }
 
         val prevMod = Modifier.size(44.dp).graphicsLayer { scaleX = prevStretch.value; scaleY = 1f - (prevStretch.value - 1f) * 0.28f }
         val nextMod = Modifier.size(44.dp).graphicsLayer { scaleX = nextStretch.value; scaleY = 1f - (nextStretch.value - 1f) * 0.28f }
@@ -563,10 +519,16 @@ private fun TransportControls(
         }
 
         Box(
-            modifier = Modifier.size(48.dp).scale(if (repeatEnabled) idlePulse else 1f).clip(CircleShape)
+            modifier = Modifier.size(48.dp).scale(repPop.value * if (repeatEnabled) idlePulse else 1f).clip(CircleShape)
                 .background(if (repeatEnabled) accent.copy(0.22f) else MaterialTheme.colorScheme.surfaceVariant)
-                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { onToggleRepeat() },
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                    onToggleRepeat()
+                    scope.launch {
+                        launch { repPop.animateTo(0.84f, tween(75)); repPop.animateTo(1.12f, spring(0.52f, 420f)); repPop.animateTo(1f, spring(0.75f, 360f)) }
+                        repRot.animateTo(repRot.value + 360f, spring(0.78f, 300f))
+                    }
+                },
             contentAlignment = Alignment.Center
-        ) { Icon(Icons.Rounded.Repeat, null, tint = if (repeatEnabled) accent else MaterialTheme.colorScheme.onSurfaceVariant) }
+        ) { Icon(Icons.Rounded.Repeat, null, tint = if (repeatEnabled) accent else MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.graphicsLayer { rotationZ = repRot.value }) }
     }
 }
