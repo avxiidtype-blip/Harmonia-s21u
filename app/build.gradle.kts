@@ -11,8 +11,8 @@ android {
         applicationId = "com.avxiid.harmonia"
         minSdk = 28
         targetSdk = 35
-        versionCode = 22
-        versionName = "10.4"
+        versionCode = 23
+        versionName = "11.0"
     }
 
     signingConfigs {
@@ -72,14 +72,14 @@ dependencies {
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.4")
     implementation("androidx.activity:activity-compose:1.9.1")
 
-    implementation(platform("androidx.compose:compose-bom:2024.06.00"))
+    implementation(platform("androidx.compose:compose-bom:2024.09.00"))
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.ui:ui-tooling-preview")
     implementation("androidx.compose.material3:material3")
     implementation("androidx.compose.material:material-icons-extended")
 
-    // Live frosted backdrop blur compatible with Compose 1.6.8 / Kotlin 1.9.24
+    // Live frosted backdrop blur compatible with Compose 1.7.0 / Kotlin 1.9.24
     implementation("dev.chrisbanes.haze:haze:0.7.3")
 
     implementation("androidx.media3:media3-exoplayer:1.4.1")
