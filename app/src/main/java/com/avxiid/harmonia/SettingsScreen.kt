@@ -909,7 +909,7 @@ private fun SettingsHubCard(icon: ImageVector, title: String, subtitle: String, 
 }
 
 @Composable
-private fun ExpressiveSectionCard(title: String, content: @Composable () -> Unit) {
+internal fun ExpressiveSectionCard(title: String, content: @Composable () -> Unit) {
     Surface(shape = RoundedCornerShape(28.dp), color = MaterialTheme.colorScheme.surface, modifier = Modifier.fillMaxWidth()) {
         Column(modifier = Modifier.padding(16.dp)) { Text(title, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface); Spacer(Modifier.height(10.dp)); content() }
     }

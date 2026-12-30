@@ -1,5 +1,9 @@
 package com.avxiid.harmonia
 
+import androidx.compose.material.icons.rounded.Lock
+
+import androidx.compose.material3.Surface
+
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.luminance
 import com.avxiid.harmonia.skins.*
