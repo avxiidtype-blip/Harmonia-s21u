@@ -153,8 +153,8 @@ private fun buildTypography(preset: FontPreset): Typography {
     }
     val style = if (preset == FontPreset.ITALIC) FontStyle.Italic else FontStyle.Normal
     return Typography(
-        displaySmall = TextStyle(fontFamily = fam, fontStyle = style, fontSize = 28.sp, fontWeight = if (preset == FontPreset.THIN) FontWeight.Normal else FontWeight.Black, letterSpacing = (-0.5).sp + track),
-        headlineSmall = TextStyle(fontFamily = fam, fontStyle = style, fontSize = 22.sp, fontWeight = wBoost, letterSpacing = (-0.3).sp + track),
+        displaySmall = TextStyle(fontFamily = fam, fontStyle = style, fontSize = 28.sp, fontWeight = if (preset == FontPreset.THIN) FontWeight.Normal else FontWeight.Black, letterSpacing = (track.value - 0.5f).sp),
+        headlineSmall = TextStyle(fontFamily = fam, fontStyle = style, fontSize = 22.sp, fontWeight = wBoost, letterSpacing = (track.value - 0.3f).sp),
         titleLarge = TextStyle(fontFamily = fam, fontStyle = style, fontSize = 20.sp, fontWeight = wBoost, letterSpacing = track),
         titleMedium = TextStyle(fontFamily = fam, fontStyle = style, fontSize = 16.sp, fontWeight = wBoost, letterSpacing = track),
         titleSmall = TextStyle(fontFamily = fam, fontStyle = style, fontSize = 14.sp, fontWeight = wBoost, letterSpacing = track),
