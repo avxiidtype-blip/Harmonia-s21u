@@ -696,8 +696,14 @@ fun HarmoniaRootApp() {
 
     fun togglePlayPause() {
         val mc = controller ?: return
-        if (mc.mediaItemCount == 0 && tracks.isNotEmpty()) playTrack(currentTrack ?: tracks.first(), true)
-        else if (mc.isPlaying) mc.pause() else mc.play()
+        if (mc.mediaItemCount == 0 && tracks.isNotEmpty()) {
+            playTrack(currentTrack ?: tracks.first(), true)
+        } else if (mc.isPlaying) {
+            mc.pause()
+        } else {
+            if (mc.playbackState == Player.STATE_IDLE) mc.prepare()
+            mc.play()
+        }
         HarmoniaHaptics.softThud(context, hapticLevel)
     }
 

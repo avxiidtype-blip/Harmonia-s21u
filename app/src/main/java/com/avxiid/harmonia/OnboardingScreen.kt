@@ -1,5 +1,9 @@
 package com.avxiid.harmonia
 
+import kotlin.math.abs
+
+import androidx.compose.ui.graphics.graphicsLayer
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -535,12 +539,27 @@ fun OnboardingScreen(
                                 ) { page ->
                                     val st = styles[page]
                                     val sel = page == pagerState.currentPage
+                                    val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).coerceIn(-1.5f, 1.5f)
+                                    val absOff = abs(pageOffset).coerceIn(0f, 1f)
+                                    val cardScale = 0.88f + (1f - absOff) * 0.12f
+                                    val cardAlpha = 0.58f + (1f - absOff) * 0.42f
+                                    val stretchX = 1f + (absOff * 0.035f)
+                                    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                                     Surface(
                                         onClick = { onHaptic(); onPlayerStyleChange(st) },
                                         shape = RoundedCornerShape(30.dp),
-                                        color = MaterialTheme.colorScheme.surface.copy(alpha = if (sel) 0.90f else 0.56f),
+                                        color = MaterialTheme.colorScheme.surface.copy(alpha = if (sel) 0.92f else 0.60f),
                                         modifier = Modifier
-                                            .fillMaxSize()
+                                            .fillMaxHeight(0.86f)
+                                            .widthIn(max = 260.dp)
+                                            .aspectRatio(0.50f, matchHeightConstraintsFirst = true)
+                                            .graphicsLayer {
+                                                scaleX = cardScale * stretchX
+                                                scaleY = cardScale
+                                                alpha = cardAlpha
+                                                rotationY = -pageOffset * 8f
+                                                cameraDistance = 14f * density
+                                            }
                                             .border(
                                                 if (sel) 2.dp else 1.dp,
                                                 if (sel) accent else MaterialTheme.colorScheme.onSurface.copy(0.08f),
@@ -603,6 +622,7 @@ fun OnboardingScreen(
                                                 Text(tr(lang, st.descRu, st.descUk, st.descEn), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
                                             }
                                         }
+                                    }
                                     }
                                 }
 
