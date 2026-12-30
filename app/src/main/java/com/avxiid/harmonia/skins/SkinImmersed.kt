@@ -1,6 +1,11 @@
 package com.avxiid.harmonia.skins
 
-import android.graphics.RenderEffect
+import android.graphics.Bitmap
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import android.graphics.Shader
 import android.os.Build
 import androidx.compose.animation.animateColorAsState
@@ -153,6 +158,52 @@ private fun ImmersedIconBtn(
     }
 }
 
+
+private fun fastBoxBlur(src: Bitmap, radius: Int = 6): Bitmap {
+    val w = (src.width / 8).coerceIn(24, 96)
+    val h = (src.height / 8).coerceIn(24, 96)
+    val small = Bitmap.createScaledBitmap(src, w, h, true)
+    val pixels = IntArray(w * h)
+    val out = IntArray(w * h)
+    small.getPixels(pixels, 0, w, 0, 0, w, h)
+    // Two horizontal + vertical passes give smooth silky bokeh with near-zero CPU cost
+    repeat(2) {
+        for (y in 0 until h) {
+            val row = y * w
+            for (x in 0 until w) {
+                var r = 0; var g = 0; var b = 0; var c = 0
+                val x0 = (x - radius).coerceAtLeast(0)
+                val x1 = (x + radius).coerceAtMost(w - 1)
+                for (ix in x0..x1) {
+                    val p = pixels[row + ix]
+                    r += (p shr 16) and 0xFF
+                    g += (p shr 8) and 0xFF
+                    b += p and 0xFF
+                    c++
+                }
+                out[row + x] = (0xFF shl 24) or ((r / c) shl 16) or ((g / c) shl 8) or (b / c)
+            }
+        }
+        for (x in 0 until w) {
+            for (y in 0 until h) {
+                var r = 0; var g = 0; var b = 0; var c = 0
+                val y0 = (y - radius).coerceAtLeast(0)
+                val y1 = (y + radius).coerceAtMost(h - 1)
+                for (iy in y0..y1) {
+                    val p = out[iy * w + x]
+                    r += (p shr 16) and 0xFF
+                    g += (p shr 8) and 0xFF
+                    b += p and 0xFF
+                    c++
+                }
+                pixels[y * w + x] = (0xFF shl 24) or ((r / c) shl 16) or ((g / c) shl 8) or (b / c)
+            }
+        }
+    }
+    small.setPixels(pixels, 0, w, 0, 0, w, h)
+    return small
+}
+
 @Composable
 fun SkinImmersedPlayer(state: PlayerSkinState) {
     val context = LocalContext.current
@@ -166,12 +217,12 @@ fun SkinImmersedPlayer(state: PlayerSkinState) {
         animationSpec = tween(420, easing = FastOutSlowInEasing),
         label = "immersed_cover_alpha"
     )
-    var dragY by remember { mutableFloatStateOf(0f) }
-    val animatedDragY by animateFloatAsState(
-        targetValue = dragY,
-        animationSpec = tween(if (dragY == 0f) 260 else 0, easing = FastOutSlowInEasing),
-        label = "immersed_drag_y"
-    )
+    val scope = rememberCoroutineScope()
+    val dismissPx = with(LocalDensity.current) { LocalConfiguration.current.screenHeightDp.dp.toPx() }
+    val dragY = remember { Animatable(0f) }
+    val blurredBg by produceState<Bitmap?>(initialValue = null, key1 = state.bitmap) {
+        value = state.bitmap?.let { bmp -> withContext(Dispatchers.Default) { fastBoxBlur(bmp, 6) } }
+    }
     var vol by remember { mutableFloatStateOf(getMediaVolumeFraction(context)) }
     val safeDur = state.durationMs.coerceAtLeast(1L)
     val posMs = state.positionProvider().coerceIn(0L, safeDur)
@@ -190,39 +241,43 @@ fun SkinImmersedPlayer(state: PlayerSkinState) {
         modifier = Modifier
             .fillMaxSize()
             .graphicsLayer {
-                translationY = animatedDragY.coerceAtLeast(0f)
-                val p = (animatedDragY / 600f).coerceIn(0f, 1f)
+                translationY = dragY.value.coerceAtLeast(0f)
+                val p = (dragY.value / dismissPx.coerceAtLeast(1f)).coerceIn(0f, 1f)
                 alpha = 1f - p * 0.25f
             }
             .background(Color(0xFF0E1116))
             .pointerInput(Unit) {
                 detectVerticalDragGestures(
                     onVerticalDrag = { _, dy ->
-                        dragY = (dragY + dy).coerceAtLeast(0f)
+                        scope.launch { dragY.snapTo((dragY.value + dy).coerceAtLeast(0f)) }
                     },
                     onDragEnd = {
-                        if (dragY > 150f) state.onCollapse()
-                        dragY = 0f
+                        scope.launch {
+                            if (dragY.value > 180f) {
+                                dragY.animateTo(dismissPx, tween(220, easing = FastOutSlowInEasing))
+                                state.onCollapse()
+                            } else {
+                                dragY.animateTo(0f, tween(220, easing = FastOutSlowInEasing))
+                            }
+                        }
                     },
-                    onDragCancel = { dragY = 0f }
+                    onDragCancel = { scope.launch { dragY.animateTo(0f, tween(200)) } }
                 )
             }
     ) {
         // 1. Full-bleed deeply blurred cover backdrop filling the entire screen
         if (state.bitmap != null) {
             val img = remember(state.bitmap) { state.bitmap.asImageBitmap() }
+            val bgImg = remember(blurredBg) { blurredBg?.asImageBitmap() }
             Image(
-                bitmap = img,
+                bitmap = bgImg ?: img,
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        scaleX = 1.28f
-                        scaleY = 1.28f
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                            renderEffect = RenderEffect.createBlurEffect(110f, 110f, Shader.TileMode.CLAMP).asComposeRenderEffect()
-                        }
+                        scaleX = 1.12f
+                        scaleY = 1.12f
                     }
             )
             // Soft dark readability wash over the full blurred backdrop

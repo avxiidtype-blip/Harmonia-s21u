@@ -1,5 +1,6 @@
 package com.avxiid.harmonia.skins
 
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -30,7 +31,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.launch
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -132,30 +136,35 @@ fun SkinRetroClassicPlayer(state: PlayerSkinState) {
     var isDragging by remember { mutableStateOf(false) }
     var dragFrac by remember { mutableFloatStateOf(0f) }
     var vol by remember { mutableFloatStateOf(getMediaVolumeFraction(context)) }
-    var dragY by remember { mutableFloatStateOf(0f) }
-    val animDragY by animateFloatAsState(
-        targetValue = dragY,
-        animationSpec = tween(if (dragY == 0f) 180 else 0, easing = LinearEasing),
-        label = "retro_drag_y"
-    )
+    val scope = rememberCoroutineScope()
+    val dismissPx = with(LocalDensity.current) { LocalConfiguration.current.screenHeightDp.dp.toPx() }
+    val dragY = remember { Animatable(0f) }
     val shownProg = if (isDragging) dragFrac else (posMs.toFloat() / safeDur).coerceIn(0f, 1f)
     val shownPosMs = if (isDragging) (dragFrac * safeDur).toLong() else posMs
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .graphicsLayer { translationY = animDragY.coerceAtLeast(0f) }
+            .graphicsLayer { translationY = dragY.value.coerceAtLeast(0f) }
             .background(bg)
             .statusBarsPadding()
             .navigationBarsPadding()
             .pointerInput(Unit) {
                 detectVerticalDragGestures(
-                    onVerticalDrag = { _, dy -> dragY = (dragY + dy).coerceAtLeast(0f) },
-                    onDragEnd = {
-                        if (dragY > 120f) state.onCollapse()
-                        dragY = 0f
+                    onVerticalDrag = { _, dy ->
+                        scope.launch { dragY.snapTo((dragY.value + dy).coerceAtLeast(0f)) }
                     },
-                    onDragCancel = { dragY = 0f }
+                    onDragEnd = {
+                        scope.launch {
+                            if (dragY.value > 150f) {
+                                dragY.animateTo(dismissPx, tween(190, easing = LinearEasing))
+                                state.onCollapse()
+                            } else {
+                                dragY.animateTo(0f, tween(180, easing = LinearEasing))
+                            }
+                        }
+                    },
+                    onDragCancel = { scope.launch { dragY.animateTo(0f, tween(180, easing = LinearEasing)) } }
                 )
             }
             .padding(horizontal = 24.dp)

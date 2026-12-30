@@ -34,7 +34,10 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import kotlinx.coroutines.launch
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -152,12 +155,9 @@ fun SkinMaterialExpressivePlayer(state: PlayerSkinState) {
 
     val safeDur = state.durationMs.coerceAtLeast(1L)
     val posMs = state.positionProvider().coerceIn(0L, safeDur)
-    var dragY by remember { mutableFloatStateOf(0f) }
-    val animDragY by animateFloatAsState(
-        targetValue = dragY,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = 360f),
-        label = "m3_drag_y"
-    )
+    val scope = rememberCoroutineScope()
+    val dismissPx = with(LocalDensity.current) { LocalConfiguration.current.screenHeightDp.dp.toPx() }
+    val dragY = remember { Animatable(0f) }
     // Bouncy M3 Expressive Play/Pause pill morph
     val playCorner by animateDpAsState(
         targetValue = if (state.isPlaying) 24.dp else 40.dp,
@@ -188,18 +188,26 @@ fun SkinMaterialExpressivePlayer(state: PlayerSkinState) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .graphicsLayer { translationY = animDragY.coerceAtLeast(0f) }
+            .graphicsLayer { translationY = dragY.value.coerceAtLeast(0f) }
             .background(bg)
             .statusBarsPadding()
             .navigationBarsPadding()
             .pointerInput(Unit) {
                 detectVerticalDragGestures(
-                    onVerticalDrag = { _, dy -> dragY = (dragY + dy).coerceAtLeast(0f) },
-                    onDragEnd = {
-                        if (dragY > 140f) state.onCollapse()
-                        dragY = 0f
+                    onVerticalDrag = { _, dy ->
+                        scope.launch { dragY.snapTo((dragY.value + dy).coerceAtLeast(0f)) }
                     },
-                    onDragCancel = { dragY = 0f }
+                    onDragEnd = {
+                        scope.launch {
+                            if (dragY.value > 160f) {
+                                dragY.animateTo(dismissPx, tween(210, easing = FastOutSlowInEasing))
+                                state.onCollapse()
+                            } else {
+                                dragY.animateTo(0f, spring(dampingRatio = 0.72f, stiffness = 360f))
+                            }
+                        }
+                    },
+                    onDragCancel = { scope.launch { dragY.animateTo(0f, spring(0.72f, 360f)) } }
                 )
             }
             .padding(horizontal = 24.dp)
