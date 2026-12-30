@@ -62,6 +62,7 @@ import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Search
+import androidx.compose.material.icons.rounded.Shuffle
 import androidx.compose.material.icons.rounded.SkipNext
 import androidx.compose.material.icons.rounded.Sort
 import androidx.compose.material.icons.rounded.Tune
@@ -232,7 +233,10 @@ fun TracksScreen(
     cardCornerDp: Float = 24f,
     artCornerDp: Float = 16f,
     showQualityBadge: Boolean = true,
-    oledDimCovers: Boolean = false
+    oledDimCovers: Boolean = false,
+    listDensity: ListDensity = ListDensity.STANDARD,
+    showAlbumInList: Boolean = false,
+    onPlayRandom: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -284,6 +288,8 @@ fun TracksScreen(
                     if (showSearch) accent else MaterialTheme.colorScheme.onSurface,
                     onToggleSearch
                 )
+                Spacer(Modifier.width(8.dp))
+                IconButtonCircle(Icons.Rounded.Shuffle, MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.88f), accent, onClick = onPlayRandom)
                 Spacer(Modifier.width(8.dp))
                 IconButtonCircle(Icons.Rounded.Refresh, MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.88f), onClick = onRescan)
             }
@@ -351,13 +357,13 @@ fun TracksScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .then(if (isSelected) Modifier.border(1.dp, accent.copy(0.35f), RoundedCornerShape(cardCornerDp.dp)) else Modifier)
-                                .animateItemPlacement(spring(dampingRatio = 0.84f, stiffness = 360f))
+                                .harmoniaPhysicalPress(motionProfile.isExtreme).animateItemPlacement(spring(dampingRatio = if (motionProfile.isExtreme) 0.56f else 0.84f, stiffness = 360f))
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = listDensity.vPadDp.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Box { TrackCoverArt(track, rowBmp, 52, artCornerDp.toInt(), accent = accent); if (oledDimCovers && rowBmp != null) Box(Modifier.matchParentSize().clip(RoundedCornerShape(artCornerDp.toInt().dp)).background(Color.Black.copy(alpha = 0.28f))) }
+                                Box { TrackCoverArt(track, rowBmp, listDensity.coverDp, artCornerDp.toInt(), accent = accent); if (oledDimCovers && rowBmp != null) Box(Modifier.matchParentSize().clip(RoundedCornerShape(artCornerDp.toInt().dp)).background(Color.Black.copy(alpha = 0.28f))) }
                                 Spacer(Modifier.width(12.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -375,7 +381,7 @@ fun TracksScreen(
                                     }
                                     Spacer(Modifier.height(2.dp))
                                     Text(
-                                        track.artist,
+                                        if (showAlbumInList && track.album.isNotBlank()) "${track.artist} · ${track.album}" else track.artist,
                                         style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                                         maxLines = 1,

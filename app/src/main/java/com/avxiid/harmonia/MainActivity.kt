@@ -84,7 +84,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -127,6 +132,40 @@ private val HarmoniaTypography = Typography(
     labelMedium = TextStyle(fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold),
     labelSmall = TextStyle(fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold)
 )
+
+
+private fun buildTypography(preset: FontPreset): Typography {
+    val fam = when (preset) {
+        FontPreset.SERIF, FontPreset.ITALIC, FontPreset.CONTRAST -> FontFamily.Serif
+        FontPreset.MONO -> FontFamily.Monospace
+        else -> FontFamily.SansSerif
+    }
+    val wBoost = when (preset) {
+        FontPreset.HEAVY, FontPreset.COMPACT_BOLD -> FontWeight.Black
+        FontPreset.AIRY, FontPreset.THIN -> FontWeight.Light
+        else -> FontWeight.Bold
+    }
+    val track = when (preset) {
+        FontPreset.WIDE -> 1.1.sp
+        FontPreset.COMPACT_BOLD -> (-0.6).sp
+        FontPreset.MONO -> 0.2.sp
+        else -> 0.sp
+    }
+    val style = if (preset == FontPreset.ITALIC) FontStyle.Italic else FontStyle.Normal
+    return Typography(
+        displaySmall = TextStyle(fontFamily = fam, fontStyle = style, fontSize = 28.sp, fontWeight = if (preset == FontPreset.THIN) FontWeight.Normal else FontWeight.Black, letterSpacing = (-0.5).sp + track),
+        headlineSmall = TextStyle(fontFamily = fam, fontStyle = style, fontSize = 22.sp, fontWeight = wBoost, letterSpacing = (-0.3).sp + track),
+        titleLarge = TextStyle(fontFamily = fam, fontStyle = style, fontSize = 20.sp, fontWeight = wBoost, letterSpacing = track),
+        titleMedium = TextStyle(fontFamily = fam, fontStyle = style, fontSize = 16.sp, fontWeight = wBoost, letterSpacing = track),
+        titleSmall = TextStyle(fontFamily = fam, fontStyle = style, fontSize = 14.sp, fontWeight = wBoost, letterSpacing = track),
+        bodyLarge = TextStyle(fontFamily = fam, fontStyle = style, fontSize = 15.sp, fontWeight = if (preset == FontPreset.AIRY || preset == FontPreset.THIN) FontWeight.Normal else FontWeight.SemiBold, letterSpacing = track),
+        bodyMedium = TextStyle(fontFamily = fam, fontStyle = style, fontSize = 13.5.sp, fontWeight = if (preset == FontPreset.AIRY || preset == FontPreset.THIN) FontWeight.Normal else FontWeight.SemiBold, letterSpacing = track),
+        bodySmall = TextStyle(fontFamily = fam, fontStyle = style, fontSize = 12.sp, fontWeight = FontWeight.Medium, letterSpacing = track),
+        labelLarge = TextStyle(fontFamily = fam, fontStyle = style, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = track),
+        labelMedium = TextStyle(fontFamily = fam, fontStyle = style, fontSize = 11.5.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = track),
+        labelSmall = TextStyle(fontFamily = fam, fontStyle = style, fontSize = 10.5.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = track)
+    )
+}
 
 object HarmoniaPrefs {
     private const val PREF_NAME = "harmonia_prefs_v7"
@@ -377,9 +416,14 @@ fun HarmoniaRootApp() {
     var showExtremeWarning by remember { mutableStateOf(false) }
     var invertWaveformSeek by remember { mutableStateOf(prefs.getBoolean("invert_wf_seek", false)) }
     var autoSwitchOutput by remember { mutableStateOf(prefs.getBoolean("auto_switch_out", true)) }
+    var fontPreset by remember { mutableStateOf(FontPreset.entries.firstOrNull { it.id == prefs.getString("font_preset", "default") } ?: FontPreset.DEFAULT) }
+    var textScale by remember { mutableFloatStateOf(prefs.getFloat("text_scale", 1.0f).coerceIn(0.85f, 1.15f)) }
+    var uiScale by remember { mutableFloatStateOf(prefs.getFloat("ui_scale", 1.0f).coerceIn(0.88f, 1.12f)) }
+    var listDensity by remember { mutableStateOf(ListDensity.entries.firstOrNull { it.id == prefs.getString("list_density", "standard") } ?: ListDensity.STANDARD) }
+    var showAlbumInList by remember { mutableStateOf(prefs.getBoolean("show_album_list", false)) }
     var currentAudioSpecs by remember { mutableStateOf<String?>(null) }
 
-    val motionProfile = rememberMotionProfile(animPreset, blurMode, blurIntensity)
+    val motionProfile = rememberMotionProfile(animPreset, blurMode, blurIntensity, isExtreme = motionExtreme)
 
     var activeTab by remember { mutableStateOf(MainTab.TRACKS) }
     var settingsSubpage by remember { mutableStateOf(SettingsSubpage.NONE) }
@@ -568,7 +612,7 @@ fun HarmoniaRootApp() {
     }
 
     LaunchedEffect(lang, themeMode, accentIndex, onboardingDone, playerStyle, buttonStyle, seekbarStyle, blurMode, animPreset, visMode, outputProfile, trackSort, hapticLevel, blurIntensity, grainIntensity, beatGradientEnabled, warmBassEnabled, stereoBalanceEnabled, topBalance, bottomBalance) {
-        prefs.edit().putString("lang", lang.code).putString("theme", themeMode.id).putInt("accent_idx", accentIndex).putBoolean("onboarding_done_v76", onboardingDone).putString("player_style", playerStyle.id).putString("btn_style", buttonStyle.id).putString("seek_style", seekbarStyle.id).putString("blur_mode", blurMode.id).putString("anim_preset", animPreset.id).putString("vis_mode", visMode.id).putString("output_profile", outputProfile.id).putString("track_sort", trackSort.id).putInt("haptic_level", hapticLevel).putString("haptic_style", hapticStyle.id).putFloat("blur_dp", blurIntensity).putFloat("grain_lvl", grainIntensity).putBoolean("beat_gradient", beatGradientEnabled).putInt("min_dur_sec", minDurationSec).putBoolean("show_q_badge", showQualityBadge).putBoolean("keep_screen_on", keepScreenOn).putFloat("card_corner_dp", cardCornerDp).putFloat("art_corner_dp", artCornerDp).putBoolean("oled_dim_covers", oledDimCovers).putBoolean("use_material_you", useMaterialYou).putBoolean("motion_extreme", motionExtreme).putBoolean("invert_wf_seek", invertWaveformSeek).putBoolean("auto_switch_out", autoSwitchOutput).putBoolean("warm_bass", warmBassEnabled).putBoolean("stereo_bal_on", stereoBalanceEnabled).putFloat("top_bal", topBalance).putFloat("bot_bal", bottomBalance).apply()
+        prefs.edit().putString("lang", lang.code).putString("theme", themeMode.id).putInt("accent_idx", accentIndex).putBoolean("onboarding_done_v76", onboardingDone).putString("player_style", playerStyle.id).putString("btn_style", buttonStyle.id).putString("seek_style", seekbarStyle.id).putString("blur_mode", blurMode.id).putString("anim_preset", animPreset.id).putString("vis_mode", visMode.id).putString("output_profile", outputProfile.id).putString("track_sort", trackSort.id).putInt("haptic_level", hapticLevel).putString("haptic_style", hapticStyle.id).putFloat("blur_dp", blurIntensity).putFloat("grain_lvl", grainIntensity).putBoolean("beat_gradient", beatGradientEnabled).putInt("min_dur_sec", minDurationSec).putBoolean("show_q_badge", showQualityBadge).putBoolean("keep_screen_on", keepScreenOn).putFloat("card_corner_dp", cardCornerDp).putFloat("art_corner_dp", artCornerDp).putBoolean("oled_dim_covers", oledDimCovers).putBoolean("use_material_you", useMaterialYou).putBoolean("motion_extreme", motionExtreme).putBoolean("invert_wf_seek", invertWaveformSeek).putBoolean("auto_switch_out", autoSwitchOutput).putString("font_preset", fontPreset.id).putFloat("text_scale", textScale).putFloat("ui_scale", uiScale).putString("list_density", listDensity.id).putBoolean("show_album_list", showAlbumInList).putBoolean("warm_bass", warmBassEnabled).putBoolean("stereo_bal_on", stereoBalanceEnabled).putFloat("top_bal", topBalance).putFloat("bot_bal", bottomBalance).apply()
     }
 
     fun playTrack(track: AudioTrack, autoPlay: Boolean = true) {
@@ -641,7 +685,12 @@ fun HarmoniaRootApp() {
         filteredAllTracks.filter { favoriteIds.contains(it.id) }
     }
 
-    MaterialTheme(colorScheme = colors, typography = HarmoniaTypography) {
+    val baseDensity = LocalDensity.current
+    val customDensity = remember(baseDensity, uiScale, textScale) {
+        Density(density = baseDensity.density * uiScale, fontScale = baseDensity.fontScale * textScale)
+    }
+    CompositionLocalProvider(LocalDensity provides customDensity) {
+    MaterialTheme(colorScheme = colors, typography = buildTypography(fontPreset)) {
         AnimatedContent(targetState = screenMode, transitionSpec = { (fadeIn(tween(360)) + scaleIn(spring(0.84f, 320f), initialScale = 0.96f)) togetherWith fadeOut(tween(220)) }, label = "root_gate") { mode ->
             when (mode) {
                 0 -> HarmoniaSplashScreen(lang, accent)
@@ -672,7 +721,7 @@ fun HarmoniaRootApp() {
                                 label = "nav_morph"
                             ) { navIdx ->
                                 when (navIdx) {
-                                    0, 1 -> TracksScreen(if (navIdx == 1) filteredFavTracks else filteredAllTracks, currentTrack, isPlaying, favoriteIds, navIdx == 1, trackSort, showSearch, searchQuery, if (navIdx == 1) favsListState else tracksListState, lang, accent, grainIntensity, motionProfile, hazeState = hazeState, onSortChange = { trackSort = it; HarmoniaHaptics.tick(context, hapticLevel) }, onToggleSearch = { showSearch = !showSearch; if (!showSearch) searchQuery = "" }, onSearchChange = { searchQuery = it }, onRescan = { scope.launch { val found = HarmoniaMediaScanner.scanTracksAsync(context); tracks.clear(); tracks.addAll(found); HarmoniaHaptics.softSwell(context, hapticLevel) } }, onTrackClick = { playTrack(it, true) }, onToggleFavorite = { toggleFavorite(it) }, cardCornerDp = cardCornerDp, artCornerDp = artCornerDp, showQualityBadge = showQualityBadge, oledDimCovers = oledDimCovers && isDarkTheme)
+                                    0, 1 -> TracksScreen(if (navIdx == 1) filteredFavTracks else filteredAllTracks, currentTrack, isPlaying, favoriteIds, navIdx == 1, trackSort, showSearch, searchQuery, if (navIdx == 1) favsListState else tracksListState, lang, accent, grainIntensity, motionProfile, hazeState = hazeState, onSortChange = { trackSort = it; HarmoniaHaptics.tick(context, hapticLevel) }, onToggleSearch = { showSearch = !showSearch; if (!showSearch) searchQuery = "" }, onSearchChange = { searchQuery = it }, onRescan = { scope.launch { val found = HarmoniaMediaScanner.scanTracksAsync(context); tracks.clear(); tracks.addAll(found); HarmoniaHaptics.softSwell(context, hapticLevel) } }, onTrackClick = { playTrack(it, true) }, onToggleFavorite = { toggleFavorite(it) }, cardCornerDp = cardCornerDp, artCornerDp = artCornerDp, showQualityBadge = showQualityBadge, oledDimCovers = oledDimCovers && isDarkTheme, listDensity = listDensity, showAlbumInList = showAlbumInList, onPlayRandom = { val pool = if (navIdx == 1) filteredFavTracks else filteredAllTracks; if (pool.isNotEmpty()) playTrack(pool.random(), true) })
                                     2 -> SettingsScreen(
                                         settingsSubpage, { settingsSubpage = it; HarmoniaHaptics.tick(context, hapticLevel) },
                                         lang, themeMode, accentIndex, dynamicSwatches, playerStyle, buttonStyle, seekbarStyle, blurMode,
@@ -723,7 +772,30 @@ fun HarmoniaRootApp() {
                                         invertWaveformSeek = invertWaveformSeek,
                                         onInvertWaveformSeekChange = { invertWaveformSeek = it },
                                         autoSwitchOutput = autoSwitchOutput,
-                                        onAutoSwitchOutputChange = { autoSwitchOutput = it }
+                                        onAutoSwitchOutputChange = { autoSwitchOutput = it },
+                                        fontPreset = fontPreset,
+                                        onFontPresetChange = { fontPreset = it },
+                                        textScale = textScale,
+                                        onTextScaleChange = { textScale = it },
+                                        uiScale = uiScale,
+                                        onUiScaleChange = { uiScale = it },
+                                        listDensity = listDensity,
+                                        onListDensityChange = { listDensity = it },
+                                        showAlbumInList = showAlbumInList,
+                                        onShowAlbumInListChange = { showAlbumInList = it },
+                                        onApplyLookProfile = { lp ->
+                                            when (lp) {
+                                                LookProfile.MATTE_OBSIDIAN -> { themeMode = AppThemeMode.OLED; accentIndex = AccentSwatches.lastIndex; useMaterialYou = false; blurMode = BlurMode.SOFT; blurIntensity = 28f; grainIntensity = 0.65f; fontPreset = FontPreset.DEFAULT; playerStyle = PlayerStyle.CLASSIC }
+                                                LookProfile.PEARL_STUDIO -> { themeMode = AppThemeMode.LIGHT; accentIndex = AccentSwatches.lastIndex; useMaterialYou = false; blurMode = BlurMode.SOFT; blurIntensity = 24f; grainIntensity = 0.48f; fontPreset = FontPreset.DEFAULT; playerStyle = PlayerStyle.CLASSIC }
+                                                LookProfile.CINEMA_GLASS -> { themeMode = AppThemeMode.OLED; blurMode = BlurMode.LIQUID; blurIntensity = 38f; grainIntensity = 0.58f; playerStyle = PlayerStyle.FULL_BLEED; fontPreset = FontPreset.SERIF }
+                                                LookProfile.MINIMAL_RAW -> { blurIntensity = 0f; grainIntensity = 0f; blurMode = BlurMode.CRISP; fontPreset = FontPreset.DEFAULT; animPreset = AnimPreset.CRISP }
+                                            }
+                                        },
+                                        onResetAppearance = {
+                                            themeMode = AppThemeMode.AUTO; accentIndex = AccentSwatches.lastIndex; useMaterialYou = false
+                                            blurIntensity = 28f; grainIntensity = 0.62f; cardCornerDp = 24f; artCornerDp = 16f
+                                            textScale = 1.0f; uiScale = 1.0f; fontPreset = FontPreset.DEFAULT; listDensity = ListDensity.STANDARD
+                                        }
                                     )
                                     else -> InfoScreen(
                                         lang = lang,
@@ -848,5 +920,5 @@ fun HarmoniaRootApp() {
                 }
             }
         }
-    }
+    }}
 }

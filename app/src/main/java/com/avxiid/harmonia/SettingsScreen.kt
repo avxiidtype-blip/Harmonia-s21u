@@ -177,7 +177,19 @@ fun SettingsScreen(
     invertWaveformSeek: Boolean = false,
     onInvertWaveformSeekChange: (Boolean) -> Unit = {},
     autoSwitchOutput: Boolean = true,
-    onAutoSwitchOutputChange: (Boolean) -> Unit = {}
+    onAutoSwitchOutputChange: (Boolean) -> Unit = {},
+    fontPreset: FontPreset = FontPreset.DEFAULT,
+    onFontPresetChange: (FontPreset) -> Unit = {},
+    textScale: Float = 1.0f,
+    onTextScaleChange: (Float) -> Unit = {},
+    uiScale: Float = 1.0f,
+    onUiScaleChange: (Float) -> Unit = {},
+    listDensity: ListDensity = ListDensity.STANDARD,
+    onListDensityChange: (ListDensity) -> Unit = {},
+    showAlbumInList: Boolean = false,
+    onShowAlbumInListChange: (Boolean) -> Unit = {},
+    onApplyLookProfile: (LookProfile) -> Unit = {},
+    onResetAppearance: () -> Unit = {}
 ) {
     val accent = resolvedAccent ?: accentSwatches[accentIndex]
     val isS21U = isRealGalaxyS21Ultra()
@@ -549,6 +561,43 @@ fun SettingsScreen(
                 }
 
                 SettingsSubpage.CUSTOMIZE -> {
+                    ExpressiveSectionCard(tr(lang, "Готовые образы (1 тап)", "Готові образи (1 тап)", "Look Profiles (1-Tap)")) {
+                        LookProfile.entries.forEach { lp ->
+                            OptionRowCard(lp.label, tr(lang, lp.descRu, lp.descUk, lp.descEn), false, accent) {
+                                onApplyLookProfile(lp)
+                                onSliderResetHaptic()
+                            }
+                        }
+                    }
+                    ExpressiveSectionCard(tr(lang, "Живое превью стиля", "Живе прев'ю стилю", "Live Style Preview")) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(cardCornerDp.dp))
+                                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.72f))
+                                .border(1.dp, accent.copy(0.28f), RoundedCornerShape(cardCornerDp.dp))
+                                .padding(horizontal = 14.dp, vertical = listDensity.vPadDp.dp)
+                        ) {
+                            Text("Leave me Alone", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                            Text(if (showAlbumInList) "Avxiid · Studio Tape" else "Avxiid", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                    ExpressiveSectionCard(tr(lang, "Масштаб и шрифт (10 стилей)", "Масштаб і шрифт (10 стилів)", "Scale & Typography (10 Fonts)")) {
+                        EngineSliderRow(tr(lang, "Масштаб текста", "Масштаб тексту", "Text scale"), tr(lang, "Двойной тап — 1.00×", "Подвійний тап — 1.00×", "Double-tap resets to 1.00×"), "%.2f×".format(textScale), textScale, 0.85f..1.15f, 1.0f, accent, onTextScaleChange, onSliderResetHaptic)
+                        EngineSliderRow(tr(lang, "Общий масштаб интерфейса", "Загальний масштаб інтерфейсу", "Global UI scale"), tr(lang, "Двойной тап — 1.00×", "Подвійний тап — 1.00×", "Double-tap resets to 1.00×"), "%.2f×".format(uiScale), uiScale, 0.88f..1.12f, 1.0f, accent, onUiScaleChange, onSliderResetHaptic)
+                        Spacer(Modifier.height(10.dp))
+                        Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FontPreset.entries.forEach { fp ->
+                                FilterPill(fp.label, fp == fontPreset) { onFontPresetChange(fp); onSliderResetHaptic() }
+                            }
+                        }
+                        Spacer(Modifier.height(10.dp))
+                        Text(tr(lang, "Плотность списка треков", "Щільність списку треків", "Track list density"), style = MaterialTheme.typography.titleSmall)
+                        Spacer(Modifier.height(6.dp))
+                        SegmentedChoiceRow(ListDensity.entries.map { it to tr(lang, it.ru, it.uk, it.en) }, listDensity, accent, onListDensityChange)
+                        Spacer(Modifier.height(8.dp))
+                        EngineSwitchRow(tr(lang, "Показывать альбом в списке", "Показувати альбом у списку", "Show album in list"), tr(lang, "Формат: Исполнитель · Альбом", "Формат: Виконавець · Альбом", "Artist · Album subtitle"), showAlbumInList, accent, onShowAlbumInListChange)
+                    }
                     ExpressiveSectionCard(tr(lang, "Геометрия и OLED-режим", "Геометрія та OLED-режим", "Geometry & OLED")) {
                         EngineSliderRow(tr(lang, "Скругление карточек", "Заокруглення карток", "Card corner radius"), tr(lang, "Двойной тап сбрасывает на 24 dp", "Подвійний тап скидає на 24 dp", "Double-tap resets to 24 dp"), "${cardCornerDp.roundToInt()} dp", cardCornerDp, 14f..32f, 24f, accent, onCardCornerChange, onSliderResetHaptic)
                         EngineSliderRow(tr(lang, "Скругление обложек", "Заокруглення обкладинок", "Cover corner radius"), tr(lang, "Двойной тап сбрасывает на 16 dp", "Подвійний тап скидає на 16 dp", "Double-tap resets to 16 dp"), "${artCornerDp.roundToInt()} dp", artCornerDp, 6f..26f, 16f, accent, onArtCornerChange, onSliderResetHaptic)
@@ -562,6 +611,15 @@ fun SettingsScreen(
                             accent,
                             onInvertWaveformSeekChange
                         )
+                        Spacer(Modifier.height(12.dp))
+                        Button(
+                            onClick = { onResetAppearance(); onSliderResetHaptic() },
+                            shape = CircleShape,
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                            modifier = Modifier.fillMaxWidth().height(46.dp)
+                        ) {
+                            Text(tr(lang, "Сбросить оформление", "Скинути оформлення", "Reset appearance"), color = MaterialTheme.colorScheme.onSurface)
+                        }
                     }
                 }
 

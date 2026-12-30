@@ -29,7 +29,11 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -263,6 +267,7 @@ private fun DeviceScanIntro(lang: AppLang, friendlyDevice: String, accent: Color
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun OnboardingScreen(
     lang: AppLang,
@@ -487,45 +492,115 @@ fun OnboardingScreen(
                             }
                         }
 
-                        2 -> Column(
-                            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Text(
-                                tr(lang, "Стиль плеера", "Стиль плеєра", "Player Style"),
-                                style = MaterialTheme.typography.displaySmall,
-                                color = MaterialTheme.colorScheme.onBackground
-                            )
-                            Text(
-                                tr(lang, "Выбери основной вид — позже можно сменить в «Опциях».", "Обери основний вигляд — пізніше можна змінити в «Опціях».", "Pick your main player layout — changeable anytime in Options."),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            PlayerStyle.entries.forEach { st ->
-                                val sel = st == playerStyle
-                                Surface(
-                                    onClick = { onHaptic(); onPlayerStyleChange(st) },
-                                    shape = RoundedCornerShape(24.dp),
-                                    color = if (sel) MaterialTheme.colorScheme.primaryContainer.copy(0.86f) else MaterialTheme.colorScheme.surface.copy(0.76f),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .border(if (sel) 1.5.dp else 1.dp, if (sel) accent.copy(0.55f) else MaterialTheme.colorScheme.onSurface.copy(0.06f), RoundedCornerShape(24.dp))
-                                ) {
-                                    Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                                        Box(
-                                            modifier = Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(0.7f)),
-                                            contentAlignment = Alignment.Center
+                        2 -> {
+                            val styles = PlayerStyle.entries
+                            val initialIdx = styles.indexOf(playerStyle).coerceAtLeast(0)
+                            val pagerState = rememberPagerState(initialPage = initialIdx, pageCount = { styles.size })
+                            LaunchedEffect(pagerState.currentPage) {
+                                val st = styles[pagerState.currentPage]
+                                if (st != playerStyle) onPlayerStyleChange(st)
+                            }
+                            Column(
+                                modifier = Modifier.fillMaxSize(),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Column(modifier = Modifier.fillMaxWidth()) {
+                                    Text(
+                                        tr(lang, "Стиль плеера", "Стиль плеєра", "Player Style"),
+                                        style = MaterialTheme.typography.displaySmall,
+                                        color = MaterialTheme.colorScheme.onBackground
+                                    )
+                                    Text(
+                                        tr(lang, "Листай вбок и выбирай макет главного экрана.", "Гортай вбік і обирай макет головного екрана.", "Swipe sideways to pick your player layout."),
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                }
+
+                                HorizontalPager(
+                                    state = pagerState,
+                                    contentPadding = PaddingValues(horizontal = 36.dp),
+                                    pageSpacing = 14.dp,
+                                    modifier = Modifier.weight(1f).fillMaxWidth()
+                                ) { page ->
+                                    val st = styles[page]
+                                    val sel = page == pagerState.currentPage
+                                    Surface(
+                                        onClick = { onHaptic(); onPlayerStyleChange(st) },
+                                        shape = RoundedCornerShape(30.dp),
+                                        color = MaterialTheme.colorScheme.surface.copy(alpha = if (sel) 0.90f else 0.56f),
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .border(
+                                                if (sel) 2.dp else 1.dp,
+                                                if (sel) accent else MaterialTheme.colorScheme.onSurface.copy(0.08f),
+                                                RoundedCornerShape(30.dp)
+                                            )
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.fillMaxSize().padding(16.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.SpaceBetween
                                         ) {
-                                            val innerShape = if (st == PlayerStyle.VINYL) CircleShape else RoundedCornerShape(9.dp)
-                                            val innerSize = when (st) { PlayerStyle.FULL_BLEED -> 42.dp; PlayerStyle.COMPACT -> 24.dp; PlayerStyle.VINYL -> 34.dp; PlayerStyle.CLASSIC -> 30.dp }
-                                            Box(modifier = Modifier.size(innerSize).clip(innerShape).background(accent.copy(0.82f)))
+                                            // Crisp lightweight vector phone wireframe showing exact layout geometry
+                                            Canvas(modifier = Modifier.weight(1f).fillMaxWidth().padding(vertical = 6.dp)) {
+                                                val w = size.width; val h = size.height
+                                                val artCol = accent.copy(alpha = 0.72f)
+                                                val softCol = accent.copy(alpha = 0.22f)
+                                                val barCol = accent.copy(alpha = 0.42f)
+                                                // Top spec pill
+                                                drawRoundRect(softCol, Offset(w * 0.14f, h * 0.03f), Size(w * 0.72f, h * 0.055f), CornerRadius(20f, 20f))
+
+                                                when (st) {
+                                                    PlayerStyle.CLASSIC -> {
+                                                        val sq = kotlin.math.min(w * 0.72f, h * 0.42f)
+                                                        drawRoundRect(artCol, Offset((w - sq) / 2f, h * 0.13f), Size(sq, sq), CornerRadius(28f, 28f))
+                                                    }
+                                                    PlayerStyle.FULL_BLEED -> {
+                                                        drawRoundRect(softCol, Offset(0f, 0f), Size(w, h), CornerRadius(28f, 28f))
+                                                        drawRoundRect(artCol, Offset(w * 0.08f, h * 0.12f), Size(w * 0.84f, h * 0.46f), CornerRadius(26f, 26f))
+                                                    }
+                                                    PlayerStyle.VINYL -> {
+                                                        val r = kotlin.math.min(w * 0.34f, h * 0.21f)
+                                                        val cy = h * 0.34f
+                                                        drawCircle(artCol, radius = r, center = Offset(w / 2f, cy))
+                                                        drawCircle(Color.Black.copy(0.28f), radius = r * 0.72f, center = Offset(w / 2f, cy), style = Stroke(width = 3f))
+                                                        drawCircle(Color.Black.copy(0.55f), radius = r * 0.18f, center = Offset(w / 2f, cy))
+                                                    }
+                                                    PlayerStyle.COMPACT -> {
+                                                        drawRoundRect(softCol, Offset(0f, 0f), Size(w, h * 0.56f), CornerRadius(28f, 28f))
+                                                        val sq = kotlin.math.min(w * 0.42f, h * 0.24f)
+                                                        drawRoundRect(artCol, Offset((w - sq) / 2f, h * 0.31f), Size(sq, sq), CornerRadius(22f, 22f))
+                                                    }
+                                                }
+                                                // Title + heart
+                                                drawRoundRect(barCol, Offset(w * 0.10f, h * 0.63f), Size(w * 0.48f, h * 0.045f), CornerRadius(12f, 12f))
+                                                drawRoundRect(softCol, Offset(w * 0.10f, h * 0.69f), Size(w * 0.30f, h * 0.03f), CornerRadius(10f, 10f))
+                                                drawCircle(softCol, radius = w * 0.075f, center = Offset(w * 0.82f, h * 0.665f))
+                                                // Waveform
+                                                for (i in 0..16) {
+                                                    val bx = w * (0.10f + i * 0.048f)
+                                                    val bh = h * (0.03f + 0.05f * kotlin.math.abs(sin(i * 0.9f)))
+                                                    drawRoundRect(if (i < 9) artCol else softCol, Offset(bx, h * 0.78f - bh / 2f), Size(w * 0.025f, bh), CornerRadius(6f, 6f))
+                                                }
+                                                // Transport buttons
+                                                drawCircle(softCol, radius = w * 0.07f, center = Offset(w * 0.30f, h * 0.90f))
+                                                drawCircle(artCol, radius = w * 0.10f, center = Offset(w * 0.50f, h * 0.90f))
+                                                drawCircle(softCol, radius = w * 0.07f, center = Offset(w * 0.70f, h * 0.90f))
+                                            }
+                                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                                Text(st.label, style = MaterialTheme.typography.titleLarge, color = MaterialTheme.colorScheme.onSurface)
+                                                Text(tr(lang, st.descRu, st.descUk, st.descEn), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+                                            }
                                         }
-                                        Spacer(Modifier.width(14.dp))
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Text(st.label, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
-                                            Text(tr(lang, st.descRu, st.descUk, st.descEn), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                        }
-                                        if (sel) Icon(Icons.Rounded.Check, null, tint = accent, modifier = Modifier.size(20.dp))
+                                    }
+                                }
+
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    styles.forEachIndexed { idx, _ ->
+                                        val active = idx == pagerState.currentPage
+                                        Box(modifier = Modifier.height(7.dp).width(if (active) 22.dp else 7.dp).clip(CircleShape).background(if (active) accent else MaterialTheme.colorScheme.onSurfaceVariant.copy(0.28f)))
                                     }
                                 }
                             }

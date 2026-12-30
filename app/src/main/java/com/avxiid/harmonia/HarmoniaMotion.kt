@@ -113,10 +113,11 @@ fun Modifier.matteGrainOverlay(intensity: Float, tintColor: Color): Modifier {
 data class HarmoniaMotionProfile(
     val preset: AnimPreset,
     val blurMode: BlurMode,
-    val blurDp: Float
+    val blurDp: Float,
+    val isExtreme: Boolean = false
 ) {
     val effectiveBlurDp: Float = (blurDp * blurMode.mult).coerceIn(0f, 44f)
-    val navBlurPeakDp: Float = if (effectiveBlurDp <= 0.1f) 0f else (effectiveBlurDp * 0.42f).coerceIn(0f, 12f)
+    val navBlurPeakDp: Float = if (effectiveBlurDp <= 0.1f) 0f else (effectiveBlurDp * if (isExtreme) 0.72f else 0.42f).coerceIn(0f, if (isExtreme) 20f else 12f)
     val glassAlpha: Float = when (blurMode) {
         BlurMode.CRISP -> 0.78f
         BlurMode.SOFT -> 0.56f
@@ -130,10 +131,10 @@ data class HarmoniaMotionProfile(
     val durationMs: Int = preset.durationMs
     private val usesTween: Boolean = preset == AnimPreset.SMOOTH || preset == AnimPreset.GLIDE || preset == AnimPreset.REDUCED
 
-    val tabScaleInSpec: FiniteAnimationSpec<Float> = if (usesTween) {
-        tween(durationMillis = preset.durationMs, easing = FastOutSlowInEasing)
-    } else {
-        spring(dampingRatio = preset.dampingRatio.coerceIn(0.55f, 1f), stiffness = preset.stiffness)
+    val tabScaleInSpec: FiniteAnimationSpec<Float> = when {
+        isExtreme -> spring(dampingRatio = 0.42f, stiffness = 270f)
+        usesTween -> tween(durationMillis = preset.durationMs, easing = FastOutSlowInEasing)
+        else -> spring(dampingRatio = preset.dampingRatio.coerceIn(0.55f, 1f), stiffness = preset.stiffness)
     }
     val tabScaleOutSpec: FiniteAnimationSpec<Float> = tween(
         durationMillis = (preset.durationMs * 0.62f).toInt().coerceIn(80, 320),
@@ -155,10 +156,10 @@ data class HarmoniaMotionProfile(
         durationMillis = (preset.durationMs * 0.68f).toInt().coerceIn(80, 320),
         easing = FastOutSlowInEasing
     )
-    val sortOpenSpec: FiniteAnimationSpec<Float> = if (usesTween) {
-        tween(durationMillis = preset.durationMs, easing = FastOutSlowInEasing)
-    } else {
-        spring(dampingRatio = preset.dampingRatio.coerceIn(0.68f, 1f), stiffness = preset.stiffness)
+    val sortOpenSpec: FiniteAnimationSpec<Float> = when {
+        isExtreme -> spring(dampingRatio = 0.44f, stiffness = 310f)
+        usesTween -> tween(durationMillis = preset.durationMs, easing = FastOutSlowInEasing)
+        else -> spring(dampingRatio = preset.dampingRatio.coerceIn(0.68f, 1f), stiffness = preset.stiffness)
     }
     val sortCloseSpec: FiniteAnimationSpec<Float> = tween(
         durationMillis = (preset.durationMs * 0.65f).toInt().coerceIn(80, 300),
@@ -171,8 +172,8 @@ data class HarmoniaMotionProfile(
 }
 
 @Composable
-fun rememberMotionProfile(preset: AnimPreset, blurMode: BlurMode, blurIntensity: Float): HarmoniaMotionProfile =
-    remember(preset, blurMode, blurIntensity) { HarmoniaMotionProfile(preset, blurMode, blurIntensity) }
+fun rememberMotionProfile(preset: AnimPreset, blurMode: BlurMode, blurIntensity: Float, isExtreme: Boolean = false): HarmoniaMotionProfile =
+    remember(preset, blurMode, blurIntensity, isExtreme) { HarmoniaMotionProfile(preset, blurMode, blurIntensity, isExtreme) }
 
 @Composable
 fun HarmoniaWaveformSlider(

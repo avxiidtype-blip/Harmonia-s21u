@@ -283,3 +283,30 @@ fun applyProDspProfile(current: HarmoniaEngineState, profile: ProDspProfile): Ha
     ProDspProfile.CLUB -> current.copy(enabled = true, preampDb = -2.2f, subBassDb = 4.8f, warmth = 0.22f, stereoWidth = 0.78f, crossfeed = 0.20f, reverbMix = 0.28f, reverbPreset = HarmoniaReverbPreset.HALL, loudnessEnabled = true, reverbHpfHz = 180f)
     ProDspProfile.WARM_TAPE -> current.copy(enabled = true, preampDb = -2.0f, subBassDb = 3.2f, warmth = 0.72f, stereoWidth = 0.26f, crossfeed = 0.18f, reverbMix = 0.12f, reverbPreset = HarmoniaReverbPreset.STUDIO, loudnessEnabled = true, reverbHpfHz = 120f)
 }
+
+
+enum class FontPreset(val id: String, val label: String) {
+    DEFAULT("default", "Default"),
+    SERIF("serif", "Editorial Serif"),
+    MONO("mono", "Studio Mono"),
+    AIRY("airy", "Airy Light"),
+    HEAVY("heavy", "Brutal Heavy"),
+    WIDE("wide", "Wide Tracking"),
+    COMPACT_BOLD("compact", "Compact Bold"),
+    ITALIC("italic", "Classic Italic"),
+    THIN("thin", "Minimal Thin"),
+    CONTRAST("contrast", "High Contrast")
+}
+
+enum class ListDensity(val id: String, val ru: String, val uk: String, val en: String, val vPadDp: Int, val coverDp: Int) {
+    COMPACT("compact", "Компактно", "Компактно", "Compact", 6, 42),
+    STANDARD("standard", "Стандарт", "Стандарт", "Standard", 10, 52),
+    SPACIOUS("spacious", "Свободно", "Вільно", "Spacious", 14, 60)
+}
+
+enum class LookProfile(val id: String, val label: String, val descRu: String, val descUk: String, val descEn: String) {
+    MATTE_OBSIDIAN("obsidian", "Matte Obsidian", "Ч/б OLED + крупное зерно и блюр", "Ч/б OLED + крупне зерно і блюр", "B/W OLED + coarse grain & blur"),
+    PEARL_STUDIO("pearl", "Pearl Studio", "Светлое матовое стекло", "Світле матове скло", "Clean light frosted glass"),
+    CINEMA_GLASS("cinema", "Cinema Glass", "Full-Bleed + глубокий блюр", "Full-Bleed + глибокий блюр", "Full-Bleed + deep frosted blur"),
+    MINIMAL_RAW("raw", "Minimal Raw", "Ноль блюра и максимум скорости", "Нуль блюру і максимум швидкості", "Zero blur, pure crisp speed")
+}

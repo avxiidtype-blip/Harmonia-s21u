@@ -310,12 +310,21 @@ fun HarmoniaExtremeWarningDialog(
  */
 fun restartHarmoniaApp(context: Context) {
     try {
-        val intent = Intent(context, MainActivity::class.java).apply {
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        val pkgIntent = context.packageManager.getLaunchIntentForPackage(context.packageName)
+        val component = pkgIntent?.component
+        if (component != null) {
+            val restartIntent = Intent.makeRestartActivityTask(component)
+            context.startActivity(restartIntent)
+        } else {
+            val fallback = Intent(context, MainActivity::class.java).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+            }
+            context.startActivity(fallback)
         }
-        context.startActivity(intent)
         if (context is Activity) {
-            context.finish()
+            context.finishAffinity()
         }
-    } catch (_: Throwable) {}
+    } catch (_: Throwable) {
+        if (context is Activity) context.recreate()
+    }
 }

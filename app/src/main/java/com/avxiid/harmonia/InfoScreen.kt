@@ -282,7 +282,31 @@ private data class ChangelogEntry(
 
 private val FullChangelog = listOf(
     ChangelogEntry(
-        "v10.0 • Motion Extreme & PRO DSP",
+        "v10.1 • True Motion Extreme & Typography",
+        listOf(
+            "Настоящий раздельный движок Harmonia Motion Extreme + рабочий перезапуск",
+            "Большая горизонтальная карусель стилей плеера в онбординге",
+            "Ползунки масштаба текста (0.85–1.15×), общего масштаба (0.88–1.12×) и 10 шрифтов",
+            "Пресеты «Образы» (1-тап), плотность списка, показ альбома и случайный микс",
+            "Тап по правому таймеру в плеере переключает общее/оставшееся время"
+        ),
+        listOf(
+            "Справжній окремий рушій Harmonia Motion Extreme + робочий перезапуск",
+            "Велика горизонтальна карусель стилів плеєра в онбордингу",
+            "Повзунки масштабу тексту (0.85–1.15×), загального масштабу і 10 шрифтів",
+            "Пресети «Образи» (1-тап), щільність списку, показ альбому і випадковий мікс",
+            "Тап по правому таймеру в плеєрі перемикає загальний/залишковий час"
+        ),
+        listOf(
+            "Real separate Harmonia Motion Extreme physics + fixed app restart",
+            "Large horizontal player-style carousel in onboarding",
+            "Text scale (0.85–1.15×), global UI scale (0.88–1.12×) & 10 font presets",
+            "1-tap Look Profiles, list density, album subtitles & random mix button",
+            "Tap right timer in player to toggle total / remaining time"
+        )
+    ),
+    ChangelogEntry(
+        "v10.1 • Motion Extreme & PRO DSP",
         listOf(
             "Два режима анимаций: Стабильный и Motion Extreme (Ранний доступ + предупреждение 3 с)",
             "Физическое сжатие-растяжение (Squash & Stretch) и отдельное живое превью Extreme",
@@ -306,7 +330,7 @@ private val FullChangelog = listOf(
         )
     ),
     ChangelogEntry(
-        "v10.0 • Polish & Roadmap",
+        "v10.1 • Polish & Roadmap",
         listOf(
             "Исправлен сдвиг фона в меню сортировки (чистый GPU-слой с крупным зерном)",
             "Точная привязка центра AGSL-волны лайка к кнопке сердца на любых стилях",
@@ -516,9 +540,9 @@ fun InfoScreen(
                                 Text(
                                     tr(
                                         lang,
-                                        "Разработано одним человеком • Полностью бесплатный • v10.0",
-                                        "Розроблено однією людиною • Повністю безкоштовний • v10.0",
-                                        "Built solo by one developer • Completely free • v10.0"
+                                        "Разработано одним человеком • Полностью бесплатный • v10.1",
+                                        "Розроблено однією людиною • Повністю безкоштовний • v10.1",
+                                        "Built solo by one developer • Completely free • v10.1"
                                     ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,

@@ -556,10 +556,17 @@ private fun HarmoniaPrecisionSeekbar(positionProvider: () -> Long, durationMs: L
                 }
             }
         }
+        var showRemaining by remember { mutableStateOf(false) }
         val labelMs = if (isDragging) (dragProgress * safeDur).toLong() else positionProvider().coerceIn(0L, safeDur)
+        val rightTime = if (showRemaining) "-${formatTimeMs((safeDur - labelMs).coerceAtLeast(0L))}" else formatTimeMs(safeDur)
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Text(formatTimeMs(labelMs), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(formatTimeMs(safeDur), style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                rightTime,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) { showRemaining = !showRemaining }
+            )
         }
     }
 }
