@@ -11,8 +11,8 @@ android {
         applicationId = "com.avxiid.harmonia"
         minSdk = 28
         targetSdk = 35
-        versionCode = 23
-        versionName = "11.0"
+        versionCode = 24
+        versionName = "11.1"
     }
 
     signingConfigs {
