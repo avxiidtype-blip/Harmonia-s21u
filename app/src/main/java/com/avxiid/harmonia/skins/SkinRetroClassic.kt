@@ -172,7 +172,7 @@ fun SkinRetroClassicPlayer(state: PlayerSkinState) {
                 Icon(Icons.Rounded.KeyboardArrowDown, null, tint = fg, modifier = Modifier.size(30.dp))
             }
             Text(
-                text = state.track.mimeType.substringAfter("/").uppercase().ifBlank { "AUDIO" },
+                text = state.track.extension.uppercase().ifBlank { "AUDIO" },
                 color = fg,
                 fontSize = 14.sp,
                 fontWeight = FontWeight.Medium
