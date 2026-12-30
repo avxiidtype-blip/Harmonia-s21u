@@ -107,7 +107,8 @@ enum class SettingsSubpage {
     WIDGET,
     LIBRARY,
     CUSTOMIZE,
-    LAB
+    LAB,
+    PRO_DSP
 }
 
 enum class HarmoniaEnginePreset(val id: String, val labelRu: String, val labelUk: String, val labelEn: String) {
@@ -132,7 +133,9 @@ data class HarmoniaEngineState(
     val swapChannels: Boolean = false,
     val speed: Float = 1.0f,
     val pitch: Float = 1.0f,
-    val sleepTimerMin: Int = 0
+    val sleepTimerMin: Int = 0,
+    val reverbHpfHz: Float = 180f,
+    val fadeInMs: Float = 120f
 )
 
 fun applyEnginePreset(current: HarmoniaEngineState, preset: HarmoniaEnginePreset): HarmoniaEngineState = when (preset) {
@@ -252,4 +255,31 @@ enum class HapticStyle(val id: String, val ru: String, val uk: String, val en: S
     VELVET("velvet", "Бархат", "Оксамит", "Velvet"),
     DUBSTEP("dubstep", "Dubstep Swell", "Dubstep Swell", "Dubstep Swell"),
     CRISP("crisp", "Чёткий", "Чіткий", "Crisp")
+}
+
+
+enum class ProDspProfile(
+    val id: String,
+    val label: String,
+    val descRu: String,
+    val descUk: String,
+    val descEn: String
+) {
+    REFERENCE("ref", "Reference Flat", "Чистая ровная подача без украшений", "Чиста рівна подача без прикрас", "Neutral reference tuning"),
+    CINEMA("cinema", "S21U Cinema", "Плотный бас 135 Гц и объём сцены", "Щільний бас 135 Гц і об'єм сцени", "Punchy low-end & wide stage"),
+    PHONK("phonk", "Phonk / Basshead", "Глубокий саб-бас и защита от хрипов", "Глибокий саб-бас і захист від хрипів", "Deep sub-bass + tight limiter"),
+    VOCAL("vocal", "Vocal & Acoustic", "Прозрачный голос и воздух сверху", "Прозорий голос і повітря зверху", "Clear vocals & airy highs"),
+    NIGHT("night", "Late Night", "Комфорт на тихой громкости", "Комфорт на тихій гучності", "Loudness for quiet listening"),
+    CLUB("club", "Club / Live", "Широкое стерео и зал HALL", "Широке стерео і зал HALL", "Wide stereo + clean HALL reverb"),
+    WARM_TAPE("tape", "Warm Tape", "Тёплое ламповое насыщение", "Тепле лампове насичення", "Analog tube warmth & soft highs")
+}
+
+fun applyProDspProfile(current: HarmoniaEngineState, profile: ProDspProfile): HarmoniaEngineState = when (profile) {
+    ProDspProfile.REFERENCE -> current.copy(enabled = true, preampDb = 0f, subBassDb = 0f, warmth = 0f, stereoWidth = 0f, crossfeed = 0f, reverbMix = 0f, loudnessEnabled = false, reverbHpfHz = 0f)
+    ProDspProfile.CINEMA -> current.copy(enabled = true, preampDb = -1.8f, subBassDb = 4.5f, warmth = 0.24f, stereoWidth = 0.56f, crossfeed = 0.22f, reverbMix = 0.18f, reverbPreset = HarmoniaReverbPreset.STUDIO, loudnessEnabled = true, reverbHpfHz = 180f)
+    ProDspProfile.PHONK -> current.copy(enabled = true, preampDb = -3.2f, subBassDb = 7.2f, warmth = 0.52f, stereoWidth = 0.28f, crossfeed = 0.10f, reverbMix = 0.08f, reverbPreset = HarmoniaReverbPreset.ROOM, loudnessEnabled = true, reverbHpfHz = 280f)
+    ProDspProfile.VOCAL -> current.copy(enabled = true, preampDb = -0.8f, subBassDb = 1.0f, warmth = 0.14f, stereoWidth = 0.34f, crossfeed = 0.26f, reverbMix = 0.16f, reverbPreset = HarmoniaReverbPreset.ROOM, loudnessEnabled = false, reverbHpfHz = 280f)
+    ProDspProfile.NIGHT -> current.copy(enabled = true, preampDb = -3.0f, subBassDb = 3.0f, warmth = 0.36f, stereoWidth = 0.18f, crossfeed = 0.38f, reverbMix = 0.10f, reverbPreset = HarmoniaReverbPreset.ROOM, loudnessEnabled = true, reverbHpfHz = 180f)
+    ProDspProfile.CLUB -> current.copy(enabled = true, preampDb = -2.2f, subBassDb = 4.8f, warmth = 0.22f, stereoWidth = 0.78f, crossfeed = 0.20f, reverbMix = 0.28f, reverbPreset = HarmoniaReverbPreset.HALL, loudnessEnabled = true, reverbHpfHz = 180f)
+    ProDspProfile.WARM_TAPE -> current.copy(enabled = true, preampDb = -2.0f, subBassDb = 3.2f, warmth = 0.72f, stereoWidth = 0.26f, crossfeed = 0.18f, reverbMix = 0.12f, reverbPreset = HarmoniaReverbPreset.STUDIO, loudnessEnabled = true, reverbHpfHz = 120f)
 }

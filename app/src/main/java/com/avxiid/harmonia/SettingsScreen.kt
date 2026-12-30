@@ -45,6 +45,7 @@ import androidx.compose.material.icons.rounded.LibraryMusic
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Science
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.PlayArrow
@@ -167,7 +168,16 @@ fun SettingsScreen(
     onArtCornerChange: (Float) -> Unit = {},
     oledDimCovers: Boolean = false,
     onOledDimCoversChange: (Boolean) -> Unit = {},
-    onClearCaches: () -> Unit = {}
+    onClearCaches: () -> Unit = {},
+    useMaterialYou: Boolean = false,
+    onMaterialYouChange: (Boolean) -> Unit = {},
+    motionExtreme: Boolean = false,
+    onRequestExtremeMode: () -> Unit = {},
+    onDisableExtremeMode: () -> Unit = {},
+    invertWaveformSeek: Boolean = false,
+    onInvertWaveformSeekChange: (Boolean) -> Unit = {},
+    autoSwitchOutput: Boolean = true,
+    onAutoSwitchOutputChange: (Boolean) -> Unit = {}
 ) {
     val accent = resolvedAccent ?: accentSwatches[accentIndex]
     val isS21U = isRealGalaxyS21Ultra()
@@ -194,6 +204,7 @@ fun SettingsScreen(
                 SettingsSubpage.NONE -> {
                     Text(tr(lang, "Опции", "Опції", "Options"), style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onBackground)
                     SettingsHubCard(Icons.Rounded.Equalizer, tr(lang, "Звук и Harmonia Engine", "Звук і Harmonia Engine", "Sound & Harmonia Engine"), if (engine.enabled) tr(lang, "Активен • ${engine.preset.labelRu} • BETA", "Активний • ${engine.preset.labelUk} • BETA", "Active • ${engine.preset.labelEn} • BETA") else tr(lang, "Эквалайзер, Reverb, Stereo, Sub-Bass и спектр", "Еквалайзер, Reverb, Stereo, Sub-Bass і спектр", "EQ, Reverb, Stereo, Sub-Bass & FFT"), if (engine.enabled) "ON" else "BETA") { onNavigate(SettingsSubpage.AUDIO_EQ) }
+                    SettingsHubCard(Icons.Rounded.GraphicEq, tr(lang, "Продвинутый звук (PRO DSP)", "Просунутий звук (PRO DSP)", "Advanced Audio (PRO DSP)"), tr(lang, "7 студийных профилей, HPF реверба и Fade-in", "7 студійних профілів, HPF ревербу і Fade-in", "7 studio profiles, reverb HPF & Fade-in"), "PRO") { onNavigate(SettingsSubpage.PRO_DSP) }
                     SettingsHubCard(Icons.Rounded.Speaker, tr(lang, "Устройство и вывод", "Пристрій і вивід", "Device & Output"), if (isS21U) tr(lang, "Galaxy S21 Ultra • виброотклик и движки BETA", "Galaxy S21 Ultra • вібровідгук і рушії BETA", "Galaxy S21 Ultra • haptics & BETA engines") else tr(lang, "Профиль S21U заблокирован • вибро и вывод", "Профіль S21U заблоковано • вібро і вивід", "S21U locked • haptics & output"), if (warmBassEnabled && isS21U) "WARM" else null) { onNavigate(SettingsSubpage.DEVICE_OUTPUT) }
                     SettingsHubCard(Icons.Rounded.Palette, tr(lang, "Внешний вид и стекло", "Зовнішній вигляд і скло", "Appearance & Glass"), tr(lang, "Темы, акценты, блюр, зерно и стили плеера", "Теми, акценти, блюр, зерно і стилі плеєра", "Themes, blur, grain & player styles")) { onNavigate(SettingsSubpage.APPEARANCE) }
                     SettingsHubCard(Icons.Rounded.AutoAwesome, tr(lang, "Анимации и Harmonia Motion", "Анімації та Harmonia Motion", "Animations & Harmonia Motion"), tr(lang, "Единый движок физики, блюр и 6 пресетов", "Єдиний рушій фізики, блюр і 6 пресетів", "Motion engine, blur modes & 6 presets")) { onNavigate(SettingsSubpage.ANIMATIONS) }
@@ -366,6 +377,15 @@ fun SettingsScreen(
                         Spacer(Modifier.height(6.dp))
                         Text(tr(lang, "Лайк и регулировка вейвформ всегда используют мягкий Dubstep Swell; пауза — глухой стук.", "Лайк і вейвформа завжди використовують м'який Dubstep Swell; пауза — глухий стук.", "Favorite & waveform always use soft Dubstep Swell; Play/Pause uses Soft Thud."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
+                    ExpressiveSectionCard(tr(lang, "Автопереключение вывода", "Автоперемикання виводу", "Auto Output Switching")) {
+                        EngineSwitchRow(
+                            tr(lang, "Динамики ↔ Наушники", "Динаміки ↔ Навушники", "Speakers ↔ Headphones"),
+                            tr(lang, "Автоматически переключает профиль EQ и движка при подключении Bluetooth", "Автоматично перемикає профіль EQ і рушія при підключенні Bluetooth", "Auto-switches EQ & engine profile when Bluetooth connects"),
+                            autoSwitchOutput,
+                            accent,
+                            onAutoSwitchOutputChange
+                        )
+                    }
                     ExpressiveSectionCard(tr(lang, "Аудиовыход и движки", "Аудіовивід і рушії", "Audio Output & Engines")) {
                         OutputProfile.entries.forEach { p ->
                             val sel = p == outputProfile
@@ -384,6 +404,14 @@ fun SettingsScreen(
                 SettingsSubpage.APPEARANCE -> {
                     ExpressiveSectionCard(tr(lang, "Тема и 12 акцентов (включая ч/б)", "Тема та 12 акцентів (включно з ч/б)", "Theme & 12 Accents (incl. B/W)")) {
                         Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { AppThemeMode.entries.forEach { m -> FilterPill(tr(lang, m.labelRu, m.labelUk, m.labelEn), m == themeMode) { onThemeChange(m) } } }
+                        Spacer(Modifier.height(10.dp))
+                        EngineSwitchRow(
+                            tr(lang, "Адаптивный Material You ★ Рекомендуем", "Адаптивний Material You ★ Рекомендуємо", "Adaptive Material You ★ Recommended"),
+                            tr(lang, "Берёт палитру прямо из обоев Android 12+", "Бере палітру прямо зі шпалер Android 12+", "Syncs colors directly from your wallpaper"),
+                            useMaterialYou,
+                            accent,
+                            onMaterialYouChange
+                        )
                         Spacer(Modifier.height(14.dp))
                         accentSwatches.chunked(6).forEachIndexed { rowIdx, rowColors ->
                             Row(modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -448,10 +476,41 @@ fun SettingsScreen(
                 }
 
                 SettingsSubpage.ANIMATIONS -> {
-                    ExpressiveSectionCard(tr(lang, "Движок Harmonia Motion", "Рушій Harmonia Motion", "Harmonia Motion Engine")) {
-                        HarmoniaMotionShowcaseBanner(accent = accent, preset = animPreset)
+                    ExpressiveSectionCard(tr(lang, "Движок Harmonia Motion (2 режима)", "Рушій Harmonia Motion (2 режими)", "Harmonia Motion (2 Modes)")) {
+                        SegmentedChoiceRow(
+                            listOf(
+                                false to tr(lang, "Стабильный ★", "Стабільний ★", "Stable ★"),
+                                true to tr(lang, "Экстрим (BETA)", "Екстрим (BETA)", "Extreme (BETA)")
+                            ),
+                            motionExtreme,
+                            if (motionExtreme) Color(0xFFEF4444) else accent
+                        ) { wantExtreme ->
+                            if (wantExtreme && !motionExtreme) onRequestExtremeMode()
+                            else if (!wantExtreme && motionExtreme) onDisableExtremeMode()
+                        }
+                        Spacer(Modifier.height(12.dp))
+                        if (motionExtreme) {
+                            HarmoniaMotionExtremeShowcase(accent = accent)
+                        } else {
+                            HarmoniaMotionShowcaseBanner(accent = accent, preset = animPreset)
+                        }
                         Spacer(Modifier.height(10.dp))
-                        Text(tr(lang, "Превью сверху работает на реальной физике выбранного пресета. В покое экран S21 Ultra сам снижает частоту LTPO до 10–24 Гц.", "Прев’ю зверху працює на реальній фізиці обраного пресету. У спокої екран LTPO сам знижує частоту до 10–24 Гц.", "Preview runs live preset physics. Idle screens let LTPO drop to 10–24 Hz."), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(16.dp))
+                                .background(Color(0xFFEF4444).copy(alpha = 0.12f))
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Icon(Icons.Rounded.Warning, null, tint = Color(0xFFEF4444), modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                tr(lang, "Ранний доступ / Экспериментальные: глобальный физический морф (требуется перезапуск).", "Ранній доступ / Експериментальні: глобальний фізичний морф (потрібен перезапуск).", "Early Access / Experimental: global physical morph (restart required)."),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                        }
                     }
                     ExpressiveSectionCard(tr(lang, "Физика и пресеты (6 вариантов)", "Фізика і пресети (6 варіантів)", "Motion Presets (6 options)")) { AnimPreset.entries.forEach { p -> OptionRowCard(p.label, tr(lang, p.descRu, p.descUk, p.descEn), p == animPreset, accent) { onAnimPresetChange(p); onSliderResetHaptic() } } }
 
@@ -495,6 +554,14 @@ fun SettingsScreen(
                         EngineSliderRow(tr(lang, "Скругление обложек", "Заокруглення обкладинок", "Cover corner radius"), tr(lang, "Двойной тап сбрасывает на 16 dp", "Подвійний тап скидає на 16 dp", "Double-tap resets to 16 dp"), "${artCornerDp.roundToInt()} dp", artCornerDp, 6f..26f, 16f, accent, onArtCornerChange, onSliderResetHaptic)
                         Spacer(Modifier.height(8.dp))
                         EngineSwitchRow(tr(lang, "Ночной диммер обложек", "Нічний диммер обкладинок", "OLED cover dimmer"), tr(lang, "Слегка приглушает яркие обложки ночью", "Злегка приглушає яскраві обкладинки вночі", "Softly dims bright album art at night"), oledDimCovers, accent, onOledDimCoversChange)
+                        Spacer(Modifier.height(4.dp))
+                        EngineSwitchRow(
+                            tr(lang, "Инверсия перемотки вейвформ", "Інверсія перемотування вейвформи", "Invert waveform scrub"),
+                            tr(lang, "Меняет направление протяжки на дорожке (запрос бета-тестера)", "Змінює напрямок прокрутки на доріжці (запит бета-тестера)", "Flips left/right drag direction on waveform seekbar"),
+                            invertWaveformSeek,
+                            accent,
+                            onInvertWaveformSeekChange
+                        )
                     }
                 }
 
@@ -511,6 +578,44 @@ fun SettingsScreen(
                         }
                     }
                 }
+
+                SettingsSubpage.PRO_DSP -> {
+                    ExpressiveSectionCard(tr(lang, "PRO-профили звука (7 режимов)", "PRO-профілі звуку (7 режимів)", "PRO Sound Profiles (7 Modes)")) {
+                        ProDspProfile.entries.forEach { prof ->
+                            OptionRowCard(prof.label, tr(lang, prof.descRu, prof.descUk, prof.descEn), false, accent) {
+                                onEngineChange(applyProDspProfile(engine, prof))
+                                onSliderResetHaptic()
+                            }
+                        }
+                    }
+                    ExpressiveSectionCard(tr(lang, "Точная настройка реверба и старта", "Точне налаштування ревербу і старту", "Reverb HPF & Fade-In")) {
+                        Text(tr(lang, "Срез баса (HPF) перед реверберацией", "Зріз басу (HPF) перед реверберацією", "Reverb High-Pass Filter (HPF)"), style = MaterialTheme.typography.titleSmall)
+                        Spacer(Modifier.height(6.dp))
+                        SegmentedChoiceRow(
+                            listOf(0f to tr(lang, "Выкл", "Вимк", "Off"), 120f to "120", 180f to "180★", 280f to "280", 400f to "400"),
+                            engine.reverbHpfHz,
+                            accent
+                        ) { onEngineChange(engine.copy(reverbHpfHz = it)) }
+                        Spacer(Modifier.height(14.dp))
+                        Text(tr(lang, "Плавный старт (Fade-in на Play)", "Плавний старт (Fade-in на Play)", "Play Fade-In Duration"), style = MaterialTheme.typography.titleSmall)
+                        Spacer(Modifier.height(6.dp))
+                        SegmentedChoiceRow(
+                            listOf(0f to "0мс", 120f to "120★", 280f to "280", 500f to "500"),
+                            engine.fadeInMs,
+                            accent
+                        ) { onEngineChange(engine.copy(fadeInMs = it)) }
+                        Spacer(Modifier.height(12.dp))
+                        Button(
+                            onClick = { onEngineChange(HarmoniaEngineState(enabled = engine.enabled)); onSliderResetHaptic() },
+                            shape = CircleShape,
+                            colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                            modifier = Modifier.fillMaxWidth().height(46.dp)
+                        ) {
+                            Text(tr(lang, "Сбросить PRO-настройки", "Скинути PRO-налаштування", "Reset PRO settings"), color = MaterialTheme.colorScheme.onSurface)
+                        }
+                    }
+                }
+
             }
         }
     }

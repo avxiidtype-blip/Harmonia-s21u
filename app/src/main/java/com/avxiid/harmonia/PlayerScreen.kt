@@ -182,7 +182,9 @@ fun FullPlayerScreen(
     onPlayHaptic: () -> Unit = onSoftHaptic,
     audioSpecs: String? = null,
     keepScreenOn: Boolean = false,
-    oledDimCovers: Boolean = false
+    oledDimCovers: Boolean = false,
+    invertWaveformSeek: Boolean = false,
+    motionExtreme: Boolean = false
 ) {
     val scope = rememberCoroutineScope()
     val hostView = LocalView.current
@@ -267,7 +269,7 @@ fun FullPlayerScreen(
                 .fillMaxSize()
                 .matteGrainOverlay(grainIntensity.coerceAtLeast(0.62f), MaterialTheme.colorScheme.surfaceVariant)
         ) {
-            if (playerStyle == PlayerStyle.FULL_BLEED && bitmap != null) {
+            if ((playerStyle == PlayerStyle.FULL_BLEED || playerStyle == PlayerStyle.COMPACT) && bitmap != null) {
                 Image(
                     bitmap = bitmap.asImageBitmap(),
                     contentDescription = null,
@@ -277,19 +279,19 @@ fun FullPlayerScreen(
                         .graphicsLayer {
                             scaleX = 1.18f
                             scaleY = 1.18f
-                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            if (playerStyle == PlayerStyle.FULL_BLEED && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
                                 renderEffect = RenderEffect.createBlurEffect(62f, 62f, Shader.TileMode.CLAMP).asComposeRenderEffect()
                             }
                         }
                 )
-                Box(modifier = Modifier.fillMaxSize().background(baseBg.copy(alpha = 0.56f)))
+                Box(modifier = Modifier.fillMaxSize().background(if (playerStyle == PlayerStyle.COMPACT) Brush.verticalGradient(listOf(Color.Transparent, baseBg.copy(alpha = 0.55f), baseBg.copy(alpha = 0.96f), baseBg)) else Brush.verticalGradient(listOf(baseBg.copy(alpha = 0.56f), baseBg.copy(alpha = 0.56f)))))
             }
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val w = size.width; val h = size.height
-                if (!(playerStyle == PlayerStyle.FULL_BLEED && bitmap != null)) {
+                if (!((playerStyle == PlayerStyle.FULL_BLEED || playerStyle == PlayerStyle.COMPACT) && bitmap != null)) {
                     drawRect(baseBg)
                 }
-                val orbAlpha = if (playerStyle == PlayerStyle.FULL_BLEED && bitmap != null) 0.22f else 0.38f
+                val orbAlpha = if ((playerStyle == PlayerStyle.FULL_BLEED || playerStyle == PlayerStyle.COMPACT) && bitmap != null) 0.20f else 0.38f
                 val c1 = Offset(w * (0.28f + 0.16f * cos(bgPhase)), h * (0.20f + 0.08f * sin(bgPhase)))
                 val c2 = Offset(w * (0.76f - 0.15f * sin(bgPhase)), h * (0.70f - 0.10f * cos(bgPhase)))
                 drawCircle(
@@ -318,8 +320,9 @@ fun FullPlayerScreen(
 
                 Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant, modifier = Modifier.fillMaxWidth()) {
                     Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 9.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        val leftName = if (isRealGalaxyS21Ultra()) "S21 Ultra" else friendlyDevice.take(12)
                         val rightName = if (outputProfile == OutputProfile.S21U_SPEAKERS) "Speakers" else outputProfile.label
-                        Text("$friendlyDevice × $rightName", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                        Text("$leftName × $rightName", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                         Spacer(Modifier.width(10.dp))
                         Text(if (!audioSpecs.isNullOrBlank()) "${track.extension} · $audioSpecs" else "${track.extension} · ${track.qualityLabel}", style = MaterialTheme.typography.labelMedium, color = accent, maxLines = 1, softWrap = false)
                     }
@@ -372,19 +375,34 @@ fun FullPlayerScreen(
                         }
                     }
 
-                    if (playerStyle != PlayerStyle.VINYL) Surface(shape = CircleShape, color = Color.Black.copy(0.60f), modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp)) {
+                    if (playerStyle != PlayerStyle.VINYL && playerStyle != PlayerStyle.COMPACT) Surface(shape = CircleShape, color = Color.Black.copy(0.60f), modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp)) {
                         Row(modifier = Modifier.padding(4.dp)) {
                             VisualizerMode.entries.forEach { m ->
                                 val active = m == visMode
                                 Surface(onClick = { onSoftHaptic(); onVisModeChange(m) }, shape = CircleShape, color = if (active) accent else Color.Transparent) {
-                                    Text(tr(lang, m.ru, m.uk, m.en), color = if (active) MaterialTheme.colorScheme.onPrimary else Color.White, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+                                    Text(tr(lang, m.ru, m.uk, m.en), color = if (active) MaterialTheme.colorScheme.onPrimary else Color.White, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false, modifier = Modifier.padding(horizontal = if (playerStyle == PlayerStyle.COMPACT) 8.dp else 12.dp, vertical = 6.dp))
                                 }
                             }
                         }
                     }
                 }
 
-                Spacer(Modifier.height(14.dp))
+
+                if (playerStyle == PlayerStyle.COMPACT) {
+                    Spacer(Modifier.height(10.dp))
+                    Surface(shape = CircleShape, color = Color.Black.copy(0.54f)) {
+                        Row(modifier = Modifier.padding(4.dp)) {
+                            VisualizerMode.entries.forEach { m ->
+                                val active = m == visMode
+                                Surface(onClick = { onSoftHaptic(); onVisModeChange(m) }, shape = CircleShape, color = if (active) accent else Color.Transparent) {
+                                    Text(tr(lang, m.ru, m.uk, m.en), color = if (active) MaterialTheme.colorScheme.onPrimary else Color.White, style = MaterialTheme.typography.labelSmall, maxLines = 1, softWrap = false, modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
 
                 Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Column(modifier = Modifier.weight(1f)) {
@@ -427,7 +445,7 @@ fun FullPlayerScreen(
                 }
 
                 Spacer(Modifier.height(8.dp))
-                HarmoniaPrecisionSeekbar(positionProvider, durationMs, waveform, seekbarStyle, isPlaying, accent, onSeekTo)
+                HarmoniaPrecisionSeekbar(positionProvider, durationMs, waveform, seekbarStyle, isPlaying, accent, onSeekTo, invertWaveformSeek = invertWaveformSeek)
                 Spacer(Modifier.height(10.dp))
 
                 TransportControls(
@@ -440,9 +458,9 @@ fun FullPlayerScreen(
 
                 Spacer(Modifier.height(14.dp))
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    QuickSpecCard(Modifier.weight(1f), "ENGINE", if (outputProfile.isBeta) "${outputProfile.label}*" else "Harmonia", onSoftHaptic) { onQuickOpenSettings(SettingsSubpage.DEVICE_OUTPUT) }
-                    QuickSpecCard(Modifier.weight(1f), "EQ", if (dspActive && warmBassEnabled) "Warm ON" else "Custom", onSoftHaptic) { onQuickOpenSettings(SettingsSubpage.AUDIO_EQ) }
-                    QuickSpecCard(Modifier.weight(1f), "DEVICE", if (isRealGalaxyS21Ultra()) "S21 Ultra" else friendlyDevice.take(10), onSoftHaptic) { onQuickOpenSettings(SettingsSubpage.DEVICE_OUTPUT) }
+                    QuickSpecCard(Modifier.weight(1f).harmoniaPhysicalPress(motionExtreme), "ENGINE", if (outputProfile.isBeta) "${outputProfile.label}*" else "Harmonia", onSoftHaptic) { onQuickOpenSettings(SettingsSubpage.DEVICE_OUTPUT) }
+                    QuickSpecCard(Modifier.weight(1f).harmoniaPhysicalPress(motionExtreme), "EQ", if (dspActive && warmBassEnabled) "Warm ON" else "Custom", onSoftHaptic) { onQuickOpenSettings(SettingsSubpage.AUDIO_EQ) }
+                    QuickSpecCard(Modifier.weight(1f).harmoniaPhysicalPress(motionExtreme), "DEVICE", if (isRealGalaxyS21Ultra()) "S21 Ultra" else friendlyDevice.take(10), onSoftHaptic) { onQuickOpenSettings(SettingsSubpage.DEVICE_OUTPUT) }
                 }
             }
 
@@ -471,7 +489,7 @@ private fun QuickSpecCard(modifier: Modifier = Modifier, label: String, value: S
 }
 
 @Composable
-private fun HarmoniaPrecisionSeekbar(positionProvider: () -> Long, durationMs: Long, waveform: FloatArray?, style: SeekbarStyle, isPlaying: Boolean, accent: Color, onSeekTo: (Long) -> Unit) {
+private fun HarmoniaPrecisionSeekbar(positionProvider: () -> Long, durationMs: Long, waveform: FloatArray?, style: SeekbarStyle, isPlaying: Boolean, accent: Color, onSeekTo: (Long) -> Unit, invertWaveformSeek: Boolean = false) {
     val safeDur = durationMs.coerceAtLeast(1L)
     val latestProvider by rememberUpdatedState(positionProvider)
     var isDragging by remember { mutableStateOf(false) }; var dragProgress by remember { mutableFloatStateOf(0f) }
@@ -495,7 +513,7 @@ private fun HarmoniaPrecisionSeekbar(positionProvider: () -> Long, durationMs: L
         Box(modifier = Modifier.fillMaxWidth().height((44 + zoom * 14).dp).pointerInput(safeDur) {
             detectHorizontalDragGestures(
                 onDragStart = { val p = (latestProvider().toFloat() / safeDur).coerceIn(0f, 1f); dragStartProg = p; dragProgress = p; dragAccumX = 0f; isDragging = true },
-                onHorizontalDrag = { _, d -> dragAccumX += d; dragProgress = (dragStartProg + (dragAccumX / size.width.coerceAtLeast(1)) / (if (style == SeekbarStyle.WAVEFORM) 1.6f else 1f)).coerceIn(0f, 1f) },
+                onHorizontalDrag = { _, d -> val dir = if (invertWaveformSeek && style == SeekbarStyle.WAVEFORM) -1f else 1f; dragAccumX += d * dir; dragProgress = (dragStartProg + (dragAccumX / size.width.coerceAtLeast(1)) / (if (style == SeekbarStyle.WAVEFORM) 1.6f else 1f)).coerceIn(0f, 1f) },
                 onDragEnd = { onSeekTo((dragProgress * safeDur).toLong()); isDragging = false },
                 onDragCancel = { isDragging = false }
             )

@@ -34,6 +34,8 @@ class HarmoniaAudioProcessor : BaseAudioProcessor() {
     @Volatile var loudnessEnabled: Boolean = false
     @Volatile var monoEnabled: Boolean = false
     @Volatile var swapChannels: Boolean = false
+    @Volatile var reverbHpfHz: Float = 180f
+    @Volatile var fadeInMs: Float = 120f
 
     private var sampleRate: Int = 44100
     private var encoding: Int = C.ENCODING_PCM_16BIT
@@ -59,6 +61,8 @@ class HarmoniaAudioProcessor : BaseAudioProcessor() {
 
     // 180 Hz one-pole HPF state before reverb so sub-bass stays punchy and clean
     private var revHpfCoeff = 0.97f
+    private var lastRevHpfHz = -1f
+    private var lastFadeMs = -1f
     private var revHpfPrevIn = 0f
     private var revHpfPrevOut = 0f
 
@@ -93,6 +97,8 @@ class HarmoniaAudioProcessor : BaseAudioProcessor() {
         allocateReverbBuffers()
         lastSubGain = -999f
         cachedPreampKey = Float.NaN
+        lastRevHpfHz = -1f
+        lastFadeMs = -1f
         updateFiltersIfNeeded()
         return inputAudioFormat
     }
@@ -164,6 +170,18 @@ class HarmoniaAudioProcessor : BaseAudioProcessor() {
             return
         }
 
+        lastRevHpfHz = -1f
+        lastFadeMs = -1f
+        val targetHpf = reverbHpfHz
+        if (targetHpf != lastRevHpfHz) {
+            lastRevHpfHz = targetHpf
+            revHpfCoeff = if (targetHpf > 1f) exp(-2.0 * PI * targetHpf.toDouble() / sampleRate).toFloat() else 0f
+        }
+        val targetFade = fadeInMs.coerceIn(0f, 1000f)
+        if (targetFade != lastFadeMs) {
+            lastFadeMs = targetFade
+            fadeStep = if (targetFade < 5f) 1f else 1f / (sampleRate * (targetFade / 1000f)).coerceAtLeast(1f)
+        }
         updateFiltersIfNeeded()
         val autoHeadroomDb = -((subBassDb * 0.42f) + (if (loudnessEnabled) 1.8f else 0f) + (warmth * 1.2f))
         val effectivePreampDb = (preampDb + autoHeadroomDb).coerceIn(-16f, 2f)
@@ -252,7 +270,7 @@ class HarmoniaAudioProcessor : BaseAudioProcessor() {
                 if (revMix > 0.01f && combL.isNotEmpty()) {
                     // Clean 180 Hz HPF keeps reverb airy without muddying sub-bass
                     val rawMono = (l + r) * 0.22f
-                    val hpfOut = revHpfCoeff * (revHpfPrevOut + rawMono - revHpfPrevIn)
+                    val hpfOut = if (revHpfCoeff > 0.01f) revHpfCoeff * (revHpfPrevOut + rawMono - revHpfPrevIn) else rawMono
                     revHpfPrevIn = rawMono
                     revHpfPrevOut = hpfOut
                     val revIn = hpfOut

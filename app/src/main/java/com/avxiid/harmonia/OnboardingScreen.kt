@@ -275,11 +275,13 @@ fun OnboardingScreen(
     onThemeChange: (AppThemeMode) -> Unit,
     onAccentChange: (Int) -> Unit,
     onHaptic: () -> Unit,
+    playerStyle: PlayerStyle = PlayerStyle.CLASSIC,
+    onPlayerStyleChange: (PlayerStyle) -> Unit = {},
     onFinish: () -> Unit
 ) {
     var scanning by remember { mutableStateOf(true) }
     var step by remember { mutableIntStateOf(0) }
-    val totalSteps = 4
+    val totalSteps = 5
 
     LaunchedEffect(Unit) {
         delay(1750L)
@@ -485,8 +487,52 @@ fun OnboardingScreen(
                             }
                         }
 
-                        // Отдельный чистый шаг — только анимации и физика
                         2 -> Column(
+                            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Text(
+                                tr(lang, "Стиль плеера", "Стиль плеєра", "Player Style"),
+                                style = MaterialTheme.typography.displaySmall,
+                                color = MaterialTheme.colorScheme.onBackground
+                            )
+                            Text(
+                                tr(lang, "Выбери основной вид — позже можно сменить в «Опциях».", "Обери основний вигляд — пізніше можна змінити в «Опціях».", "Pick your main player layout — changeable anytime in Options."),
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            PlayerStyle.entries.forEach { st ->
+                                val sel = st == playerStyle
+                                Surface(
+                                    onClick = { onHaptic(); onPlayerStyleChange(st) },
+                                    shape = RoundedCornerShape(24.dp),
+                                    color = if (sel) MaterialTheme.colorScheme.primaryContainer.copy(0.86f) else MaterialTheme.colorScheme.surface.copy(0.76f),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .border(if (sel) 1.5.dp else 1.dp, if (sel) accent.copy(0.55f) else MaterialTheme.colorScheme.onSurface.copy(0.06f), RoundedCornerShape(24.dp))
+                                ) {
+                                    Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        Box(
+                                            modifier = Modifier.size(48.dp).clip(RoundedCornerShape(14.dp)).background(MaterialTheme.colorScheme.surfaceVariant.copy(0.7f)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            val innerShape = if (st == PlayerStyle.VINYL) CircleShape else RoundedCornerShape(9.dp)
+                                            val innerSize = when (st) { PlayerStyle.FULL_BLEED -> 42.dp; PlayerStyle.COMPACT -> 24.dp; PlayerStyle.VINYL -> 34.dp; PlayerStyle.CLASSIC -> 30.dp }
+                                            Box(modifier = Modifier.size(innerSize).clip(innerShape).background(accent.copy(0.82f)))
+                                        }
+                                        Spacer(Modifier.width(14.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(st.label, style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.onSurface)
+                                            Text(tr(lang, st.descRu, st.descUk, st.descEn), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                        }
+                                        if (sel) Icon(Icons.Rounded.Check, null, tint = accent, modifier = Modifier.size(20.dp))
+                                    }
+                                }
+                            }
+                        }
+
+                        // Отдельный чистый шаг — только анимации и физика
+                        3 -> Column(
                             modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()),
                             verticalArrangement = Arrangement.spacedBy(14.dp)
                         ) {

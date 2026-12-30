@@ -31,6 +31,8 @@ object HarmoniaEngineBridge {
         processor.loudnessEnabled = state.loudnessEnabled
         processor.monoEnabled = state.monoEnabled
         processor.swapChannels = state.swapChannels
+        processor.reverbHpfHz = state.reverbHpfHz
+        processor.fadeInMs = state.fadeInMs
     }
 }
 

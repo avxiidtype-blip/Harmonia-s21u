@@ -282,7 +282,31 @@ private data class ChangelogEntry(
 
 private val FullChangelog = listOf(
     ChangelogEntry(
-        "v9.9 • Polish & Roadmap",
+        "v10.0 • Motion Extreme & PRO DSP",
+        listOf(
+            "Два режима анимаций: Стабильный и Motion Extreme (Ранний доступ + предупреждение 3 с)",
+            "Физическое сжатие-растяжение (Squash & Stretch) и отдельное живое превью Extreme",
+            "Новая вкладка «Продвинутый звук (PRO DSP)»: 7 профилей, HPF 0–400 Гц и Fade-in",
+            "Адаптивная палитра Material You из обоев, бейджи «Рекомендуем» и выбор стиля в онбординге",
+            "Инверсия перемотки вейвформ, автопереключение динамик/наушники и новый Compact с обложкой"
+        ),
+        listOf(
+            "Два режими анімацій: Стабільний і Motion Extreme (Ранній доступ + таймер 3 с)",
+            "Фізичне стискання-розтягування (Squash & Stretch) та окреме прев'ю Extreme",
+            "Нова вкладка «Просунутий звук (PRO DSP)»: 7 профілів, HPF 0–400 Гц і Fade-in",
+            "Адаптивна палітра Material You зі шпалер, бейджі «Рекомендуємо» та вибір стилю в онбордингу",
+            "Інверсія перемотування вейвформи, автоперемикання динамік/навушники та новий Compact"
+        ),
+        listOf(
+            "Two motion modes: Stable & Motion Extreme (Early Access + 3s warning dialog)",
+            "Physical Squash & Stretch press physics and dedicated Extreme preview showcase",
+            "New PRO DSP tab: 7 curated sound profiles, 0–400 Hz reverb HPF & custom Fade-in",
+            "Adaptive Material You wallpaper palette, Recommended badges & onboarding style picker",
+            "Waveform seek inversion, auto speaker/headphone switch & stretched Compact cover"
+        )
+    ),
+    ChangelogEntry(
+        "v10.0 • Polish & Roadmap",
         listOf(
             "Исправлен сдвиг фона в меню сортировки (чистый GPU-слой с крупным зерном)",
             "Точная привязка центра AGSL-волны лайка к кнопке сердца на любых стилях",
@@ -492,9 +516,9 @@ fun InfoScreen(
                                 Text(
                                     tr(
                                         lang,
-                                        "Разработано одним человеком • Полностью бесплатный • v9.9",
-                                        "Розроблено однією людиною • Повністю безкоштовний • v9.9",
-                                        "Built solo by one developer • Completely free • v9.9"
+                                        "Разработано одним человеком • Полностью бесплатный • v10.0",
+                                        "Розроблено однією людиною • Повністю безкоштовний • v10.0",
+                                        "Built solo by one developer • Completely free • v10.0"
                                     ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,

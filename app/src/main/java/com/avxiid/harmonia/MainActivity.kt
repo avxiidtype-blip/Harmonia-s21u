@@ -7,6 +7,9 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.os.Build
 import android.os.Bundle
 import android.os.VibrationAttributes
@@ -55,6 +58,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -143,7 +148,7 @@ object HarmoniaPrefs {
             .putFloat("${k}warm", st.warmth).putFloat("${k}width", st.stereoWidth)
             .putFloat("${k}cf", st.crossfeed).putFloat("${k}rev", st.reverbMix)
             .putString("${k}rev_p", st.reverbPreset.name).putBoolean("${k}loud", st.loudnessEnabled)
-            .putBoolean("${k}mono", st.monoEnabled).putBoolean("${k}swap", st.swapChannels)
+            .putBoolean("${k}mono", st.monoEnabled).putBoolean("${k}swap", st.swapChannels).putFloat("${k}hpf", st.reverbHpfHz).putFloat("${k}fade", st.fadeInMs)
             .apply()
     }
     fun loadEngineForProfile(context: Context, profileId: String, fallback: HarmoniaEngineState): HarmoniaEngineState {
@@ -161,7 +166,9 @@ object HarmoniaPrefs {
             reverbPreset = HarmoniaReverbPreset.entries.firstOrNull { it.name == pf.getString("${k}rev_p", fallback.reverbPreset.name) } ?: fallback.reverbPreset,
             loudnessEnabled = pf.getBoolean("${k}loud", fallback.loudnessEnabled),
             monoEnabled = pf.getBoolean("${k}mono", fallback.monoEnabled),
-            swapChannels = pf.getBoolean("${k}swap", fallback.swapChannels)
+            swapChannels = pf.getBoolean("${k}swap", fallback.swapChannels),
+            reverbHpfHz = pf.getFloat("${k}hpf", fallback.reverbHpfHz),
+            fadeInMs = pf.getFloat("${k}fade", fallback.fadeInMs)
         )
     }
 }
@@ -365,6 +372,11 @@ fun HarmoniaRootApp() {
     var cardCornerDp by remember { mutableFloatStateOf(prefs.getFloat("card_corner_dp", 24f)) }
     var artCornerDp by remember { mutableFloatStateOf(prefs.getFloat("art_corner_dp", 16f)) }
     var oledDimCovers by remember { mutableStateOf(prefs.getBoolean("oled_dim_covers", false)) }
+    var useMaterialYou by remember { mutableStateOf(prefs.getBoolean("use_material_you", false)) }
+    var motionExtreme by remember { mutableStateOf(prefs.getBoolean("motion_extreme", false)) }
+    var showExtremeWarning by remember { mutableStateOf(false) }
+    var invertWaveformSeek by remember { mutableStateOf(prefs.getBoolean("invert_wf_seek", false)) }
+    var autoSwitchOutput by remember { mutableStateOf(prefs.getBoolean("auto_switch_out", true)) }
     var currentAudioSpecs by remember { mutableStateOf<String?>(null) }
 
     val motionProfile = rememberMotionProfile(animPreset, blurMode, blurIntensity)
@@ -488,6 +500,33 @@ fun HarmoniaRootApp() {
         if (isPlaying && hasMicPerm && (visMode != VisualizerMode.OFF || settingsSubpage == SettingsSubpage.AUDIO_EQ)) HarmoniaAudioHub.startVisualizer(true) else HarmoniaAudioHub.stopVisualizer()
     }
 
+    DisposableEffect(autoSwitchOutput) {
+        if (!autoSwitchOutput) return@DisposableEffect onDispose {}
+        val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return@DisposableEffect onDispose {}
+        val cb = object : AudioDeviceCallback() {
+            override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) {
+                val hasBt = addedDevices?.any { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES || it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET } == true
+                if (hasBt && outputProfile == OutputProfile.S21U_SPEAKERS) {
+                    HarmoniaPrefs.saveEngineForProfile(context, outputProfile.id, engineState)
+                    outputProfile = OutputProfile.REDMI_BUDS
+                    eqBands = HarmoniaPrefs.loadEqBandsForProfile(context, outputProfile)
+                    engineState = HarmoniaPrefs.loadEngineForProfile(context, outputProfile.id, engineState)
+                }
+            }
+            override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>?) {
+                val hadBt = removedDevices?.any { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || it.type == AudioDeviceInfo.TYPE_WIRED_HEADPHONES || it.type == AudioDeviceInfo.TYPE_WIRED_HEADSET } == true
+                if (hadBt && outputProfile != OutputProfile.S21U_SPEAKERS) {
+                    HarmoniaPrefs.saveEngineForProfile(context, outputProfile.id, engineState)
+                    outputProfile = OutputProfile.S21U_SPEAKERS
+                    eqBands = HarmoniaPrefs.loadEqBandsForProfile(context, outputProfile)
+                    engineState = HarmoniaPrefs.loadEngineForProfile(context, outputProfile.id, engineState)
+                }
+            }
+        }
+        am.registerAudioDeviceCallback(cb, null)
+        onDispose { am.unregisterAudioDeviceCallback(cb) }
+    }
+
     val effMode = effectiveThemeMode(themeMode)
     val isDarkTheme = effMode == AppThemeMode.OLED || effMode == AppThemeMode.TONAL
     val accent = resolveAccent(effMode, accentIndex, isFakePremium)
@@ -529,7 +568,7 @@ fun HarmoniaRootApp() {
     }
 
     LaunchedEffect(lang, themeMode, accentIndex, onboardingDone, playerStyle, buttonStyle, seekbarStyle, blurMode, animPreset, visMode, outputProfile, trackSort, hapticLevel, blurIntensity, grainIntensity, beatGradientEnabled, warmBassEnabled, stereoBalanceEnabled, topBalance, bottomBalance) {
-        prefs.edit().putString("lang", lang.code).putString("theme", themeMode.id).putInt("accent_idx", accentIndex).putBoolean("onboarding_done_v76", onboardingDone).putString("player_style", playerStyle.id).putString("btn_style", buttonStyle.id).putString("seek_style", seekbarStyle.id).putString("blur_mode", blurMode.id).putString("anim_preset", animPreset.id).putString("vis_mode", visMode.id).putString("output_profile", outputProfile.id).putString("track_sort", trackSort.id).putInt("haptic_level", hapticLevel).putString("haptic_style", hapticStyle.id).putFloat("blur_dp", blurIntensity).putFloat("grain_lvl", grainIntensity).putBoolean("beat_gradient", beatGradientEnabled).putInt("min_dur_sec", minDurationSec).putBoolean("show_q_badge", showQualityBadge).putBoolean("keep_screen_on", keepScreenOn).putFloat("card_corner_dp", cardCornerDp).putFloat("art_corner_dp", artCornerDp).putBoolean("oled_dim_covers", oledDimCovers).putBoolean("warm_bass", warmBassEnabled).putBoolean("stereo_bal_on", stereoBalanceEnabled).putFloat("top_bal", topBalance).putFloat("bot_bal", bottomBalance).apply()
+        prefs.edit().putString("lang", lang.code).putString("theme", themeMode.id).putInt("accent_idx", accentIndex).putBoolean("onboarding_done_v76", onboardingDone).putString("player_style", playerStyle.id).putString("btn_style", buttonStyle.id).putString("seek_style", seekbarStyle.id).putString("blur_mode", blurMode.id).putString("anim_preset", animPreset.id).putString("vis_mode", visMode.id).putString("output_profile", outputProfile.id).putString("track_sort", trackSort.id).putInt("haptic_level", hapticLevel).putString("haptic_style", hapticStyle.id).putFloat("blur_dp", blurIntensity).putFloat("grain_lvl", grainIntensity).putBoolean("beat_gradient", beatGradientEnabled).putInt("min_dur_sec", minDurationSec).putBoolean("show_q_badge", showQualityBadge).putBoolean("keep_screen_on", keepScreenOn).putFloat("card_corner_dp", cardCornerDp).putFloat("art_corner_dp", artCornerDp).putBoolean("oled_dim_covers", oledDimCovers).putBoolean("use_material_you", useMaterialYou).putBoolean("motion_extreme", motionExtreme).putBoolean("invert_wf_seek", invertWaveformSeek).putBoolean("auto_switch_out", autoSwitchOutput).putBoolean("warm_bass", warmBassEnabled).putBoolean("stereo_bal_on", stereoBalanceEnabled).putFloat("top_bal", topBalance).putFloat("bot_bal", bottomBalance).apply()
     }
 
     fun playTrack(track: AudioTrack, autoPlay: Boolean = true) {
@@ -573,7 +612,7 @@ fun HarmoniaRootApp() {
     }
 
     val dynamicSwatches = AccentSwatches.dropLast(1) + listOf(when (effMode) { AppThemeMode.OLED, AppThemeMode.TONAL -> Color.White; else -> Color(0xFF141416) })
-    val colors = buildColorScheme(effMode, accent, isFakePremium)
+    val colors = if (useMaterialYou && !isFakePremium && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) { if (isDarkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context) } else buildColorScheme(effMode, accent, isFakePremium)
     val friendlyDevice = remember { resolveFriendlyDeviceName(Build.MODEL) }
     val bassEnergy by HarmoniaAudioHub.bassEnergy.collectAsState()
     val midEnergy by HarmoniaAudioHub.midEnergy.collectAsState()
@@ -606,7 +645,7 @@ fun HarmoniaRootApp() {
         AnimatedContent(targetState = screenMode, transitionSpec = { (fadeIn(tween(360)) + scaleIn(spring(0.84f, 320f), initialScale = 0.96f)) togetherWith fadeOut(tween(220)) }, label = "root_gate") { mode ->
             when (mode) {
                 0 -> HarmoniaSplashScreen(lang, accent)
-                1 -> OnboardingScreen(lang, themeMode, accentIndex, dynamicSwatches, accent, friendlyDevice, { lang = it }, { themeMode = it }, { accentIndex = it }, { HarmoniaHaptics.softSwell(context, hapticLevel) }) { onboardingDone = true }
+                1 -> OnboardingScreen(lang, themeMode, accentIndex, dynamicSwatches, accent, friendlyDevice, { lang = it }, { themeMode = it }, { accentIndex = it }, { HarmoniaHaptics.softSwell(context, hapticLevel) }, playerStyle = playerStyle, onPlayerStyleChange = { playerStyle = it }) { onboardingDone = true }
                 else -> {
                     Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
                         if (beatGradientEnabled) {
@@ -675,7 +714,16 @@ fun HarmoniaRootApp() {
                                         onArtCornerChange = { artCornerDp = it },
                                         oledDimCovers = oledDimCovers,
                                         onOledDimCoversChange = { oledDimCovers = it },
-                                        onClearCaches = { HarmoniaMediaScanner.clearCaches(context); currentWaveform = null }
+                                        onClearCaches = { HarmoniaMediaScanner.clearCaches(context); currentWaveform = null },
+                                        useMaterialYou = useMaterialYou,
+                                        onMaterialYouChange = { useMaterialYou = it },
+                                        motionExtreme = motionExtreme,
+                                        onRequestExtremeMode = { showExtremeWarning = true },
+                                        onDisableExtremeMode = { motionExtreme = false; prefs.edit().putBoolean("motion_extreme", false).apply() },
+                                        invertWaveformSeek = invertWaveformSeek,
+                                        onInvertWaveformSeekChange = { invertWaveformSeek = it },
+                                        autoSwitchOutput = autoSwitchOutput,
+                                        onAutoSwitchOutputChange = { autoSwitchOutput = it }
                                     )
                                     else -> InfoScreen(
                                         lang = lang,
@@ -765,7 +813,9 @@ fun HarmoniaRootApp() {
                                         onPlayHaptic = { HarmoniaHaptics.softThud(context, hapticLevel) },
                                         audioSpecs = currentAudioSpecs,
                                         keepScreenOn = keepScreenOn,
-                                        oledDimCovers = oledDimCovers && isDarkTheme
+                                        oledDimCovers = oledDimCovers && isDarkTheme,
+                                        invertWaveformSeek = invertWaveformSeek,
+                                        motionExtreme = motionExtreme
                                     )
                                 }
                             }
@@ -778,6 +828,20 @@ fun HarmoniaRootApp() {
                                 alreadyPremium = isFakePremium,
                                 onUnlock = { isFakePremium = true },
                                 onDismiss = { showPremiumDialog = false }
+                            )
+                        }
+
+                        if (showExtremeWarning) {
+                            HarmoniaExtremeWarningDialog(
+                                lang = lang,
+                                accent = accent,
+                                onConfirmAndRestart = {
+                                    showExtremeWarning = false
+                                    motionExtreme = true
+                                    prefs.edit().putBoolean("motion_extreme", true).commit()
+                                    restartHarmoniaApp(context)
+                                },
+                                onDismiss = { showExtremeWarning = false }
                             )
                         }
                     }
