@@ -1,5 +1,11 @@
 package com.avxiid.harmonia.skins
 
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+
+import androidx.compose.foundation.interaction.MutableInteractionSource
+
+import androidx.compose.animation.core.spring
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
@@ -257,20 +263,39 @@ fun SkinRetroClassicPlayer(state: PlayerSkinState) {
             IconButton(onClick = state.onToggleRepeat) {
                 Icon(Icons.Rounded.Repeat, null, tint = if (state.repeatEnabled) blue else muted, modifier = Modifier.size(24.dp))
             }
-            IconButton(onClick = state.onPrev, modifier = Modifier.size(54.dp)) {
-                Icon(Icons.Rounded.FastRewind, null, tint = fg, modifier = Modifier.size(40.dp))
-            }
-            IconButton(onClick = state.onTogglePlay, modifier = Modifier.size(66.dp)) {
+            val prevSrc = remember { MutableInteractionSource() }
+            val prevP by prevSrc.collectIsPressedAsState()
+            val prevS by animateFloatAsState(if (prevP) 0.80f else 1f, spring(0.55f, 420f), label = "r_prev")
+            Box(
+                modifier = Modifier.size(54.dp).graphicsLayer { scaleX = prevS; scaleY = prevS }
+                    .clickable(interactionSource = prevSrc, indication = null, onClick = state.onPrev),
+                contentAlignment = Alignment.Center
+            ) { Icon(Icons.Rounded.FastRewind, null, tint = fg, modifier = Modifier.size(40.dp)) }
+
+            val playSrc = remember { MutableInteractionSource() }
+            val playP by playSrc.collectIsPressedAsState()
+            val playS by animateFloatAsState(if (playP) 0.82f else 1f, spring(0.50f, 420f), label = "r_play")
+            Box(
+                modifier = Modifier.size(68.dp).graphicsLayer { scaleX = playS; scaleY = playS }
+                    .clickable(interactionSource = playSrc, indication = null, onClick = state.onTogglePlay),
+                contentAlignment = Alignment.Center
+            ) {
                 Icon(
                     imageVector = if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                     contentDescription = null,
                     tint = fg,
-                    modifier = Modifier.size(48.dp)
+                    modifier = Modifier.size(50.dp)
                 )
             }
-            IconButton(onClick = state.onNext, modifier = Modifier.size(54.dp)) {
-                Icon(Icons.Rounded.FastForward, null, tint = fg, modifier = Modifier.size(40.dp))
-            }
+
+            val nextSrc = remember { MutableInteractionSource() }
+            val nextP by nextSrc.collectIsPressedAsState()
+            val nextS by animateFloatAsState(if (nextP) 0.80f else 1f, spring(0.55f, 420f), label = "r_next")
+            Box(
+                modifier = Modifier.size(54.dp).graphicsLayer { scaleX = nextS; scaleY = nextS }
+                    .clickable(interactionSource = nextSrc, indication = null, onClick = state.onNext),
+                contentAlignment = Alignment.Center
+            ) { Icon(Icons.Rounded.FastForward, null, tint = fg, modifier = Modifier.size(40.dp)) }
             IconButton(onClick = state.onToggleShuffle) {
                 Icon(Icons.Rounded.Shuffle, null, tint = if (state.shuffleEnabled) blue else muted, modifier = Modifier.size(24.dp))
             }
