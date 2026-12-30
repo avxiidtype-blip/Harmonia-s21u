@@ -291,12 +291,7 @@ object HarmoniaHaptics {
     }
 
     fun byStyle(context: Context, level: Int, style: HapticStyle) {
-        when (style) {
-            HapticStyle.THUD -> softThud(context, level)
-            HapticStyle.DUBSTEP -> softSwell(context, level)
-            HapticStyle.VELVET -> tick(context, level, heavy = false)
-            HapticStyle.CRISP -> tick(context, (level + 1).coerceAtMost(3), heavy = false)
-        }
+        playStyle(context, level, style)
     }
 
     fun tick(context: Context, level: Int, heavy: Boolean = false) {
