@@ -296,9 +296,9 @@ private fun resolveAccent(effectiveMode: AppThemeMode, index: Int, isPremium: Bo
     return if (index == AccentSwatches.lastIndex) when (effectiveMode) { AppThemeMode.OLED, AppThemeMode.TONAL -> Color(0xFFFFFFFF); else -> Color(0xFF141416) } else AccentSwatches[index]
 }
 
-@Composable
 private fun safeOn(bg: Color): Color = if (bg.luminance() < 0.45f) Color(0xFFF6F5F8) else Color(0xFF171513)
 
+@Composable
 private fun buildColorScheme(effectiveMode: AppThemeMode, accent: Color, isPremium: Boolean) = when (effectiveMode) {
     AppThemeMode.OLED -> {
         val mono = accent == Color(0xFFFFFFFF)
