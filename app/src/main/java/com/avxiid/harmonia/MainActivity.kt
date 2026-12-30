@@ -739,7 +739,7 @@ fun HarmoniaRootApp() {
         AnimatedContent(targetState = screenMode, transitionSpec = { (fadeIn(tween(360)) + scaleIn(spring(0.84f, 320f), initialScale = 0.96f)) togetherWith fadeOut(tween(220)) }, label = "root_gate") { mode ->
             when (mode) {
                 0 -> HarmoniaSplashScreen(lang, accent)
-                1 -> OnboardingScreen(lang, themeMode, accentIndex, dynamicSwatches, accent, friendlyDevice, { lang = it }, { themeMode = it }, { accentIndex = it }, { HarmoniaHaptics.softSwell(context, hapticLevel) }, playerStyle = playerStyle, onPlayerStyleChange = { playerStyle = it }) { onboardingDone = true }
+                1 -> OnboardingScreen(lang, themeMode, accentIndex, dynamicSwatches, colors.primary, friendlyDevice, { lang = it }, { themeMode = it }, { accentIndex = it }, { HarmoniaHaptics.softSwell(context, hapticLevel) }, playerStyle = playerStyle, onPlayerStyleChange = { playerStyle = it }) { onboardingDone = true }
                 else -> {
                     Box(modifier = Modifier.fillMaxSize().background(colors.background)) {
                         if (beatGradientEnabled) {
@@ -887,8 +887,8 @@ fun HarmoniaRootApp() {
                                     .background(
                                         Brush.verticalGradient(
                                             colorStops = arrayOf(
-                                                0.0f to colors.background.copy(alpha = 0.96f),
-                                                0.68f to colors.background.copy(alpha = 0.86f),
+                                                0.0f to colors.background.copy(alpha = 0.99f),
+                                                0.74f to colors.background.copy(alpha = 0.94f),
                                                 1.0f to Color.Transparent
                                             )
                                         )
@@ -951,7 +951,19 @@ fun HarmoniaRootApp() {
                                             engineState = engineState.copy(speed = next)
                                         }
                                     )
-                                    when (activeSkin) {
+                                    androidx.compose.animation.AnimatedContent(
+                                        targetState = activeSkin,
+                                        transitionSpec = {
+                                            when (targetState) {
+                                                HarmoniaSkin.IMMERSED -> (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(380)) + androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(380)) { it / 8 }) togetherWith androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(240))
+                                                HarmoniaSkin.MATERIAL_EXPRESSIVE -> (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(320)) + androidx.compose.animation.scaleIn(androidx.compose.animation.core.spring(0.68f, 340f), 0.93f)) togetherWith androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(200))
+                                                HarmoniaSkin.RETRO_CLASSIC -> (androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(220)) { it }) togetherWith (androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(220)) { -it / 4 })
+                                                HarmoniaSkin.HARMONIA -> androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(260)) togetherWith androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(200))
+                                            }
+                                        },
+                                        label = "skin_player_transition"
+                                    ) { shownSkin ->
+                                    when (shownSkin) {
                                         HarmoniaSkin.IMMERSED -> SkinImmersedPlayer(skinState)
                                         HarmoniaSkin.MATERIAL_EXPRESSIVE -> SkinMaterialExpressivePlayer(skinState)
                                         HarmoniaSkin.RETRO_CLASSIC -> SkinRetroClassicPlayer(skinState)
@@ -977,6 +989,7 @@ fun HarmoniaRootApp() {
                                         invertWaveformSeek = invertWaveformSeek,
                                         motionExtreme = motionExtreme
                                     )
+                                    }
                                     }
                                 }
                             }

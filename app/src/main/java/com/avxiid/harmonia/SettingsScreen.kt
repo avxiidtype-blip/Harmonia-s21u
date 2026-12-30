@@ -1,5 +1,11 @@
 package com.avxiid.harmonia
 
+import android.widget.Toast
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.platform.LocalContext
+
 import com.avxiid.harmonia.skins.HarmoniaSkin
 
 import androidx.compose.animation.AnimatedContent
@@ -90,6 +96,60 @@ import kotlinx.coroutines.isActive
 import kotlin.math.PI
 import kotlin.math.roundToInt
 import kotlin.math.sin
+
+
+@Composable
+private fun HarmoniaOnlyLock(
+    locked: Boolean,
+    lang: AppLang,
+    content: @Composable () -> Unit
+) {
+    if (!locked) {
+        content()
+        return
+    }
+    val ctx = LocalContext.current
+    val msg = tr(
+        lang,
+        "Доступно только в родном оформлении Harmonia",
+        "Доступно лише в рідному оформленні Harmonia",
+        "Available only in the native Harmonia skin"
+    )
+    Box(modifier = Modifier.fillMaxWidth()) {
+        Box(modifier = Modifier.fillMaxWidth().alpha(0.38f)) {
+            content()
+        }
+        // Intercept all taps/drags so sliders and switches are truly disabled
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .pointerInput(msg) {
+                    detectTapGestures {
+                        Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
+                    }
+                }
+        ) {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.94f),
+                shape = RoundedCornerShape(10.dp),
+                modifier = Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 14.dp)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(Icons.Rounded.Lock, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(13.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text(
+                        "Harmonia",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        }
+    }
+}
 
 @Composable
 fun SettingsScreen(
@@ -218,15 +278,16 @@ fun SettingsScreen(
 
             when (page) {
                 SettingsSubpage.NONE -> {
+                    val isNativeSkin = activeSkin == HarmoniaSkin.HARMONIA
                     Text(tr(lang, "Опции", "Опції", "Options"), style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onBackground)
                     SettingsHubCard(Icons.Rounded.Equalizer, tr(lang, "Звук и Harmonia Engine", "Звук і Harmonia Engine", "Sound & Harmonia Engine"), if (engine.enabled) tr(lang, "Активен • ${engine.preset.labelRu} • BETA", "Активний • ${engine.preset.labelUk} • BETA", "Active • ${engine.preset.labelEn} • BETA") else tr(lang, "Эквалайзер, Reverb, Stereo, Sub-Bass и спектр", "Еквалайзер, Reverb, Stereo, Sub-Bass і спектр", "EQ, Reverb, Stereo, Sub-Bass & FFT"), if (engine.enabled) "ON" else "BETA") { onNavigate(SettingsSubpage.AUDIO_EQ) }
                     SettingsHubCard(Icons.Rounded.GraphicEq, tr(lang, "Продвинутый звук (PRO DSP)", "Просунутий звук (PRO DSP)", "Advanced Audio (PRO DSP)"), tr(lang, "7 студийных профилей, HPF реверба и Fade-in", "7 студійних профілів, HPF ревербу і Fade-in", "7 studio profiles, reverb HPF & Fade-in"), "PRO") { onNavigate(SettingsSubpage.PRO_DSP) }
                     SettingsHubCard(Icons.Rounded.Speaker, tr(lang, "Устройство и вывод", "Пристрій і вивід", "Device & Output"), if (isS21U) tr(lang, "Galaxy S21 Ultra • виброотклик и движки BETA", "Galaxy S21 Ultra • вібровідгук і рушії BETA", "Galaxy S21 Ultra • haptics & BETA engines") else tr(lang, "Профиль S21U заблокирован • вибро и вывод", "Профіль S21U заблоковано • вібро і вивід", "S21U locked • haptics & output"), if (warmBassEnabled && isS21U) "WARM" else null) { onNavigate(SettingsSubpage.DEVICE_OUTPUT) }
                     SettingsHubCard(Icons.Rounded.Palette, tr(lang, "Внешний вид и стекло", "Зовнішній вигляд і скло", "Appearance & Glass"), tr(lang, "Темы, акценты, блюр, зерно и стили плеера", "Теми, акценти, блюр, зерно і стилі плеєра", "Themes, blur, grain & player styles")) { onNavigate(SettingsSubpage.APPEARANCE) }
-                    SettingsHubCard(Icons.Rounded.AutoAwesome, tr(lang, "Анимации и Harmonia Motion", "Анімації та Harmonia Motion", "Animations & Harmonia Motion"), tr(lang, "Единый движок физики, блюр и 6 пресетов", "Єдиний рушій фізики, блюр і 6 пресетів", "Motion engine, blur modes & 6 presets")) { onNavigate(SettingsSubpage.ANIMATIONS) }
+                    HarmoniaOnlyLock(locked = !isNativeSkin, lang = lang) { SettingsHubCard(Icons.Rounded.AutoAwesome, tr(lang, "Анимации и Harmonia Motion", "Анімації та Harmonia Motion", "Animations & Harmonia Motion"), tr(lang, "Единый движок физики, блюр и 6 пресетов", "Єдиний рушій фізики, блюр і 6 пресетів", "Motion engine, blur modes & 6 presets")) { onNavigate(SettingsSubpage.ANIMATIONS) } }
                     SettingsHubCard(Icons.Rounded.Widgets, tr(lang, "Виджет", "Віджет", "Widget"), tr(lang, "Адаптивный Material You (2×2 / 4×1 / 4×2)", "Адаптивний Material You (2×2 / 4×1 / 4×2)", "Adaptive Material You (2×2 / 4×1 / 4×2)"), "NEW") { onNavigate(SettingsSubpage.WIDGET) }
                     SettingsHubCard(Icons.Rounded.LibraryMusic, tr(lang, "Библиотека и воспроизведение", "Бібліотека та відтворення", "Library & Playback"), tr(lang, "Статистика, фильтр длительности, Keep Screen On", "Статистика, фільтр тривалості, Keep Screen On", "Stats, duration filter & Keep Screen On")) { onNavigate(SettingsSubpage.LIBRARY) }
-                    SettingsHubCard(Icons.Rounded.Tune, tr(lang, "Тонкая кастомизация", "Тонка кастомізація", "Fine Customization"), tr(lang, "Скругления карточек, обложек и ночной диммер", "Заокруглення карток, обкладинок і нічний диммер", "Card/cover radii & OLED dimmer")) { onNavigate(SettingsSubpage.CUSTOMIZE) }
+                    HarmoniaOnlyLock(locked = !isNativeSkin, lang = lang) { SettingsHubCard(Icons.Rounded.Tune, tr(lang, "Тонкая кастомизация", "Тонка кастомізація", "Fine Customization"), tr(lang, "Скругления карточек, обложек и ночной диммер", "Заокруглення карток, обкладинок і нічний диммер", "Card/cover radii & OLED dimmer")) { onNavigate(SettingsSubpage.CUSTOMIZE) } }
                     SettingsHubCard(Icons.Rounded.Science, tr(lang, "Экспериментальные (LAB)", "Експериментальні (LAB)", "Experimental (LAB)"), tr(lang, "Direct Bypass, очистка кэша волн и обложек", "Direct Bypass, очищення кешу хвиль і обкладинок", "Direct Bypass & cache tools"), "LAB") { onNavigate(SettingsSubpage.LAB) }
                 }
 
@@ -418,9 +479,11 @@ fun SettingsScreen(
                 }
 
                 SettingsSubpage.APPEARANCE -> {
+                    val isNativeSkin = activeSkin == HarmoniaSkin.HARMONIA
                     ExpressiveSectionCard(tr(lang, "Тема и 12 акцентов (включая ч/б)", "Тема та 12 акцентів (включно з ч/б)", "Theme & 12 Accents (incl. B/W)")) {
                         Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { AppThemeMode.entries.forEach { m -> FilterPill(tr(lang, m.labelRu, m.labelUk, m.labelEn), m == themeMode) { onThemeChange(m) } } }
                         Spacer(Modifier.height(10.dp))
+                        HarmoniaOnlyLock(locked = !activeSkin.allowsMaterialYou, lang = lang) {
                         EngineSwitchRow(
                             tr(lang, "Адаптивный Material You ★ Рекомендуем", "Адаптивний Material You ★ Рекомендуємо", "Adaptive Material You ★ Recommended"),
                             if (activeSkin.allowsMaterialYou) {
@@ -432,6 +495,7 @@ fun SettingsScreen(
                             accent,
                             { enabled -> if (activeSkin.allowsMaterialYou) onMaterialYouChange(enabled) }
                         )
+                        }
                         Spacer(Modifier.height(14.dp))
                         accentSwatches.chunked(6).forEachIndexed { rowIdx, rowColors ->
                             Row(modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -444,7 +508,7 @@ fun SettingsScreen(
                             }
                         }
                     }
-                    ExpressiveSectionCard(tr(lang, "Скин плеера и списка (AIMP-стиль)", "Скін плеєра та списку (AIMP-стиль)", "Player & List Skin (AIMP-style)")) {
+                    ExpressiveSectionCard(tr(lang, "Оформление плеера", "Оформлення плеєра", "Player Skin")) {
                         HarmoniaSkin.entries.forEach { sk ->
                             val sel = sk == activeSkin
                             Surface(
@@ -471,6 +535,7 @@ fun SettingsScreen(
                             }
                         }
                     }
+                    HarmoniaOnlyLock(locked = !isNativeSkin, lang = lang) {
                     ExpressiveSectionCard(tr(lang, "Стиль плеера", "Стиль плеєра", "Player Style")) {
                         PlayerStyle.entries.forEach { st ->
                             val sel = st == playerStyle
@@ -483,6 +548,8 @@ fun SettingsScreen(
                             }
                         }
                     }
+                    }
+                    HarmoniaOnlyLock(locked = !isNativeSkin, lang = lang) {
                     ExpressiveSectionCard(tr(lang, "Режимы блюра и зернистость", "Режими блюру та зернистість", "Blur Modes & Grain")) {
                         SegmentedChoiceRow(BlurMode.entries.map { it to tr(lang, it.ru, it.uk, it.en) }, blurMode, accent, onBlurModeChange)
                         Spacer(Modifier.height(12.dp))
@@ -494,6 +561,8 @@ fun SettingsScreen(
                             Switch(checked = beatGradientEnabled, onCheckedChange = onBeatGradientChange, colors = SwitchDefaults.colors(checkedTrackColor = accent))
                         }
                     }
+                    }
+                    HarmoniaOnlyLock(locked = !isNativeSkin, lang = lang) {
                     ExpressiveSectionCard(tr(lang, "Стиль кнопок (6 вариантов)", "Стиль кнопок (6 варіантів)", "Button Style (6 options)")) {
                         ButtonStyle.entries.forEach { st ->
                             val sel = st == buttonStyle
@@ -506,6 +575,8 @@ fun SettingsScreen(
                             }
                         }
                     }
+                    }
+                    HarmoniaOnlyLock(locked = !isNativeSkin, lang = lang) {
                     ExpressiveSectionCard(tr(lang, "Стиль дорожки (6 вариантов)", "Стиль доріжки (6 варіантів)", "Seekbar Style (6 options)")) {
                         SeekbarStyle.entries.forEach { st ->
                             val sel = st == seekbarStyle
@@ -519,6 +590,7 @@ fun SettingsScreen(
                                 }
                             }
                         }
+                    }
                     }
                 }
 
