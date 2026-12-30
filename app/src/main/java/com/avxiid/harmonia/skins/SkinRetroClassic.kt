@@ -1,62 +1,37 @@
 package com.avxiid.harmonia.skins
 
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.FastForward
-import androidx.compose.material.icons.rounded.FastRewind
-import androidx.compose.material.icons.rounded.KeyboardArrowDown
-import androidx.compose.material.icons.rounded.MoreHoriz
-import androidx.compose.material.icons.rounded.MusicNote
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
-import androidx.compose.material.icons.rounded.Repeat
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Shuffle
-import androidx.compose.material.icons.rounded.VolumeDown
-import androidx.compose.material.icons.rounded.VolumeUp
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -67,9 +42,83 @@ import com.avxiid.harmonia.tr
 val RetroBlueLight = Color(0xFF007AFF)
 val RetroBlueDark = Color(0xFF0A84FF)
 
-/**
- * Retro Minimal player skin (151651.jpg) — zero Material You, zero grain, sharp classic geometry.
- */
+@Composable
+private fun RetroThinSlider(
+    fraction: Float,
+    isDark: Boolean,
+    whiteKnob: Boolean,
+    onFractionChange: (Float) -> Unit,
+    onChangeFinished: (Float) -> Unit = {},
+    modifier: Modifier = Modifier
+) {
+    var dragging by remember { mutableStateOf(false) }
+    var dragFrac by remember { mutableFloatStateOf(fraction) }
+    val shown = (if (dragging) dragFrac else fraction).coerceIn(0f, 1f)
+    val trackBg = if (isDark) Color(0xFF3A3A3C) else Color(0xFFD1D1D6)
+    val trackActive = if (isDark) Color(0xFF8E8E93) else Color(0xFF636366)
+    val knobBorder = if (isDark) Color(0xFF636366) else Color(0xFFAEAEB2)
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(26.dp)
+            .pointerInput(Unit) {
+                detectTapGestures { offset ->
+                    val f = (offset.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                    onFractionChange(f)
+                    onChangeFinished(f)
+                }
+            }
+            .pointerInput(Unit) {
+                detectHorizontalDragGestures(
+                    onDragStart = { offset ->
+                        dragging = true
+                        dragFrac = (offset.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                        onFractionChange(dragFrac)
+                    },
+                    onHorizontalDrag = { change, _ ->
+                        change.consume()
+                        dragFrac = (change.position.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                        onFractionChange(dragFrac)
+                    },
+                    onDragEnd = {
+                        dragging = false
+                        onChangeFinished(dragFrac)
+                    },
+                    onDragCancel = { dragging = false }
+                )
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.fillMaxWidth().height(20.dp)) {
+            val midY = size.height / 2f
+            val x = (size.width * shown).coerceIn(0f, size.width)
+            drawLine(
+                color = trackBg,
+                start = Offset(0f, midY),
+                end = Offset(size.width, midY),
+                strokeWidth = 2.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+            drawLine(
+                color = trackActive,
+                start = Offset(0f, midY),
+                end = Offset(x, midY),
+                strokeWidth = 2.2.dp.toPx(),
+                cap = StrokeCap.Round
+            )
+            val r = (if (whiteKnob) 8.dp else 5.dp).toPx()
+            val cx = x.coerceIn(r, size.width - r)
+            if (whiteKnob) {
+                drawCircle(color = if (isDark) Color(0xFF1C1C1E) else Color.White, radius = r, center = Offset(cx, midY))
+                drawCircle(color = knobBorder, radius = r, center = Offset(cx, midY), style = Stroke(1.dp.toPx()))
+            } else {
+                drawCircle(color = trackActive, radius = r, center = Offset(cx, midY))
+            }
+        }
+    }
+}
+
 @Composable
 fun SkinRetroClassicPlayer(state: PlayerSkinState) {
     val context = LocalContext.current
@@ -83,99 +132,197 @@ fun SkinRetroClassicPlayer(state: PlayerSkinState) {
     var isDragging by remember { mutableStateOf(false) }
     var dragFrac by remember { mutableFloatStateOf(0f) }
     var vol by remember { mutableFloatStateOf(getMediaVolumeFraction(context)) }
+    var dragY by remember { mutableFloatStateOf(0f) }
+    val animDragY by animateFloatAsState(
+        targetValue = dragY,
+        animationSpec = tween(if (dragY == 0f) 180 else 0, easing = LinearEasing),
+        label = "retro_drag_y"
+    )
+    val shownProg = if (isDragging) dragFrac else (posMs.toFloat() / safeDur).coerceIn(0f, 1f)
+    val shownPosMs = if (isDragging) (dragFrac * safeDur).toLong() else posMs
 
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .graphicsLayer { translationY = animDragY.coerceAtLeast(0f) }
             .background(bg)
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(horizontal = 24.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
+            .pointerInput(Unit) {
+                detectVerticalDragGestures(
+                    onVerticalDrag = { _, dy -> dragY = (dragY + dy).coerceAtLeast(0f) },
+                    onDragEnd = {
+                        if (dragY > 120f) state.onCollapse()
+                        dragY = 0f
+                    },
+                    onDragCancel = { dragY = 0f }
+                )
+            }
+            .padding(horizontal = 24.dp)
+            .padding(top = 6.dp, bottom = 14.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Icon(Icons.Rounded.KeyboardArrowDown, null, tint = fg, modifier = Modifier.size(30.dp).clickable { state.onCollapse() })
-            Text(state.track.extension, color = muted, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-            Icon(Icons.Rounded.MoreHoriz, null, tint = fg, modifier = Modifier.size(26.dp))
+        // Top bar: collapse arrow left, FLAC/format center, QUICK LIBRARY LIST icon right
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            IconButton(onClick = state.onCollapse) {
+                Icon(Icons.Rounded.KeyboardArrowDown, null, tint = fg, modifier = Modifier.size(30.dp))
+            }
+            Text(
+                text = state.track.mimeType.substringAfter("/").uppercase().ifBlank { "AUDIO" },
+                color = fg,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Medium
+            )
+            IconButton(onClick = state.onCollapse) {
+                Icon(Icons.Rounded.FormatListBulleted, null, tint = fg, modifier = Modifier.size(24.dp))
+            }
         }
 
-        // Clean classic square album art / iconic blue note square
+        Spacer(Modifier.weight(0.55f))
+
+        // Crisp flat square cover art
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .aspectRatio(1f)
                 .clip(RoundedCornerShape(10.dp))
-                .background(if (state.bitmap != null) Color.Transparent else blue),
+                .background(blue),
             contentAlignment = Alignment.Center
         ) {
             if (state.bitmap != null) {
-                Image(state.bitmap.asImageBitmap(), state.track.title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                Image(
+                    bitmap = state.bitmap.asImageBitmap(),
+                    contentDescription = state.track.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
             } else {
                 Icon(Icons.Rounded.MusicNote, null, tint = Color.White, modifier = Modifier.size(110.dp))
             }
         }
 
-        Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                val cur = if (isDragging) (dragFrac * safeDur).toLong() else posMs
-                Text(formatSkinTime(cur), color = muted, fontSize = 12.sp)
-                Slider(
-                    value = if (isDragging) dragFrac else (posMs.toFloat() / safeDur).coerceIn(0f, 1f),
-                    onValueChange = { isDragging = true; dragFrac = it },
-                    onValueChangeFinished = { state.onSeekTo((dragFrac * safeDur).toLong()); isDragging = false },
-                    modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
-                    colors = SliderDefaults.colors(thumbColor = fg, activeTrackColor = muted, inactiveTrackColor = muted.copy(0.32f))
-                )
-                Text(formatSkinTime(safeDur), color = muted, fontSize = 12.sp)
-            }
+        Spacer(Modifier.weight(0.65f))
 
-            Text(
-                text = "${state.track.artist} — ${state.track.title}",
-                color = fg,
-                fontSize = 19.sp,
-                fontWeight = FontWeight.Bold,
-                textAlign = TextAlign.Center,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+        // Thin classic progress slider with small crisp dot
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(formatSkinTime(shownPosMs), color = muted, fontSize = 12.sp)
+            Spacer(Modifier.width(8.dp))
+            RetroThinSlider(
+                fraction = shownProg,
+                isDark = state.isDark,
+                whiteKnob = false,
+                onFractionChange = { f -> isDragging = true; dragFrac = f },
+                onChangeFinished = { f -> state.onSeekTo((f * safeDur).toLong()); isDragging = false },
+                modifier = Modifier.weight(1f)
             )
+            Spacer(Modifier.width(8.dp))
+            Text(formatSkinTime(safeDur), color = muted, fontSize = 12.sp)
+        }
 
-            Row(modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.Repeat, null, tint = if (state.repeatEnabled) blue else muted, modifier = Modifier.size(26.dp).clickable { state.onToggleRepeat() })
-                Icon(Icons.Rounded.FastRewind, null, tint = fg, modifier = Modifier.size(40.dp).clickable { state.onPrev() })
-                Icon(if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, null, tint = fg, modifier = Modifier.size(50.dp).clickable { state.onTogglePlay() })
-                Icon(Icons.Rounded.FastForward, null, tint = fg, modifier = Modifier.size(40.dp).clickable { state.onNext() })
-                Icon(Icons.Rounded.Shuffle, null, tint = if (state.shuffleEnabled) blue else muted, modifier = Modifier.size(26.dp).clickable { state.onToggleShuffle() })
+        Spacer(Modifier.height(14.dp))
+
+        Text(
+            text = "${state.track.artist} — ${state.track.title}",
+            color = fg,
+            fontSize = 19.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+
+        Spacer(Modifier.height(22.dp))
+
+        // Classic transport controls
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = state.onToggleRepeat) {
+                Icon(Icons.Rounded.Repeat, null, tint = if (state.repeatEnabled) blue else muted, modifier = Modifier.size(24.dp))
             }
-
-            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Rounded.VolumeDown, null, tint = muted, modifier = Modifier.size(18.dp))
-                Slider(
-                    value = vol,
-                    onValueChange = { vol = it; setMediaVolumeFraction(context, it) },
-                    modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
-                    colors = SliderDefaults.colors(thumbColor = fg, activeTrackColor = muted, inactiveTrackColor = muted.copy(0.32f))
-                )
-                Icon(Icons.Rounded.VolumeUp, null, tint = muted, modifier = Modifier.size(18.dp))
+            IconButton(onClick = state.onPrev, modifier = Modifier.size(54.dp)) {
+                Icon(Icons.Rounded.FastRewind, null, tint = fg, modifier = Modifier.size(40.dp))
             }
-
-            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    text = "${if (state.speed % 1f == 0f) state.speed.toInt() else "%.1f".format(state.speed)}×",
-                    color = fg,
-                    fontSize = 18.sp,
-                    fontWeight = FontWeight.Medium,
-                    modifier = Modifier.clickable { state.onCycleSpeed() }.padding(horizontal = 12.dp, vertical = 4.dp)
+            IconButton(onClick = state.onTogglePlay, modifier = Modifier.size(66.dp)) {
+                Icon(
+                    imageVector = if (state.isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    contentDescription = null,
+                    tint = fg,
+                    modifier = Modifier.size(48.dp)
                 )
+            }
+            IconButton(onClick = state.onNext, modifier = Modifier.size(54.dp)) {
+                Icon(Icons.Rounded.FastForward, null, tint = fg, modifier = Modifier.size(40.dp))
+            }
+            IconButton(onClick = state.onToggleShuffle) {
+                Icon(Icons.Rounded.Shuffle, null, tint = if (state.shuffleEnabled) blue else muted, modifier = Modifier.size(24.dp))
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        // Thin volume slider with delicate white bordered knob
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Rounded.VolumeMute, null, tint = muted, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(8.dp))
+            RetroThinSlider(
+                fraction = vol,
+                isDark = state.isDark,
+                whiteKnob = true,
+                onFractionChange = { f -> vol = f; setMediaVolumeFraction(context, f) },
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(Modifier.width(8.dp))
+            Icon(Icons.Rounded.VolumeUp, null, tint = muted, modifier = Modifier.size(18.dp))
+        }
+
+        Spacer(Modifier.height(14.dp))
+
+        // Bottom 4-icon bar: Like (added per beta-tester!), 1x speed, Queue/Library, More
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceAround,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = state.onToggleFavorite) {
+                Icon(
+                    imageVector = if (state.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                    contentDescription = null,
+                    tint = if (state.isFavorite) blue else muted,
+                    modifier = Modifier.size(23.dp)
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable { state.onCycleSpeed() }
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                val speedLabel = if (kotlin.math.abs(state.speed - state.speed.toInt()) < 0.05f) "${state.speed.toInt()}×" else "%.2f×".format(state.speed).replace("0×", "×")
+                Text(speedLabel, color = muted, fontSize = 16.sp, fontWeight = FontWeight.Medium)
+            }
+            IconButton(onClick = state.onCollapse) {
+                Icon(Icons.Rounded.Tune, null, tint = muted, modifier = Modifier.size(23.dp))
+            }
+            IconButton(onClick = state.onCollapse) {
+                Icon(Icons.Rounded.MoreHoriz, null, tint = muted, modifier = Modifier.size(23.dp))
             }
         }
     }
 }
 
-/**
- * Classic flat file-manager style track list with bright blue music notes & hairline dividers (153177.jpg).
- * Material You is strictly disabled inside this skin.
- */
 @Composable
 fun SkinRetroTracks(
     tracks: List<AudioTrack>,
@@ -198,49 +345,69 @@ fun SkinRetroTracks(
         OutlinedTextField(
             value = searchQuery,
             onValueChange = onSearchChange,
-            placeholder = { Text(tr(lang, "Поиск в папке", "Пошук у папці", "Search in current folder"), color = muted) },
-            leadingIcon = { Icon(Icons.Rounded.Search, null, tint = muted) },
+            placeholder = { Text(tr(lang, "Поиск в папке", "Пошук у теці", "Search in current folder"), color = muted, fontSize = 14.sp) },
+            leadingIcon = { Icon(Icons.Rounded.Search, null, tint = muted, modifier = Modifier.size(20.dp)) },
             singleLine = true,
             shape = RoundedCornerShape(10.dp),
             colors = OutlinedTextFieldDefaults.colors(
+                focusedContainerColor = if (isDark) Color(0xFF1C1C1E) else Color(0xFFF0F0F5),
+                unfocusedContainerColor = if (isDark) Color(0xFF1C1C1E) else Color(0xFFF0F0F5),
                 focusedBorderColor = Color.Transparent,
                 unfocusedBorderColor = Color.Transparent,
-                focusedContainerColor = if (isDark) Color(0xFF1C1C1E) else Color(0xFFEFEFF4),
-                unfocusedContainerColor = if (isDark) Color(0xFF1C1C1E) else Color(0xFFEFEFF4)
+                focusedTextColor = fg,
+                unfocusedTextColor = fg
             ),
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp)
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 14.dp, vertical = 6.dp)
         )
-        LazyColumn(state = listState, contentPadding = PaddingValues(bottom = 168.dp), modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            state = listState,
+            contentPadding = PaddingValues(bottom = 170.dp),
+            modifier = Modifier.fillMaxSize()
+        ) {
             items(tracks, key = { it.id }) { track ->
-                val active = currentTrack?.id == track.id
+                val isCurrent = currentTrack?.id == track.id
+                val sizeMb = if (track.durationMs > 0) "%.1f MB".format(track.durationMs / 60_000.0 * 4.8) else "—"
                 Column(modifier = Modifier.fillMaxWidth().clickable { onTrackClick(track) }) {
-                    Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Rounded.MusicNote, null, tint = blue, modifier = Modifier.size(28.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.MusicNote,
+                            contentDescription = null,
+                            tint = blue,
+                            modifier = Modifier.size(26.dp)
+                        )
                         Spacer(Modifier.width(12.dp))
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
                                 text = "${track.artist} — ${track.title}",
-                                color = if (active) blue else fg,
-                                fontSize = 15.5.sp,
-                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (isCurrent) blue else fg,
+                                fontSize = 15.sp,
+                                fontWeight = if (isCurrent) FontWeight.SemiBold else FontWeight.Normal,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                             Text(
-                                text = "${track.extension} · ${formatSkinTime(track.durationMs)}",
-                                color = if (active) blue.copy(0.85f) else muted,
-                                fontSize = 12.5.sp,
+                                text = "$sizeMb • ${formatSkinTime(track.durationMs)}",
+                                color = if (isCurrent) blue.copy(alpha = 0.85f) else muted,
+                                fontSize = 12.sp,
                                 maxLines = 1
                             )
                         }
-                        Icon(
-                            Icons.Rounded.MoreHoriz,
-                            null,
-                            tint = blue,
-                            modifier = Modifier.size(22.dp).clickable { onToggleFavorite(track) }
-                        )
+                        IconButton(onClick = { onToggleFavorite(track) }) {
+                            Icon(Icons.Rounded.MoreHoriz, null, tint = blue, modifier = Modifier.size(22.dp))
+                        }
                     }
-                    HorizontalDivider(color = divider, thickness = 0.5.dp, modifier = Modifier.padding(start = 54.dp))
+                    HorizontalDivider(
+                        color = divider,
+                        thickness = 0.5.dp,
+                        modifier = Modifier.padding(start = 52.dp)
+                    )
                 }
             }
         }
