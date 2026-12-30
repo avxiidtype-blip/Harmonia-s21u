@@ -70,6 +70,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -426,19 +427,27 @@ fun OnboardingScreen(
                             )
                             AppThemeMode.entries.forEach { m ->
                                 val sel = m == themeMode
+                                val cardBg = if (sel) {
+                                    MaterialTheme.colorScheme.primaryContainer
+                                } else {
+                                    MaterialTheme.colorScheme.surface.copy(alpha = 0.82f)
+                                }
+                                val isDarkCard = cardBg.luminance() < 0.45f
+                                val cardFg = if (isDarkCard) Color(0xFFF6F2EC) else Color(0xFF171513)
+                                val checkTint = if (sel) {
+                                    if (accent.luminance() < 0.25f && isDarkCard) Color(0xFFF6F2EC)
+                                    else if (accent.luminance() > 0.75f && !isDarkCard) Color(0xFF171513)
+                                    else accent
+                                } else accent
                                 Surface(
                                     onClick = { onHaptic(); onThemeChange(m) },
                                     shape = RoundedCornerShape(22.dp),
-                                    color = if (sel) {
-                                        MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.86f)
-                                    } else {
-                                        MaterialTheme.colorScheme.surface.copy(alpha = 0.72f)
-                                    },
+                                    color = cardBg,
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .border(
                                             width = 1.dp,
-                                            color = if (sel) accent.copy(0.45f) else MaterialTheme.colorScheme.onSurface.copy(0.05f),
+                                            color = if (sel) checkTint.copy(0.55f) else MaterialTheme.colorScheme.onSurface.copy(0.08f),
                                             shape = RoundedCornerShape(22.dp)
                                         )
                                 ) {
@@ -449,10 +458,10 @@ fun OnboardingScreen(
                                         Text(
                                             tr(lang, m.labelRu, m.labelUk, m.labelEn),
                                             style = MaterialTheme.typography.titleSmall,
-                                            color = MaterialTheme.colorScheme.onSurface,
+                                            color = cardFg,
                                             modifier = Modifier.weight(1f)
                                         )
-                                        if (sel) Icon(Icons.Rounded.Check, null, tint = accent, modifier = Modifier.size(20.dp))
+                                        if (sel) Icon(Icons.Rounded.Check, null, tint = checkTint, modifier = Modifier.size(20.dp))
                                     }
                                 }
                             }

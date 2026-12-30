@@ -1,5 +1,7 @@
 package com.avxiid.harmonia
 
+import com.avxiid.harmonia.skins.HarmoniaSkin
+
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -171,6 +173,8 @@ fun SettingsScreen(
     onClearCaches: () -> Unit = {},
     useMaterialYou: Boolean = false,
     onMaterialYouChange: (Boolean) -> Unit = {},
+    activeSkin: HarmoniaSkin = HarmoniaSkin.HARMONIA,
+    onActiveSkinChange: (HarmoniaSkin) -> Unit = {},
     motionExtreme: Boolean = false,
     onRequestExtremeMode: () -> Unit = {},
     onDisableExtremeMode: () -> Unit = {},
@@ -419,10 +423,14 @@ fun SettingsScreen(
                         Spacer(Modifier.height(10.dp))
                         EngineSwitchRow(
                             tr(lang, "Адаптивный Material You ★ Рекомендуем", "Адаптивний Material You ★ Рекомендуємо", "Adaptive Material You ★ Recommended"),
-                            tr(lang, "Берёт палитру прямо из обоев Android 12+", "Бере палітру прямо зі шпалер Android 12+", "Syncs colors directly from your wallpaper"),
-                            useMaterialYou,
+                            if (activeSkin.allowsMaterialYou) {
+                                tr(lang, "Берёт палитру прямо из обоев Android 12+", "Бере палітру прямо зі шпалер Android 12+", "Syncs colors directly from your wallpaper")
+                            } else {
+                                tr(lang, "Отключён для скина ${activeSkin.label}", "Вимкнено для скіна ${activeSkin.label}", "Disabled for ${activeSkin.label} skin")
+                            },
+                            useMaterialYou && activeSkin.allowsMaterialYou,
                             accent,
-                            onMaterialYouChange
+                            { enabled -> if (activeSkin.allowsMaterialYou) onMaterialYouChange(enabled) }
                         )
                         Spacer(Modifier.height(14.dp))
                         accentSwatches.chunked(6).forEachIndexed { rowIdx, rowColors ->
@@ -432,6 +440,33 @@ fun SettingsScreen(
                                     Box(modifier = Modifier.size(40.dp).clip(CircleShape).background(col).border(if (sel) 2.5.dp else 1.dp, if (sel) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant.copy(0.28f), CircleShape).clickable { onAccentChange(idx) }, contentAlignment = Alignment.Center) {
                                         if (sel) Icon(Icons.Rounded.Check, null, tint = if (col == Color.White) Color.Black else Color.White, modifier = Modifier.size(18.dp))
                                     }
+                                }
+                            }
+                        }
+                    }
+                    ExpressiveSectionCard(tr(lang, "Скин плеера и списка (AIMP-стиль)", "Скін плеєра та списку (AIMP-стиль)", "Player & List Skin (AIMP-style)")) {
+                        HarmoniaSkin.entries.forEach { sk ->
+                            val sel = sk == activeSkin
+                            Surface(
+                                onClick = { onActiveSkinChange(sk) },
+                                shape = RoundedCornerShape(22.dp),
+                                color = if (sel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(0.5f),
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
+                            ) {
+                                Row(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            sk.label,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = if (sel) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            tr(lang, sk.descRu, sk.descUk, sk.descEn),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = if (sel) MaterialTheme.colorScheme.onPrimaryContainer.copy(0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    if (sel) Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
                                 }
                             }
                         }

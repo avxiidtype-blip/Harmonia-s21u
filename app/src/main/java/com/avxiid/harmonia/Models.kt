@@ -14,7 +14,8 @@ enum class AppThemeMode(val id: String, val labelRu: String, val labelUk: String
     OLED("oled", "OLED Чёрный", "OLED Чорний", "OLED Black"),
     TONAL("tonal", "Тональная", "Тональна", "Tonal"),
     LIGHT("light", "Светлая", "Світла", "Light"),
-    SEPIA("sepia", "Сепия", "Сепія", "Sepia")
+    SEPIA("sepia", "Сепия", "Сепія", "Sepia"),
+    TINTED("tinted", "Тональный акцент", "Тональний акцент", "Tinted Accent")
 }
 
 enum class BlurMode(val id: String, val ru: String, val uk: String, val en: String, val mult: Float) {

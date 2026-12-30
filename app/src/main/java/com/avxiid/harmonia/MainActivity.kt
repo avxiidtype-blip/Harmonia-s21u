@@ -1,5 +1,9 @@
 package com.avxiid.harmonia
 
+import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.graphics.luminance
+import com.avxiid.harmonia.skins.*
+
 import android.Manifest
 import android.content.ComponentName
 import android.content.Context
@@ -293,6 +297,8 @@ private fun resolveAccent(effectiveMode: AppThemeMode, index: Int, isPremium: Bo
 }
 
 @Composable
+private fun safeOn(bg: Color): Color = if (bg.luminance() < 0.45f) Color(0xFFF6F5F8) else Color(0xFF171513)
+
 private fun buildColorScheme(effectiveMode: AppThemeMode, accent: Color, isPremium: Boolean) = when (effectiveMode) {
     AppThemeMode.OLED -> {
         val mono = accent == Color(0xFFFFFFFF)
@@ -304,12 +310,11 @@ private fun buildColorScheme(effectiveMode: AppThemeMode, accent: Color, isPremi
                 surface = Color(0xFF141008), onSurface = Color(0xFFFAF3E0),
                 surfaceVariant = Color(0xFF221B0F), onSurfaceVariant = Color(0xFFCBB991)
             )
+        } else if (mono) {
+            darkColorScheme(primary = Color.White, onPrimary = Color.Black, primaryContainer = Color(0xFF28282C), onPrimaryContainer = Color(0xFFF5F5F7), background = Color.Black, onBackground = Color(0xFFF5F5F7), surface = Color(0xFF0E0E10), onSurface = Color(0xFFF5F5F7), surfaceVariant = Color(0xFF1B1B1F), onSurfaceVariant = Color(0xFFA8A8B0))
         } else {
-            if (mono) {
-                darkColorScheme(primary = Color.White, onPrimary = Color.Black, primaryContainer = Color(0xFF28282C), onPrimaryContainer = Color(0xFFF5F5F7), background = Color.Black, onBackground = Color(0xFFF5F5F7), surface = Color(0xFF0E0E10), onSurface = Color(0xFFF5F5F7), surfaceVariant = Color(0xFF1B1B1F), onSurfaceVariant = Color(0xFFA8A8B0))
-            } else {
-                darkColorScheme(primary = accent, onPrimary = Color.White, primaryContainer = accent.copy(0.24f), onPrimaryContainer = Color(0xFFF8F7FC), background = Color.Black, onBackground = Color(0xFFF8F7FC), surface = Color(0xFF0E0E12), onSurface = Color(0xFFF8F7FC), surfaceVariant = Color(0xFF1A1A20), onSurfaceVariant = Color(0xFFB6B6C2))
-            }
+            val container = lerp(Color(0xFF121216), accent, 0.28f)
+            darkColorScheme(primary = accent, onPrimary = safeOn(accent), primaryContainer = container, onPrimaryContainer = safeOn(container), background = Color.Black, onBackground = Color(0xFFF8F7FC), surface = Color(0xFF0E0E12), onSurface = Color(0xFFF8F7FC), surfaceVariant = Color(0xFF1A1A20), onSurfaceVariant = Color(0xFFB6B6C2))
         }
     }
     AppThemeMode.TONAL -> {
@@ -322,15 +327,27 @@ private fun buildColorScheme(effectiveMode: AppThemeMode, accent: Color, isPremi
                 surface = Color(0xFF1D170E), onSurface = Color(0xFFFAF3E0),
                 surfaceVariant = Color(0xFF2C2314), onSurfaceVariant = Color(0xFFCDBB94)
             )
+        } else if (mono) {
+            darkColorScheme(primary = Color.White, onPrimary = Color.Black, primaryContainer = Color(0xFF303036), onPrimaryContainer = Color(0xFFF5F5F7), background = Color(0xFF121214), onBackground = Color(0xFFF5F5F7), surface = Color(0xFF1A1A1E), onSurface = Color(0xFFF5F5F7), surfaceVariant = Color(0xFF26262C), onSurfaceVariant = Color(0xFFAEAEB6))
         } else {
-            if (mono) {
-                darkColorScheme(primary = Color.White, onPrimary = Color.Black, primaryContainer = Color(0xFF303036), onPrimaryContainer = Color(0xFFF5F5F7), background = Color(0xFF121214), onBackground = Color(0xFFF5F5F7), surface = Color(0xFF1A1A1E), onSurface = Color(0xFFF5F5F7), surfaceVariant = Color(0xFF26262C), onSurfaceVariant = Color(0xFFAEAEB6))
-            } else {
-                darkColorScheme(primary = accent, onPrimary = Color.White, primaryContainer = accent.copy(0.26f), onPrimaryContainer = Color(0xFFF6F6F8), background = Color(0xFF121216), onBackground = Color(0xFFF6F6F8), surface = Color(0xFF1A1A20), onSurface = Color(0xFFF6F6F8), surfaceVariant = Color(0xFF26262E), onSurfaceVariant = Color(0xFFB8B8C4))
-            }
+            val container = lerp(Color(0xFF1C1C22), accent, 0.30f)
+            darkColorScheme(primary = accent, onPrimary = safeOn(accent), primaryContainer = container, onPrimaryContainer = safeOn(container), background = Color(0xFF121216), onBackground = Color(0xFFF6F6F8), surface = Color(0xFF1A1A20), onSurface = Color(0xFFF6F6F8), surfaceVariant = Color(0xFF26262E), onSurfaceVariant = Color(0xFFB8B8C4))
         }
     }
-    AppThemeMode.SEPIA -> lightColorScheme(primary = accent, onPrimary = Color.White, primaryContainer = accent.copy(0.16f), onPrimaryContainer = Color(0xFF221813), background = Color(0xFFF6EFE4), onBackground = Color(0xFF221813), surface = Color(0xFFFFFAF2), onSurface = Color(0xFF221813), surfaceVariant = Color(0xFFEBE0CE), onSurfaceVariant = Color(0xFF6B5A4E))
+    AppThemeMode.SEPIA -> {
+        val container = lerp(Color(0xFFF6EFE4), accent, 0.22f)
+        lightColorScheme(primary = accent, onPrimary = safeOn(accent), primaryContainer = container, onPrimaryContainer = safeOn(container), background = Color(0xFFF6EFE4), onBackground = Color(0xFF221813), surface = Color(0xFFFFFAF2), onSurface = Color(0xFF221813), surfaceVariant = Color(0xFFEBE0CE), onSurfaceVariant = Color(0xFF6B5A4E))
+    }
+    AppThemeMode.TINTED -> {
+        val tintBase = if (accent.luminance() < 0.08f) Color(0xFF2C2C34) else accent
+        val bg = lerp(Color(0xFFF6F6F8), tintBase, 0.11f)
+        val surf = lerp(Color(0xFFFFFFFF), tintBase, 0.07f)
+        val surfVar = lerp(Color(0xFFECECF0), tintBase, 0.15f)
+        val container = lerp(Color(0xFFF2F2F5), tintBase, 0.26f)
+        val onBg = lerp(Color(0xFF19181A), tintBase, 0.10f)
+        val onMuted = lerp(Color(0xFF5D5A62), tintBase, 0.18f)
+        lightColorScheme(primary = accent, onPrimary = safeOn(accent), primaryContainer = container, onPrimaryContainer = safeOn(container), background = bg, onBackground = onBg, surface = surf, onSurface = onBg, surfaceVariant = surfVar, onSurfaceVariant = onMuted)
+    }
     else -> {
         if (isPremium) {
             lightColorScheme(
@@ -345,7 +362,8 @@ private fun buildColorScheme(effectiveMode: AppThemeMode, accent: Color, isPremi
             if (mono) {
                 lightColorScheme(primary = Color(0xFF141416), onPrimary = Color.White, primaryContainer = Color(0xFFE3E3E7), onPrimaryContainer = Color(0xFF141416), background = Color(0xFFF4F4F6), onBackground = Color(0xFF141416), surface = Color.White, onSurface = Color(0xFF141416), surfaceVariant = Color(0xFFEAEAEF), onSurfaceVariant = Color(0xFF52525B))
             } else {
-                lightColorScheme(primary = accent, onPrimary = Color.White, primaryContainer = accent.copy(0.15f), onPrimaryContainer = Color(0xFF141418), background = Color(0xFFF5F5F7), onBackground = Color(0xFF141418), surface = Color.White, onSurface = Color(0xFF141418), surfaceVariant = Color(0xFFECECF0), onSurfaceVariant = Color(0xFF52525E))
+                val container = lerp(Color(0xFFF5F5F7), accent, 0.20f)
+                lightColorScheme(primary = accent, onPrimary = safeOn(accent), primaryContainer = container, onPrimaryContainer = safeOn(container), background = Color(0xFFF5F5F7), onBackground = Color(0xFF141418), surface = Color.White, onSurface = Color(0xFF141418), surfaceVariant = Color(0xFFECECF0), onSurfaceVariant = Color(0xFF52525E))
             }
         }
     }
@@ -361,7 +379,7 @@ private fun MediaController.currentMediaIds(): List<String> = List(mediaItemCoun
 fun HarmoniaRootApp() {
     val context = LocalContext.current; val scope = rememberCoroutineScope(); val prefs = remember { HarmoniaPrefs.prefs(context) }
 
-    var lang by remember { mutableStateOf(AppLang.entries.firstOrNull { it.code == prefs.getString("lang", "ru") } ?: AppLang.RU) }
+    var lang by remember { mutableStateOf(AppLang.entries.firstOrNull { it.code == prefs.getString("lang", "uk") } ?: AppLang.UK) }
     var themeMode by remember { mutableStateOf(AppThemeMode.entries.firstOrNull { it.id == prefs.getString("theme", "auto") } ?: AppThemeMode.AUTO) }
     var accentIndex by remember { mutableIntStateOf(prefs.getInt("accent_idx", AccentSwatches.lastIndex).coerceIn(0, AccentSwatches.lastIndex)) }
     var onboardingDone by remember { mutableStateOf(prefs.getBoolean("onboarding_done_v76", false)) }
@@ -412,6 +430,7 @@ fun HarmoniaRootApp() {
     var artCornerDp by remember { mutableFloatStateOf(prefs.getFloat("art_corner_dp", 16f)) }
     var oledDimCovers by remember { mutableStateOf(prefs.getBoolean("oled_dim_covers", false)) }
     var useMaterialYou by remember { mutableStateOf(prefs.getBoolean("use_material_you", false)) }
+    var activeSkin by remember { mutableStateOf(HarmoniaSkin.entries.firstOrNull { it.id == prefs.getString("active_skin", HarmoniaSkin.HARMONIA.id) } ?: HarmoniaSkin.HARMONIA) }
     var motionExtreme by remember { mutableStateOf(prefs.getBoolean("motion_extreme", false)) }
     var showExtremeWarning by remember { mutableStateOf(false) }
     var invertWaveformSeek by remember { mutableStateOf(prefs.getBoolean("invert_wf_seek", false)) }
@@ -469,7 +488,14 @@ fun HarmoniaRootApp() {
         }
     }
     LaunchedEffect(hasAudioPerm) {
-        if (hasAudioPerm) { val found = HarmoniaMediaScanner.scanTracksAsync(context); tracks.clear(); tracks.addAll(found); if (currentTrack == null && found.isNotEmpty()) currentTrack = found.first() }
+        if (hasAudioPerm) {
+            val found = HarmoniaMediaScanner.scanTracksAsync(context)
+            tracks.clear(); tracks.addAll(found)
+            if (currentTrack == null && found.isNotEmpty()) {
+                val savedId = prefs.getLong("last_track_id", -1L)
+                currentTrack = found.firstOrNull { it.id == savedId } ?: found.first()
+            }
+        }
     }
 
     var controller by remember { mutableStateOf<MediaController?>(null) }
@@ -515,8 +541,9 @@ fun HarmoniaRootApp() {
         mc.currentMediaItem?.mediaId?.toLongOrNull()?.let { activeId -> tracksSnapshot.firstOrNull { it.id == activeId }?.let { currentTrack = it } }
         val desiredIds = tracksSnapshot.map { it.id.toString() }
         if (mc.currentMediaIds() != desiredIds) {
-            val activeId = mc.currentMediaItem?.mediaId ?: currentTrack?.id?.toString()
-            val pos = if (mc.currentMediaItem != null) mc.currentPosition.coerceAtLeast(0L) else 0L
+            val savedId = prefs.getLong("last_track_id", -1L).takeIf { it > 0L }?.toString()
+            val activeId = mc.currentMediaItem?.mediaId ?: currentTrack?.id?.toString() ?: savedId
+            val pos = if (mc.currentMediaItem != null) mc.currentPosition.coerceAtLeast(0L) else prefs.getLong("last_position_ms", 0L).coerceAtLeast(0L)
             val wasPlaying = mc.isPlaying
             mc.setMediaItems(tracksSnapshot.toMediaItems(), desiredIds.indexOf(activeId).coerceAtLeast(0), pos)
             mc.repeatMode = if (repeatEnabled) Player.REPEAT_MODE_ALL else Player.REPEAT_MODE_OFF
@@ -609,10 +636,15 @@ fun HarmoniaRootApp() {
         currentWaveform = HarmoniaMediaScanner.getCachedWaveform(context, t.id)
         if (currentWaveform == null) currentWaveform = HarmoniaMediaScanner.extractRealWaveform(context, t)
         if (t.durationMs > 0) durationMs = t.durationMs
+        prefs.edit().putLong("last_track_id", t.id).apply()
+    }
+    LaunchedEffect(positionMs, isPlaying, currentTrack?.id) {
+        val tid = currentTrack?.id ?: return@LaunchedEffect
+        if (positionMs > 0L) prefs.edit().putLong("last_track_id", tid).putLong("last_position_ms", positionMs).apply()
     }
 
-    LaunchedEffect(lang, themeMode, accentIndex, onboardingDone, playerStyle, buttonStyle, seekbarStyle, blurMode, animPreset, visMode, outputProfile, trackSort, hapticLevel, blurIntensity, grainIntensity, beatGradientEnabled, warmBassEnabled, stereoBalanceEnabled, topBalance, bottomBalance) {
-        prefs.edit().putString("lang", lang.code).putString("theme", themeMode.id).putInt("accent_idx", accentIndex).putBoolean("onboarding_done_v76", onboardingDone).putString("player_style", playerStyle.id).putString("btn_style", buttonStyle.id).putString("seek_style", seekbarStyle.id).putString("blur_mode", blurMode.id).putString("anim_preset", animPreset.id).putString("vis_mode", visMode.id).putString("output_profile", outputProfile.id).putString("track_sort", trackSort.id).putInt("haptic_level", hapticLevel).putString("haptic_style", hapticStyle.id).putFloat("blur_dp", blurIntensity).putFloat("grain_lvl", grainIntensity).putBoolean("beat_gradient", beatGradientEnabled).putInt("min_dur_sec", minDurationSec).putBoolean("show_q_badge", showQualityBadge).putBoolean("keep_screen_on", keepScreenOn).putFloat("card_corner_dp", cardCornerDp).putFloat("art_corner_dp", artCornerDp).putBoolean("oled_dim_covers", oledDimCovers).putBoolean("use_material_you", useMaterialYou).putBoolean("motion_extreme", motionExtreme).putBoolean("invert_wf_seek", invertWaveformSeek).putBoolean("auto_switch_out", autoSwitchOutput).putString("font_preset", fontPreset.id).putFloat("text_scale", textScale).putFloat("ui_scale", uiScale).putString("list_density", listDensity.id).putBoolean("show_album_list", showAlbumInList).putBoolean("warm_bass", warmBassEnabled).putBoolean("stereo_bal_on", stereoBalanceEnabled).putFloat("top_bal", topBalance).putFloat("bot_bal", bottomBalance).apply()
+    LaunchedEffect(lang, themeMode, accentIndex, onboardingDone, playerStyle, activeSkin, buttonStyle, seekbarStyle, blurMode, animPreset, visMode, outputProfile, trackSort, hapticLevel, blurIntensity, grainIntensity, beatGradientEnabled, warmBassEnabled, stereoBalanceEnabled, topBalance, bottomBalance) {
+        prefs.edit().putString("lang", lang.code).putString("theme", themeMode.id).putInt("accent_idx", accentIndex).putBoolean("onboarding_done_v76", onboardingDone).putString("player_style", playerStyle.id).putString("btn_style", buttonStyle.id).putString("seek_style", seekbarStyle.id).putString("blur_mode", blurMode.id).putString("anim_preset", animPreset.id).putString("vis_mode", visMode.id).putString("output_profile", outputProfile.id).putString("track_sort", trackSort.id).putInt("haptic_level", hapticLevel).putString("haptic_style", hapticStyle.id).putFloat("blur_dp", blurIntensity).putFloat("grain_lvl", grainIntensity).putBoolean("beat_gradient", beatGradientEnabled).putInt("min_dur_sec", minDurationSec).putBoolean("show_q_badge", showQualityBadge).putBoolean("keep_screen_on", keepScreenOn).putFloat("card_corner_dp", cardCornerDp).putFloat("art_corner_dp", artCornerDp).putBoolean("oled_dim_covers", oledDimCovers).putBoolean("use_material_you", useMaterialYou).putString("active_skin", activeSkin.id).putBoolean("motion_extreme", motionExtreme).putBoolean("invert_wf_seek", invertWaveformSeek).putBoolean("auto_switch_out", autoSwitchOutput).putString("font_preset", fontPreset.id).putFloat("text_scale", textScale).putFloat("ui_scale", uiScale).putString("list_density", listDensity.id).putBoolean("show_album_list", showAlbumInList).putBoolean("warm_bass", warmBassEnabled).putBoolean("stereo_bal_on", stereoBalanceEnabled).putFloat("top_bal", topBalance).putFloat("bot_bal", bottomBalance).apply()
     }
 
     fun playTrack(track: AudioTrack, autoPlay: Boolean = true) {
@@ -656,7 +688,20 @@ fun HarmoniaRootApp() {
     }
 
     val dynamicSwatches = AccentSwatches.dropLast(1) + listOf(when (effMode) { AppThemeMode.OLED, AppThemeMode.TONAL -> Color.White; else -> Color(0xFF141416) })
-    val colors = if (useMaterialYou && !isFakePremium && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) { if (isDarkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context) } else buildColorScheme(effMode, accent, isFakePremium)
+    val colors = when {
+        activeSkin == HarmoniaSkin.IMMERSED -> if (isDarkTheme) {
+            darkColorScheme(primary = Color(0xFFFA2D48), onPrimary = Color.White, primaryContainer = Color(0xFF2C1217), onPrimaryContainer = Color.White, background = Color.Black, onBackground = Color.White, surface = Color(0xFF1C1C1E), onSurface = Color.White, surfaceVariant = Color(0xFF2C2C2E), onSurfaceVariant = Color(0xFF98989F))
+        } else {
+            lightColorScheme(primary = Color(0xFFFA2D48), onPrimary = Color.White, primaryContainer = Color(0xFFFFE5E8), onPrimaryContainer = Color(0xFF3A000C), background = Color.White, onBackground = Color.Black, surface = Color(0xFFF2F2F7), onSurface = Color.Black, surfaceVariant = Color(0xFFE5E5EA), onSurfaceVariant = Color(0xFF6E6E73))
+        }
+        activeSkin == HarmoniaSkin.RETRO_CLASSIC -> if (isDarkTheme) {
+            darkColorScheme(primary = Color(0xFF0A84FF), onPrimary = Color.White, primaryContainer = Color(0xFF102A44), onPrimaryContainer = Color.White, background = Color.Black, onBackground = Color.White, surface = Color(0xFF1C1C1E), onSurface = Color.White, surfaceVariant = Color(0xFF2C2C2E), onSurfaceVariant = Color(0xFF8E8E93))
+        } else {
+            lightColorScheme(primary = Color(0xFF007AFF), onPrimary = Color.White, primaryContainer = Color(0xFFE5F1FF), onPrimaryContainer = Color(0xFF003166), background = Color.White, onBackground = Color.Black, surface = Color(0xFFF2F2F7), onSurface = Color.Black, surfaceVariant = Color(0xFFE5E5EA), onSurfaceVariant = Color(0xFF7D7D84))
+        }
+        useMaterialYou && activeSkin.allowsMaterialYou && !isFakePremium && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> if (isDarkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        else -> buildColorScheme(effMode, accent, isFakePremium)
+    }
     val friendlyDevice = remember { resolveFriendlyDeviceName(Build.MODEL) }
     val bassEnergy by HarmoniaAudioHub.bassEnergy.collectAsState()
     val midEnergy by HarmoniaAudioHub.midEnergy.collectAsState()
@@ -721,7 +766,28 @@ fun HarmoniaRootApp() {
                                 label = "nav_morph"
                             ) { navIdx ->
                                 when (navIdx) {
-                                    0, 1 -> TracksScreen(if (navIdx == 1) filteredFavTracks else filteredAllTracks, currentTrack, isPlaying, favoriteIds, navIdx == 1, trackSort, showSearch, searchQuery, if (navIdx == 1) favsListState else tracksListState, lang, accent, grainIntensity, motionProfile, hazeState = hazeState, onSortChange = { trackSort = it; HarmoniaHaptics.tick(context, hapticLevel) }, onToggleSearch = { showSearch = !showSearch; if (!showSearch) searchQuery = "" }, onSearchChange = { searchQuery = it }, onRescan = { scope.launch { val found = HarmoniaMediaScanner.scanTracksAsync(context); tracks.clear(); tracks.addAll(found); HarmoniaHaptics.softSwell(context, hapticLevel) } }, onTrackClick = { playTrack(it, true) }, onToggleFavorite = { toggleFavorite(it) }, cardCornerDp = cardCornerDp, artCornerDp = artCornerDp, showQualityBadge = showQualityBadge, oledDimCovers = oledDimCovers && isDarkTheme, listDensity = listDensity, showAlbumInList = showAlbumInList, onPlayRandom = { val pool = if (navIdx == 1) filteredFavTracks else filteredAllTracks; if (pool.isNotEmpty()) playTrack(pool.random(), true) })
+                                    0, 1 -> {
+                                        val activeList = if (navIdx == 1) filteredFavTracks else filteredAllTracks
+                                        val activeListState = if (navIdx == 1) favsListState else tracksListState
+                                        when (activeSkin) {
+                                            HarmoniaSkin.IMMERSED -> SkinImmersedTracks(
+                                                tracks = activeList, currentTrack = currentTrack, favoriteIds = favoriteIds,
+                                                searchQuery = searchQuery, listState = activeListState, isDark = isDarkTheme, lang = lang,
+                                                onSearchChange = { searchQuery = it }, onTrackClick = { playTrack(it, true) }, onToggleFavorite = { toggleFavorite(it) }
+                                            )
+                                            HarmoniaSkin.MATERIAL_EXPRESSIVE -> SkinMaterialTracks(
+                                                tracks = activeList, currentTrack = currentTrack, favoriteIds = favoriteIds,
+                                                searchQuery = searchQuery, listState = activeListState, lang = lang,
+                                                onSearchChange = { searchQuery = it }, onTrackClick = { playTrack(it, true) }, onToggleFavorite = { toggleFavorite(it) }
+                                            )
+                                            HarmoniaSkin.RETRO_CLASSIC -> SkinRetroTracks(
+                                                tracks = activeList, currentTrack = currentTrack,
+                                                searchQuery = searchQuery, listState = activeListState, isDark = isDarkTheme, lang = lang,
+                                                onSearchChange = { searchQuery = it }, onTrackClick = { playTrack(it, true) }, onToggleFavorite = { toggleFavorite(it) }
+                                            )
+                                            HarmoniaSkin.HARMONIA -> TracksScreen(activeList, currentTrack, isPlaying, favoriteIds, navIdx == 1, trackSort, showSearch, searchQuery, activeListState, lang, accent, grainIntensity, motionProfile, hazeState = hazeState, onSortChange = { trackSort = it; HarmoniaHaptics.tick(context, hapticLevel) }, onToggleSearch = { showSearch = !showSearch; if (!showSearch) searchQuery = "" }, onSearchChange = { searchQuery = it }, onRescan = { scope.launch { val found = HarmoniaMediaScanner.scanTracksAsync(context); tracks.clear(); tracks.addAll(found); HarmoniaHaptics.softSwell(context, hapticLevel) } }, onTrackClick = { playTrack(it, true) }, onToggleFavorite = { toggleFavorite(it) }, cardCornerDp = cardCornerDp, artCornerDp = artCornerDp, showQualityBadge = showQualityBadge, oledDimCovers = oledDimCovers && isDarkTheme, listDensity = listDensity, showAlbumInList = showAlbumInList, onPlayRandom = { if (activeList.isNotEmpty()) playTrack(activeList.random(), true) })
+                                        }
+                                    }
                                     2 -> SettingsScreen(
                                         settingsSubpage, { settingsSubpage = it; HarmoniaHaptics.tick(context, hapticLevel) },
                                         lang, themeMode, accentIndex, dynamicSwatches, playerStyle, buttonStyle, seekbarStyle, blurMode,
@@ -766,6 +832,8 @@ fun HarmoniaRootApp() {
                                         onClearCaches = { HarmoniaMediaScanner.clearCaches(context); currentWaveform = null },
                                         useMaterialYou = useMaterialYou,
                                         onMaterialYouChange = { useMaterialYou = it },
+                                        activeSkin = activeSkin,
+                                        onActiveSkinChange = { activeSkin = it; HarmoniaHaptics.tick(context, hapticLevel) },
                                         motionExtreme = motionExtreme,
                                         onRequestExtremeMode = { showExtremeWarning = true },
                                         onDisableExtremeMode = { motionExtreme = false; prefs.edit().putBoolean("motion_extreme", false).apply() },
@@ -825,7 +893,6 @@ fun HarmoniaRootApp() {
                                             )
                                         )
                                     )
-                                    .matteGrainOverlay((grainIntensity * 0.55f).coerceAtLeast(0.24f), colors.surfaceVariant)
                             )
                             Box(modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(bottom = 10.dp)) {
                             Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -859,7 +926,7 @@ fun HarmoniaRootApp() {
                             }
                         }
 
-                        Column(modifier = Modifier.align(Alignment.BottomCenter).zIndex(4f).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, colors.background.copy(0.62f), colors.background.copy(0.94f), colors.background))).matteGrainOverlay(grainIntensity * 0.45f, colors.surfaceVariant).padding(top = 22.dp)) {
+                        Column(modifier = Modifier.align(Alignment.BottomCenter).zIndex(4f).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, colors.background.copy(0.62f), colors.background.copy(0.94f), colors.background))).padding(top = 22.dp)) {
                             currentTrack?.let { ct -> MiniPlayerBar(ct, currentBitmap, isPlaying, { (positionMs.toFloat() / durationMs.coerceAtLeast(1L)).coerceIn(0f, 1f) }, accent, grainIntensity, motionProfile.glassAlpha, hazeState = hazeState, blurDp = motionProfile.effectiveBlurDp, noiseFactor = motionProfile.hazeNoiseFactor, onOpen = { openFullPlayer() }, onTogglePlay = { togglePlayPause() }, onNext = { skipNext() }, onPrev = { skipPrev() }) }
                             HarmoniaBottomNav(currentNavIndex, favoriteIds.size, lang, grainIntensity, motionProfile.glassAlpha, hazeState = hazeState, blurDp = motionProfile.effectiveBlurDp, noiseFactor = motionProfile.hazeNoiseFactor) { navigateToNavIndex(it) }
                         }
@@ -867,7 +934,28 @@ fun HarmoniaRootApp() {
                         if (showPlayerOverlay) {
                             Box(modifier = Modifier.fillMaxSize().zIndex(20f)) {
                                 currentTrack?.let { track ->
-                                    FullPlayerScreen(
+                                    val skinState = PlayerSkinState(
+                                        track = track, bitmap = currentBitmap, isPlaying = isPlaying,
+                                        isFavorite = favoriteIds.contains(track.id), shuffleEnabled = shuffleEnabled,
+                                        repeatEnabled = repeatEnabled, positionProvider = { positionMs },
+                                        durationMs = durationMs, speed = engineState.speed, accent = colors.primary,
+                                        isDark = isDarkTheme, lang = lang,
+                                        onSeekTo = { targetMs -> positionMs = targetMs; controller?.seekTo(targetMs) },
+                                        onTogglePlay = { togglePlayPause() }, onNext = { skipNext() }, onPrev = { skipPrev() },
+                                        onToggleShuffle = { shuffleEnabled = !shuffleEnabled; controller?.shuffleModeEnabled = shuffleEnabled },
+                                        onToggleRepeat = { repeatEnabled = !repeatEnabled; controller?.repeatMode = if (repeatEnabled) Player.REPEAT_MODE_ALL else Player.REPEAT_MODE_OFF },
+                                        onToggleFavorite = { toggleFavorite(track) }, onCollapse = { closeFullPlayer() },
+                                        onCycleSpeed = {
+                                            val speeds = listOf(1.0f, 1.25f, 1.5f, 2.0f, 0.75f)
+                                            val next = speeds[(speeds.indexOfFirst { kotlin.math.abs(it - engineState.speed) < 0.05f }.coerceAtLeast(0) + 1) % speeds.size]
+                                            engineState = engineState.copy(speed = next)
+                                        }
+                                    )
+                                    when (activeSkin) {
+                                        HarmoniaSkin.IMMERSED -> SkinImmersedPlayer(skinState)
+                                        HarmoniaSkin.MATERIAL_EXPRESSIVE -> SkinMaterialExpressivePlayer(skinState)
+                                        HarmoniaSkin.RETRO_CLASSIC -> SkinRetroClassicPlayer(skinState)
+                                        HarmoniaSkin.HARMONIA -> FullPlayerScreen(
                                         track, currentBitmap, currentWaveform, isPlaying, favoriteIds.contains(track.id),
                                         shuffleEnabled, repeatEnabled, { positionMs }, durationMs, playerStyle, buttonStyle,
                                         seekbarStyle, blurMode, visMode, fftBars, friendlyDevice, outputProfile, accent, dspActive,
@@ -889,6 +977,7 @@ fun HarmoniaRootApp() {
                                         invertWaveformSeek = invertWaveformSeek,
                                         motionExtreme = motionExtreme
                                     )
+                                    }
                                 }
                             }
                         }
