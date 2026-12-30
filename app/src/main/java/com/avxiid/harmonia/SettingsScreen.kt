@@ -102,52 +102,30 @@ import kotlin.math.sin
 private fun HarmoniaOnlyLock(
     locked: Boolean,
     lang: AppLang,
+    onLockedTap: (String) -> Unit,
     content: @Composable () -> Unit
 ) {
     if (!locked) {
         content()
         return
     }
-    val ctx = LocalContext.current
     val msg = tr(
         lang,
-        "Доступно только в родном оформлении Harmonia",
-        "Доступно лише в рідному оформленні Harmonia",
-        "Available only in the native Harmonia skin"
+        "Только в родном оформлении Harmonia",
+        "Лише в рідному оформленні Harmonia",
+        "Only in native Harmonia skin"
     )
     Box(modifier = Modifier.fillMaxWidth()) {
-        Box(modifier = Modifier.fillMaxWidth().alpha(0.38f)) {
+        Box(modifier = Modifier.fillMaxWidth().alpha(0.36f)) {
             content()
         }
-        // Intercept all taps/drags so sliders and switches are truly disabled
         Box(
             modifier = Modifier
                 .matchParentSize()
                 .pointerInput(msg) {
-                    detectTapGestures {
-                        Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
-                    }
+                    detectTapGestures { onLockedTap(msg) }
                 }
-        ) {
-            Surface(
-                color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.94f),
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.align(Alignment.TopEnd).padding(top = 12.dp, end = 14.dp)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(Icons.Rounded.Lock, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(13.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text(
-                        "Harmonia",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
-        }
+        )
     }
 }
 
@@ -235,6 +213,8 @@ fun SettingsScreen(
     onMaterialYouChange: (Boolean) -> Unit = {},
     activeSkin: HarmoniaSkin = HarmoniaSkin.HARMONIA,
     onActiveSkinChange: (HarmoniaSkin) -> Unit = {},
+    onLockedNotice: (String) -> Unit = {},
+    onApplyDeviceTier: (DeviceTier) -> Unit = {},
     motionExtreme: Boolean = false,
     onRequestExtremeMode: () -> Unit = {},
     onDisableExtremeMode: () -> Unit = {},
@@ -279,15 +259,43 @@ fun SettingsScreen(
             when (page) {
                 SettingsSubpage.NONE -> {
                     val isNativeSkin = activeSkin == HarmoniaSkin.HARMONIA
+                    ExpressiveSectionCard(tr(lang, "Оформление плеера", "Оформлення плеєра", "Player Skin")) {
+                        HarmoniaSkin.entries.forEach { sk ->
+                            val sel = sk == activeSkin
+                            Surface(
+                                onClick = { onActiveSkinChange(sk) },
+                                shape = RoundedCornerShape(22.dp),
+                                color = if (sel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(0.5f),
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
+                            ) {
+                                Row(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            sk.label,
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = if (sel) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
+                                        )
+                                        Text(
+                                            tr(lang, sk.descRu, sk.descUk, sk.descEn),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = if (sel) MaterialTheme.colorScheme.onPrimaryContainer.copy(0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                    if (sel) Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
+                                }
+                            }
+                        }
+                    }
+
                     Text(tr(lang, "Опции", "Опції", "Options"), style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onBackground)
                     SettingsHubCard(Icons.Rounded.Equalizer, tr(lang, "Звук и Harmonia Engine", "Звук і Harmonia Engine", "Sound & Harmonia Engine"), if (engine.enabled) tr(lang, "Активен • ${engine.preset.labelRu} • BETA", "Активний • ${engine.preset.labelUk} • BETA", "Active • ${engine.preset.labelEn} • BETA") else tr(lang, "Эквалайзер, Reverb, Stereo, Sub-Bass и спектр", "Еквалайзер, Reverb, Stereo, Sub-Bass і спектр", "EQ, Reverb, Stereo, Sub-Bass & FFT"), if (engine.enabled) "ON" else "BETA") { onNavigate(SettingsSubpage.AUDIO_EQ) }
                     SettingsHubCard(Icons.Rounded.GraphicEq, tr(lang, "Продвинутый звук (PRO DSP)", "Просунутий звук (PRO DSP)", "Advanced Audio (PRO DSP)"), tr(lang, "7 студийных профилей, HPF реверба и Fade-in", "7 студійних профілів, HPF ревербу і Fade-in", "7 studio profiles, reverb HPF & Fade-in"), "PRO") { onNavigate(SettingsSubpage.PRO_DSP) }
                     SettingsHubCard(Icons.Rounded.Speaker, tr(lang, "Устройство и вывод", "Пристрій і вивід", "Device & Output"), if (isS21U) tr(lang, "Galaxy S21 Ultra • виброотклик и движки BETA", "Galaxy S21 Ultra • вібровідгук і рушії BETA", "Galaxy S21 Ultra • haptics & BETA engines") else tr(lang, "Профиль S21U заблокирован • вибро и вывод", "Профіль S21U заблоковано • вібро і вивід", "S21U locked • haptics & output"), if (warmBassEnabled && isS21U) "WARM" else null) { onNavigate(SettingsSubpage.DEVICE_OUTPUT) }
                     SettingsHubCard(Icons.Rounded.Palette, tr(lang, "Внешний вид и стекло", "Зовнішній вигляд і скло", "Appearance & Glass"), tr(lang, "Темы, акценты, блюр, зерно и стили плеера", "Теми, акценти, блюр, зерно і стилі плеєра", "Themes, blur, grain & player styles")) { onNavigate(SettingsSubpage.APPEARANCE) }
-                    HarmoniaOnlyLock(locked = !isNativeSkin, lang = lang) { SettingsHubCard(Icons.Rounded.AutoAwesome, tr(lang, "Анимации и Harmonia Motion", "Анімації та Harmonia Motion", "Animations & Harmonia Motion"), tr(lang, "Единый движок физики, блюр и 6 пресетов", "Єдиний рушій фізики, блюр і 6 пресетів", "Motion engine, blur modes & 6 presets")) { onNavigate(SettingsSubpage.ANIMATIONS) } }
+                    HarmoniaOnlyLock(locked = !isNativeSkin, lang = lang, onLockedTap = onLockedNotice) { SettingsHubCard(Icons.Rounded.AutoAwesome, tr(lang, "Анимации и Harmonia Motion", "Анімації та Harmonia Motion", "Animations & Harmonia Motion"), tr(lang, "Единый движок физики, блюр и 6 пресетов", "Єдиний рушій фізики, блюр і 6 пресетів", "Motion engine, blur modes & 6 presets")) { onNavigate(SettingsSubpage.ANIMATIONS) } }
                     SettingsHubCard(Icons.Rounded.Widgets, tr(lang, "Виджет", "Віджет", "Widget"), tr(lang, "Адаптивный Material You (2×2 / 4×1 / 4×2)", "Адаптивний Material You (2×2 / 4×1 / 4×2)", "Adaptive Material You (2×2 / 4×1 / 4×2)"), "NEW") { onNavigate(SettingsSubpage.WIDGET) }
                     SettingsHubCard(Icons.Rounded.LibraryMusic, tr(lang, "Библиотека и воспроизведение", "Бібліотека та відтворення", "Library & Playback"), tr(lang, "Статистика, фильтр длительности, Keep Screen On", "Статистика, фільтр тривалості, Keep Screen On", "Stats, duration filter & Keep Screen On")) { onNavigate(SettingsSubpage.LIBRARY) }
-                    HarmoniaOnlyLock(locked = !isNativeSkin, lang = lang) { SettingsHubCard(Icons.Rounded.Tune, tr(lang, "Тонкая кастомизация", "Тонка кастомізація", "Fine Customization"), tr(lang, "Скругления карточек, обложек и ночной диммер", "Заокруглення карток, обкладинок і нічний диммер", "Card/cover radii & OLED dimmer")) { onNavigate(SettingsSubpage.CUSTOMIZE) } }
+                    HarmoniaOnlyLock(locked = !isNativeSkin, lang = lang, onLockedTap = onLockedNotice) { SettingsHubCard(Icons.Rounded.Tune, tr(lang, "Тонкая кастомизация", "Тонка кастомізація", "Fine Customization"), tr(lang, "Скругления карточек, обложек и ночной диммер", "Заокруглення карток, обкладинок і нічний диммер", "Card/cover radii & OLED dimmer")) { onNavigate(SettingsSubpage.CUSTOMIZE) } }
                     SettingsHubCard(Icons.Rounded.Science, tr(lang, "Экспериментальные (LAB)", "Експериментальні (LAB)", "Experimental (LAB)"), tr(lang, "Direct Bypass, очистка кэша волн и обложек", "Direct Bypass, очищення кешу хвиль і обкладинок", "Direct Bypass & cache tools"), "LAB") { onNavigate(SettingsSubpage.LAB) }
                 }
 
@@ -420,6 +428,8 @@ fun SettingsScreen(
                 }
 
                 SettingsSubpage.DEVICE_OUTPUT -> {
+                    val devCtx = LocalContext.current
+                    DeviceProfilePreviewCard(context = devCtx, lang = lang, accent = accent, onApplyProfile = onApplyDeviceTier)
                     ExpressiveSectionCard(if (isS21U) tr(lang, "Galaxy S21 Ultra • Без root", "Galaxy S21 Ultra • Без root", "Galaxy S21 Ultra • No Root") else tr(lang, "Режим S21 Ultra (ограничен)", "Режим S21 Ultra (обмежений)", "S21 Ultra Mode (Locked)")) {
                         Column(modifier = Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
                             AcousticPulseAnimation(accent = accent, active = warmBassEnabled && isS21U && isPlaying)
@@ -481,9 +491,19 @@ fun SettingsScreen(
                 SettingsSubpage.APPEARANCE -> {
                     val isNativeSkin = activeSkin == HarmoniaSkin.HARMONIA
                     ExpressiveSectionCard(tr(lang, "Тема и 12 акцентов (включая ч/б)", "Тема та 12 акцентів (включно з ч/б)", "Theme & 12 Accents (incl. B/W)")) {
-                        Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) { AppThemeMode.entries.forEach { m -> FilterPill(tr(lang, m.labelRu, m.labelUk, m.labelEn), m == themeMode) { onThemeChange(m) } } }
+                        Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            AppThemeMode.entries.forEach { m ->
+                                val allowed = activeSkin.allowsMaterialYou || m == AppThemeMode.AUTO || m == AppThemeMode.LIGHT || m == AppThemeMode.OLED
+                                Box(modifier = Modifier.alpha(if (allowed) 1f else 0.36f)) {
+                                    FilterPill(tr(lang, m.labelRu, m.labelUk, m.labelEn), m == themeMode) {
+                                        if (allowed) onThemeChange(m)
+                                        else onLockedNotice(tr(lang, "Эта тема недоступна для ${activeSkin.label}", "Ця тема недоступна для ${activeSkin.label}", "Unavailable in ${activeSkin.label} skin"))
+                                    }
+                                }
+                            }
+                        }
                         Spacer(Modifier.height(10.dp))
-                        HarmoniaOnlyLock(locked = !activeSkin.allowsMaterialYou, lang = lang) {
+                        HarmoniaOnlyLock(locked = !activeSkin.allowsMaterialYou, lang = lang, onLockedTap = onLockedNotice) {
                         EngineSwitchRow(
                             tr(lang, "Адаптивный Material You ★ Рекомендуем", "Адаптивний Material You ★ Рекомендуємо", "Adaptive Material You ★ Recommended"),
                             if (activeSkin.allowsMaterialYou) {
@@ -497,45 +517,41 @@ fun SettingsScreen(
                         )
                         }
                         Spacer(Modifier.height(14.dp))
-                        accentSwatches.chunked(6).forEachIndexed { rowIdx, rowColors ->
-                            Row(modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                                rowColors.forEachIndexed { colIdx, col ->
-                                    val idx = rowIdx * 6 + colIdx; val sel = idx == accentIndex
-                                    Box(modifier = Modifier.size(40.dp).clip(CircleShape).background(col).border(if (sel) 2.5.dp else 1.dp, if (sel) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant.copy(0.28f), CircleShape).clickable { onAccentChange(idx) }, contentAlignment = Alignment.Center) {
-                                        if (sel) Icon(Icons.Rounded.Check, null, tint = if (col == Color.White) Color.Black else Color.White, modifier = Modifier.size(18.dp))
+                        val swatchesLocked = !activeSkin.allowsMaterialYou
+                        val swatchesDimmed = swatchesLocked || useMaterialYou
+                        Column(modifier = Modifier.fillMaxWidth().alpha(if (swatchesDimmed) 0.38f else 1f)) {
+                            accentSwatches.chunked(6).forEachIndexed { rowIdx, rowColors ->
+                                Row(modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                                    rowColors.forEachIndexed { colIdx, col ->
+                                        val idx = rowIdx * 6 + colIdx; val sel = idx == accentIndex && !useMaterialYou && !swatchesLocked
+                                        Box(
+                                            modifier = Modifier
+                                                .size(40.dp)
+                                                .clip(CircleShape)
+                                                .background(col)
+                                                .border(
+                                                    if (sel) 2.5.dp else 1.dp,
+                                                    if (sel) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant.copy(0.28f),
+                                                    CircleShape
+                                                )
+                                                .clickable {
+                                                    if (swatchesLocked) {
+                                                        onLockedNotice(tr(lang, "Цвета фиксированы для ${activeSkin.label}", "Кольори фіксовані для ${activeSkin.label}", "Colors are fixed for ${activeSkin.label}"))
+                                                    } else {
+                                                        if (useMaterialYou) onMaterialYouChange(false)
+                                                        onAccentChange(idx)
+                                                    }
+                                                },
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            if (sel) Icon(Icons.Rounded.Check, null, tint = if (col == Color.White) Color.Black else Color.White, modifier = Modifier.size(18.dp))
+                                        }
                                     }
                                 }
                             }
                         }
                     }
-                    ExpressiveSectionCard(tr(lang, "Оформление плеера", "Оформлення плеєра", "Player Skin")) {
-                        HarmoniaSkin.entries.forEach { sk ->
-                            val sel = sk == activeSkin
-                            Surface(
-                                onClick = { onActiveSkinChange(sk) },
-                                shape = RoundedCornerShape(22.dp),
-                                color = if (sel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(0.5f),
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
-                            ) {
-                                Row(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            sk.label,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            color = if (sel) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
-                                        )
-                                        Text(
-                                            tr(lang, sk.descRu, sk.descUk, sk.descEn),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = if (sel) MaterialTheme.colorScheme.onPrimaryContainer.copy(0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                    if (sel) Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                                }
-                            }
-                        }
-                    }
-                    HarmoniaOnlyLock(locked = !isNativeSkin, lang = lang) {
+                    HarmoniaOnlyLock(locked = !isNativeSkin, lang = lang, onLockedTap = onLockedNotice) {
                     ExpressiveSectionCard(tr(lang, "Стиль плеера", "Стиль плеєра", "Player Style")) {
                         PlayerStyle.entries.forEach { st ->
                             val sel = st == playerStyle
@@ -549,7 +565,7 @@ fun SettingsScreen(
                         }
                     }
                     }
-                    HarmoniaOnlyLock(locked = !isNativeSkin, lang = lang) {
+                    HarmoniaOnlyLock(locked = !isNativeSkin, lang = lang, onLockedTap = onLockedNotice) {
                     ExpressiveSectionCard(tr(lang, "Режимы блюра и зернистость", "Режими блюру та зернистість", "Blur Modes & Grain")) {
                         SegmentedChoiceRow(BlurMode.entries.map { it to tr(lang, it.ru, it.uk, it.en) }, blurMode, accent, onBlurModeChange)
                         Spacer(Modifier.height(12.dp))
@@ -562,7 +578,7 @@ fun SettingsScreen(
                         }
                     }
                     }
-                    HarmoniaOnlyLock(locked = !isNativeSkin, lang = lang) {
+                    HarmoniaOnlyLock(locked = !isNativeSkin, lang = lang, onLockedTap = onLockedNotice) {
                     ExpressiveSectionCard(tr(lang, "Стиль кнопок (6 вариантов)", "Стиль кнопок (6 варіантів)", "Button Style (6 options)")) {
                         ButtonStyle.entries.forEach { st ->
                             val sel = st == buttonStyle
@@ -576,7 +592,7 @@ fun SettingsScreen(
                         }
                     }
                     }
-                    HarmoniaOnlyLock(locked = !isNativeSkin, lang = lang) {
+                    HarmoniaOnlyLock(locked = !isNativeSkin, lang = lang, onLockedTap = onLockedNotice) {
                     ExpressiveSectionCard(tr(lang, "Стиль дорожки (6 вариантов)", "Стиль доріжки (6 варіантів)", "Seekbar Style (6 options)")) {
                         SeekbarStyle.entries.forEach { st ->
                             val sel = st == seekbarStyle

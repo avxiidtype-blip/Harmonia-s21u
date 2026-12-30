@@ -385,6 +385,8 @@ fun HarmoniaRootApp() {
     var onboardingDone by remember { mutableStateOf(prefs.getBoolean("onboarding_done_v76", false)) }
     var isFakePremium by remember { mutableStateOf(prefs.getBoolean("fake_premium", false)) }
     var showPremiumDialog by remember { mutableStateOf(false) }
+    var lockNoticeText by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(lockNoticeText) { if (lockNoticeText != null) { delay(1900L); lockNoticeText = null } }
     var showSplash by remember { mutableStateOf(true) }
     var playerStyle by remember { mutableStateOf(PlayerStyle.entries.firstOrNull { it.id == prefs.getString("player_style", "classic") } ?: PlayerStyle.CLASSIC) }
     var buttonStyle by remember { mutableStateOf(ButtonStyle.entries.firstOrNull { it.id == prefs.getString("btn_style", "expressive") } ?: ButtonStyle.EXPRESSIVE) }
@@ -785,7 +787,7 @@ fun HarmoniaRootApp() {
                                                 searchQuery = searchQuery, listState = activeListState, isDark = isDarkTheme, lang = lang,
                                                 onSearchChange = { searchQuery = it }, onTrackClick = { playTrack(it, true) }, onToggleFavorite = { toggleFavorite(it) }
                                             )
-                                            HarmoniaSkin.HARMONIA -> TracksScreen(activeList, currentTrack, isPlaying, favoriteIds, navIdx == 1, trackSort, showSearch, searchQuery, activeListState, lang, accent, grainIntensity, motionProfile, hazeState = hazeState, onSortChange = { trackSort = it; HarmoniaHaptics.tick(context, hapticLevel) }, onToggleSearch = { showSearch = !showSearch; if (!showSearch) searchQuery = "" }, onSearchChange = { searchQuery = it }, onRescan = { scope.launch { val found = HarmoniaMediaScanner.scanTracksAsync(context); tracks.clear(); tracks.addAll(found); HarmoniaHaptics.softSwell(context, hapticLevel) } }, onTrackClick = { playTrack(it, true) }, onToggleFavorite = { toggleFavorite(it) }, cardCornerDp = cardCornerDp, artCornerDp = artCornerDp, showQualityBadge = showQualityBadge, oledDimCovers = oledDimCovers && isDarkTheme, listDensity = listDensity, showAlbumInList = showAlbumInList, onPlayRandom = { if (activeList.isNotEmpty()) playTrack(activeList.random(), true) })
+                                            HarmoniaSkin.HARMONIA -> TracksScreen(activeList, currentTrack, isPlaying, favoriteIds, navIdx == 1, trackSort, showSearch, searchQuery, activeListState, lang, colors.primary, grainIntensity, motionProfile, hazeState = hazeState, onSortChange = { trackSort = it; HarmoniaHaptics.tick(context, hapticLevel) }, onToggleSearch = { showSearch = !showSearch; if (!showSearch) searchQuery = "" }, onSearchChange = { searchQuery = it }, onRescan = { scope.launch { val found = HarmoniaMediaScanner.scanTracksAsync(context); tracks.clear(); tracks.addAll(found); HarmoniaHaptics.softSwell(context, hapticLevel) } }, onTrackClick = { playTrack(it, true) }, onToggleFavorite = { toggleFavorite(it) }, cardCornerDp = cardCornerDp, artCornerDp = artCornerDp, showQualityBadge = showQualityBadge, oledDimCovers = oledDimCovers && isDarkTheme, listDensity = listDensity, showAlbumInList = showAlbumInList, onPlayRandom = { if (activeList.isNotEmpty()) playTrack(activeList.random(), true) })
                                         }
                                     }
                                     2 -> SettingsScreen(
@@ -834,6 +836,8 @@ fun HarmoniaRootApp() {
                                         onMaterialYouChange = { useMaterialYou = it },
                                         activeSkin = activeSkin,
                                         onActiveSkinChange = { activeSkin = it; HarmoniaHaptics.tick(context, hapticLevel) },
+                                        onLockedNotice = { msg -> lockNoticeText = msg; HarmoniaHaptics.tick(context, hapticLevel) },
+                                        onApplyDeviceTier = { tier -> blurIntensity = tier.recBlurDp; grainIntensity = tier.recGrain; blurMode = tier.recBlurMode; beatGradientEnabled = tier.recBeatGradient; motionExtreme = tier.recMotionExtreme; lockNoticeText = tr(lang, "Профиль ${tier.badge} применён", "Профіль ${tier.badge} застосовано", "${tier.badge} profile applied"); HarmoniaHaptics.softSwell(context, hapticLevel) },
                                         motionExtreme = motionExtreme,
                                         onRequestExtremeMode = { showExtremeWarning = true },
                                         onDisableExtremeMode = { motionExtreme = false; prefs.edit().putBoolean("motion_extreme", false).apply() },
@@ -927,7 +931,7 @@ fun HarmoniaRootApp() {
                         }
 
                         Column(modifier = Modifier.align(Alignment.BottomCenter).zIndex(4f).fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, colors.background.copy(0.62f), colors.background.copy(0.94f), colors.background))).padding(top = 22.dp)) {
-                            currentTrack?.let { ct -> MiniPlayerBar(ct, currentBitmap, isPlaying, { (positionMs.toFloat() / durationMs.coerceAtLeast(1L)).coerceIn(0f, 1f) }, accent, grainIntensity, motionProfile.glassAlpha, hazeState = hazeState, blurDp = motionProfile.effectiveBlurDp, noiseFactor = motionProfile.hazeNoiseFactor, onOpen = { openFullPlayer() }, onTogglePlay = { togglePlayPause() }, onNext = { skipNext() }, onPrev = { skipPrev() }) }
+                            currentTrack?.let { ct -> MiniPlayerBar(ct, currentBitmap, isPlaying, { (positionMs.toFloat() / durationMs.coerceAtLeast(1L)).coerceIn(0f, 1f) }, colors.primary, grainIntensity, motionProfile.glassAlpha, hazeState = hazeState, blurDp = motionProfile.effectiveBlurDp, noiseFactor = motionProfile.hazeNoiseFactor, onOpen = { openFullPlayer() }, onTogglePlay = { togglePlayPause() }, onNext = { skipNext() }, onPrev = { skipPrev() }) }
                             HarmoniaBottomNav(currentNavIndex, favoriteIds.size, lang, grainIntensity, motionProfile.glassAlpha, hazeState = hazeState, blurDp = motionProfile.effectiveBlurDp, noiseFactor = motionProfile.hazeNoiseFactor) { navigateToNavIndex(it) }
                         }
 
@@ -991,6 +995,40 @@ fun HarmoniaRootApp() {
                                     )
                                     }
                                     }
+                                }
+                            }
+                        }
+
+                        
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = lockNoticeText != null,
+                            enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(180)) + androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(220)) { -it / 2 },
+                            exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(180)) + androidx.compose.animation.slideOutVertically(androidx.compose.animation.core.tween(180)) { -it / 2 },
+                            modifier = Modifier
+                                .align(Alignment.TopCenter)
+                                .statusBarsPadding()
+                                .padding(top = 68.dp, start = 20.dp, end = 20.dp)
+                                .zIndex(30f)
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(22.dp),
+                                color = colors.surface.copy(alpha = 0.94f),
+                                shadowElevation = 10.dp,
+                                modifier = Modifier.border(1.dp, colors.primary.copy(alpha = 0.28f), RoundedCornerShape(22.dp))
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(Icons.Rounded.Lock, null, tint = colors.primary, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(8.dp))
+                                    Text(
+                                        text = lockNoticeText.orEmpty(),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = colors.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
+                                    )
                                 }
                             }
                         }

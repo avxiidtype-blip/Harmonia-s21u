@@ -282,7 +282,7 @@ private data class ChangelogEntry(
 
 private val FullChangelog = listOf(
     ChangelogEntry(
-        "v10.3 • True Motion Extreme & Typography",
+        "v10.4 • True Motion Extreme & Typography",
         listOf(
             "Настоящий раздельный движок Harmonia Motion Extreme + рабочий перезапуск",
             "Большая горизонтальная карусель стилей плеера в онбординге",
@@ -306,7 +306,7 @@ private val FullChangelog = listOf(
         )
     ),
     ChangelogEntry(
-        "v10.3 • Motion Extreme & PRO DSP",
+        "v10.4 • Motion Extreme & PRO DSP",
         listOf(
             "Два режима анимаций: Стабильный и Motion Extreme (Ранний доступ + предупреждение 3 с)",
             "Физическое сжатие-растяжение (Squash & Stretch) и отдельное живое превью Extreme",
@@ -330,7 +330,7 @@ private val FullChangelog = listOf(
         )
     ),
     ChangelogEntry(
-        "v10.3 • Polish & Roadmap",
+        "v10.4 • Polish & Roadmap",
         listOf(
             "Исправлен сдвиг фона в меню сортировки (чистый GPU-слой с крупным зерном)",
             "Точная привязка центра AGSL-волны лайка к кнопке сердца на любых стилях",
@@ -540,9 +540,9 @@ fun InfoScreen(
                                 Text(
                                     tr(
                                         lang,
-                                        "Разработано одним человеком • Полностью бесплатный • v10.3",
-                                        "Розроблено однією людиною • Повністю безкоштовний • v10.3",
-                                        "Built solo by one developer • Completely free • v10.3"
+                                        "Разработано одним человеком • Полностью бесплатный • v10.4",
+                                        "Розроблено однією людиною • Повністю безкоштовний • v10.4",
+                                        "Built solo by one developer • Completely free • v10.4"
                                     ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
