@@ -255,7 +255,11 @@ enum class HapticStyle(val id: String, val ru: String, val uk: String, val en: S
     THUD("thud", "Глухой стук", "Глухий стук", "Soft Thud"),
     VELVET("velvet", "Бархат", "Оксамит", "Velvet"),
     DUBSTEP("dubstep", "Dubstep Swell", "Dubstep Swell", "Dubstep Swell"),
-    CRISP("crisp", "Чёткий", "Чіткий", "Crisp")
+    CRISP("crisp", "Щелчок затвора", "Клацання затвора", "Shutter Click"),
+    HEARTBEAT("heartbeat", "Сердцебиение", "Серцебиття", "Heartbeat"),
+    SPRING("spring", "Мягкая пружина", "М'яка пружина", "Soft Spring"),
+    SUB_BASS("sub_bass", "Басовый саб", "Басовий саб", "Sub Bass"),
+    VINYL("vinyl", "Щётка / Винил", "Щітка / Вініл", "Vinyl Brush")
 }
 
 

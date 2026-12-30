@@ -1,5 +1,10 @@
 package com.avxiid.harmonia
 
+import androidx.compose.runtime.SideEffect
+import androidx.compose.ui.platform.LocalView
+import androidx.core.view.WindowCompat
+import android.app.Activity
+
 import androidx.compose.material.icons.rounded.Lock
 
 import androidx.compose.material3.Surface
@@ -241,6 +246,36 @@ object HarmoniaHaptics {
             val peak = (108f * scale).toInt().coerceIn(22, 120)
             fire(v, VibrationEffect.createWaveform(longArrayOf(0L, 12L, 16L, 20L, 16L, 12L), intArrayOf(0, (peak * 0.30f).toInt(), (peak * 0.68f).toInt(), peak, (peak * 0.52f).toInt(), (peak * 0.16f).toInt()), -1))
         } catch (_: Throwable) {}
+    }
+
+    fun playStyle(context: Context, level: Int, style: HapticStyle) {
+        if (level <= 0) return
+        when (style) {
+            HapticStyle.THUD -> softThud(context, level)
+            HapticStyle.VELVET -> softSwell(context, level)
+            HapticStyle.DUBSTEP -> softSwell(context, level.coerceAtLeast(2))
+            HapticStyle.CRISP -> tick(context, level)
+            HapticStyle.HEARTBEAT -> try {
+                val v = vibrator(context); if (!v.hasVibrator()) return
+                val p = when (level) { 1 -> 95; 2 -> 145; else -> 200 }
+                fire(v, VibrationEffect.createWaveform(longArrayOf(0L, 18L, 65L, 26L), intArrayOf(0, p, 0, (p * 0.72f).toInt()), -1))
+            } catch (_: Throwable) {}
+            HapticStyle.SPRING -> try {
+                val v = vibrator(context); if (!v.hasVibrator()) return
+                val p = when (level) { 1 -> 80; 2 -> 125; else -> 175 }
+                fire(v, VibrationEffect.createWaveform(longArrayOf(0L, 10L, 14L, 18L, 14L), intArrayOf(0, (p * 0.3f).toInt(), p, (p * 0.6f).toInt(), (p * 0.2f).toInt()), -1))
+            } catch (_: Throwable) {}
+            HapticStyle.SUB_BASS -> try {
+                val v = vibrator(context); if (!v.hasVibrator()) return
+                val p = when (level) { 1 -> 120; 2 -> 175; else -> 235 }
+                fire(v, VibrationEffect.createWaveform(longArrayOf(0L, 38L, 18L, 16L), intArrayOf(0, p, (p * 0.55f).toInt(), (p * 0.2f).toInt()), -1))
+            } catch (_: Throwable) {}
+            HapticStyle.VINYL -> try {
+                val v = vibrator(context); if (!v.hasVibrator()) return
+                val p = when (level) { 1 -> 55; 2 -> 85; else -> 120 }
+                fire(v, VibrationEffect.createWaveform(longArrayOf(0L, 8L, 12L, 8L, 12L, 8L), intArrayOf(0, p, 0, (p * 0.8f).toInt(), 0, (p * 0.6f).toInt()), -1))
+            } catch (_: Throwable) {}
+        }
     }
 
     fun softThud(context: Context, level: Int) {
@@ -741,6 +776,15 @@ fun HarmoniaRootApp() {
         Density(density = baseDensity.density * uiScale, fontScale = baseDensity.fontScale * textScale)
     }
     CompositionLocalProvider(LocalDensity provides customDensity) {
+    val hostView = LocalView.current
+    if (!hostView.isInEditMode) {
+        SideEffect {
+            val window = (hostView.context as? Activity)?.window ?: return@SideEffect
+            val insets = WindowCompat.getInsetsController(window, hostView)
+            insets.isAppearanceLightStatusBars = !isDarkTheme
+            insets.isAppearanceLightNavigationBars = !isDarkTheme
+        }
+    }
     MaterialTheme(colorScheme = colors, typography = buildTypography(fontPreset)) {
         AnimatedContent(targetState = screenMode, transitionSpec = { (fadeIn(tween(360)) + scaleIn(spring(0.84f, 320f), initialScale = 0.96f)) togetherWith fadeOut(tween(220)) }, label = "root_gate") { mode ->
             when (mode) {
