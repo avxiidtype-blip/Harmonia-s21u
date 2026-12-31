@@ -418,6 +418,9 @@ fun HarmoniaRootApp() {
     var accentIndex by remember { mutableIntStateOf(prefs.getInt("accent_idx", AccentSwatches.lastIndex).coerceIn(0, AccentSwatches.lastIndex)) }
     var onboardingDone by remember { mutableStateOf(prefs.getBoolean("onboarding_done_v76", false)) }
     var isFakePremium by remember { mutableStateOf(prefs.getBoolean("fake_premium", false)) }
+    var premiumGoldEnabled by remember { mutableStateOf(prefs.getBoolean("premium_gold_on", true)) }
+    var useGradientPalette by remember { mutableStateOf(prefs.getBoolean("use_grad_pal", false)) }
+    var gradientIndex by remember { mutableIntStateOf(prefs.getInt("grad_idx", 0).coerceIn(0, HarmoniaGradientSwatches.lastIndex)) }
     var showPremiumDialog by remember { mutableStateOf(false) }
     var lockNoticeText by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(lockNoticeText) { if (lockNoticeText != null) { delay(1900L); lockNoticeText = null } }
@@ -543,7 +546,7 @@ fun HarmoniaRootApp() {
     }
 
     LaunchedEffect(isFakePremium) {
-        prefs.edit().putBoolean("fake_premium", isFakePremium).apply()
+        prefs.edit().putBoolean("fake_premium", isFakePremium).putBoolean("premium_gold_on", premiumGoldEnabled).putBoolean("use_grad_pal", useGradientPalette).putInt("grad_idx", gradientIndex).apply()
     }
 
     LaunchedEffect(engineState, outputProfile) {
@@ -679,8 +682,8 @@ fun HarmoniaRootApp() {
         if (positionMs > 0L) prefs.edit().putLong("last_track_id", tid).putLong("last_position_ms", positionMs).apply()
     }
 
-    LaunchedEffect(lang, themeMode, accentIndex, onboardingDone, playerStyle, activeSkin, buttonStyle, seekbarStyle, blurMode, animPreset, visMode, outputProfile, trackSort, hapticLevel, blurIntensity, grainIntensity, beatGradientEnabled, warmBassEnabled, stereoBalanceEnabled, topBalance, bottomBalance) {
-        prefs.edit().putString("lang", lang.code).putString("theme", themeMode.id).putInt("accent_idx", accentIndex).putBoolean("onboarding_done_v76", onboardingDone).putString("player_style", playerStyle.id).putString("btn_style", buttonStyle.id).putString("seek_style", seekbarStyle.id).putString("blur_mode", blurMode.id).putString("anim_preset", animPreset.id).putString("vis_mode", visMode.id).putString("output_profile", outputProfile.id).putString("track_sort", trackSort.id).putInt("haptic_level", hapticLevel).putString("haptic_style", hapticStyle.id).putFloat("blur_dp", blurIntensity).putFloat("grain_lvl", grainIntensity).putBoolean("beat_gradient", beatGradientEnabled).putInt("min_dur_sec", minDurationSec).putBoolean("show_q_badge", showQualityBadge).putBoolean("keep_screen_on", keepScreenOn).putFloat("card_corner_dp", cardCornerDp).putFloat("art_corner_dp", artCornerDp).putBoolean("oled_dim_covers", oledDimCovers).putBoolean("use_material_you", useMaterialYou).putString("active_skin", activeSkin.id).putBoolean("motion_extreme", motionExtreme).putBoolean("invert_wf_seek", invertWaveformSeek).putBoolean("auto_switch_out", autoSwitchOutput).putString("font_preset", fontPreset.id).putFloat("text_scale", textScale).putFloat("ui_scale", uiScale).putString("list_density", listDensity.id).putBoolean("show_album_list", showAlbumInList).putBoolean("warm_bass", warmBassEnabled).putBoolean("stereo_bal_on", stereoBalanceEnabled).putFloat("top_bal", topBalance).putFloat("bot_bal", bottomBalance).apply()
+    LaunchedEffect(lang, themeMode, accentIndex, onboardingDone, playerStyle, activeSkin, premiumGoldEnabled, useGradientPalette, gradientIndex, buttonStyle, seekbarStyle, blurMode, animPreset, visMode, outputProfile, trackSort, hapticLevel, blurIntensity, grainIntensity, beatGradientEnabled, warmBassEnabled, stereoBalanceEnabled, topBalance, bottomBalance) {
+        prefs.edit().putString("lang", lang.code).putString("theme", themeMode.id).putInt("accent_idx", accentIndex).putBoolean("onboarding_done_v76", onboardingDone).putString("player_style", playerStyle.id).putString("btn_style", buttonStyle.id).putString("seek_style", seekbarStyle.id).putString("blur_mode", blurMode.id).putString("anim_preset", animPreset.id).putString("vis_mode", visMode.id).putString("output_profile", outputProfile.id).putString("track_sort", trackSort.id).putInt("haptic_level", hapticLevel).putString("haptic_style", hapticStyle.id).putFloat("blur_dp", blurIntensity).putFloat("grain_lvl", grainIntensity).putBoolean("beat_gradient", beatGradientEnabled).putInt("min_dur_sec", minDurationSec).putBoolean("show_q_badge", showQualityBadge).putBoolean("keep_screen_on", keepScreenOn).putFloat("card_corner_dp", cardCornerDp).putFloat("art_corner_dp", artCornerDp).putBoolean("oled_dim_covers", oledDimCovers).putBoolean("use_material_you", useMaterialYou).putString("active_skin", activeSkin.id).putBoolean("premium_gold_on", premiumGoldEnabled).putBoolean("use_grad_pal", useGradientPalette).putInt("grad_idx", gradientIndex).putBoolean("motion_extreme", motionExtreme).putBoolean("invert_wf_seek", invertWaveformSeek).putBoolean("auto_switch_out", autoSwitchOutput).putString("font_preset", fontPreset.id).putFloat("text_scale", textScale).putFloat("ui_scale", uiScale).putString("list_density", listDensity.id).putBoolean("show_album_list", showAlbumInList).putBoolean("warm_bass", warmBassEnabled).putBoolean("stereo_bal_on", stereoBalanceEnabled).putFloat("top_bal", topBalance).putFloat("bot_bal", bottomBalance).apply()
     }
 
     fun playTrack(track: AudioTrack, autoPlay: Boolean = true) {
@@ -749,7 +752,7 @@ fun HarmoniaRootApp() {
             lightColorScheme(primary = Color(0xFF007AFF), onPrimary = Color.White, primaryContainer = Color(0xFFE5F1FF), onPrimaryContainer = Color(0xFF003166), background = Color.White, onBackground = Color.Black, surface = Color(0xFFF2F2F7), onSurface = Color.Black, surfaceVariant = Color(0xFFE5E5EA), onSurfaceVariant = Color(0xFF7D7D84))
         }
         useMaterialYou && activeSkin.allowsMaterialYou && !isFakePremium && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> if (isDarkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        else -> buildColorScheme(effMode, accent, isFakePremium)
+        else -> buildColorScheme(effMode, accent, isFakePremium && premiumGoldEnabled && activeSkin == HarmoniaSkin.HARMONIA)
     }
     val friendlyDevice = remember { resolveFriendlyDeviceName(Build.MODEL) }
     val bassEnergy by HarmoniaAudioHub.bassEnergy.collectAsState()
@@ -898,6 +901,14 @@ fun HarmoniaRootApp() {
                                         activeSkin = activeSkin,
                                         onActiveSkinChange = { activeSkin = it; HarmoniaHaptics.tick(context, hapticLevel) },
                                         onLockedNotice = { msg -> lockNoticeText = msg; HarmoniaHaptics.tick(context, hapticLevel) },
+                                        isPremiumUnlocked = isFakePremium,
+                                        premiumGoldEnabled = premiumGoldEnabled,
+                                        onPremiumGoldChange = { premiumGoldEnabled = it },
+                                        onOpenPremiumSheet = { showPremiumDialog = true },
+                                        useGradientPalette = useGradientPalette,
+                                        onUseGradientChange = { useGradientPalette = it },
+                                        gradientIndex = gradientIndex,
+                                        onGradientIndexChange = { gradientIndex = it },
                                         onApplyDeviceTier = { tier -> blurIntensity = tier.recBlurDp; grainIntensity = tier.recGrain; blurMode = tier.recBlurMode; beatGradientEnabled = tier.recBeatGradient; motionExtreme = tier.recMotionExtreme; lockNoticeText = tr(lang, "Профиль ${tier.badge} применён", "Профіль ${tier.badge} застосовано", "${tier.badge} profile applied"); HarmoniaHaptics.softSwell(context, hapticLevel) },
                                         motionExtreme = motionExtreme,
                                         onRequestExtremeMode = { showExtremeWarning = true },
@@ -930,7 +941,8 @@ fun HarmoniaRootApp() {
                                             textScale = 1.0f; uiScale = 1.0f; fontPreset = FontPreset.DEFAULT; listDensity = ListDensity.STANDARD
                                         }
                                     )
-                                    else -> InfoScreen(
+                                    else -> if (activeSkin == HarmoniaSkin.CRIMSON_SPIRIT) SakuraInfoOverlay()
+                                    InfoScreen(
                                         lang = lang,
                                         friendlyDevice = friendlyDevice,
                                         accent = accent,

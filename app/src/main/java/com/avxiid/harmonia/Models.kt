@@ -101,6 +101,7 @@ enum class MainTab { TRACKS, SETTINGS, INFO }
 
 enum class SettingsSubpage {
     NONE,
+    SKINS,
     AUDIO_EQ,
     DEVICE_OUTPUT,
     APPEARANCE,
@@ -315,3 +316,19 @@ enum class LookProfile(val id: String, val label: String, val descRu: String, va
     CINEMA_GLASS("cinema", "Cinema Glass", "Full-Bleed + глубокий блюр", "Full-Bleed + глибокий блюр", "Full-Bleed + deep frosted blur"),
     MINIMAL_RAW("raw", "Minimal Raw", "Ноль блюра и максимум скорости", "Нуль блюру і максимум швидкості", "Zero blur, pure crisp speed")
 }
+
+
+val HarmoniaGradientSwatches: List<Pair<Color, Color>> = listOf(
+    Color(0xFFFF6B6B) to Color(0xFFFFD93D), // Sunset
+    Color(0xFF4FACFE) to Color(0xFF00F2FE), // Aurora
+    Color(0xFFFA2D48) to Color(0xFF7B2CBF), // Cherry Plum
+    Color(0xFF00C6FF) to Color(0xFF0072FF), // Cyan Indigo
+    Color(0xFFF7971E) to Color(0xFFFFD200), // Amber Gold
+    Color(0xFF11998E) to Color(0xFF38EF7D), // Mint Lime
+    Color(0xFFFF758C) to Color(0xFFFF7EB3), // Rose Berry
+    Color(0xFF2193B0) to Color(0xFF6DD5ED), // Deep Sea
+    Color(0xFFFF9A9E) to Color(0xFFFAD0C4), // Peach Coral
+    Color(0xFF8E2DE2) to Color(0xFF4A00E0), // Violet Fuchsia
+    Color(0xFF434343) to Color(0xFF9EA5B1), // Obsidian Silver
+    Color(0xFFD63344) to Color(0xFFE8B86D)  // Crimson Gold
+)

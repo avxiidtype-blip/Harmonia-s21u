@@ -1,5 +1,7 @@
 package com.avxiid.harmonia
 
+import androidx.compose.animation.core.*
+
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.animation.AnimatedContent
@@ -540,9 +542,9 @@ fun InfoScreen(
                                 Text(
                                     tr(
                                         lang,
-                                        "Разработано одним человеком • Полностью бесплатный • v11.2",
-                                        "Розроблено однією людиною • Повністю безкоштовний • v11.2",
-                                        "Built solo by one developer • Completely free • v11.2"
+                                        "Разработано одним человеком • Полностью бесплатный • v11.3",
+                                        "Розроблено однією людиною • Повністю безкоштовний • v11.3",
+                                        "Built solo by one developer • Completely free • v11.3"
                                     ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -813,6 +815,42 @@ fun InfoScreen(
                     }
                 }
             }
+        }
+    }
+}
+
+
+@Composable
+fun SakuraInfoOverlay() {
+    val inf = rememberInfiniteTransition(label = "sakura_fall")
+    val t by inf.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(11000, easing = LinearEasing), RepeatMode.Restart),
+        label = "sakura_t"
+    )
+    androidx.compose.foundation.Canvas(modifier = Modifier.fillMaxSize()) {
+        val w = size.width
+        val h = size.height
+        val branch = Color(0xFF3E1C28).copy(alpha = 0.72f)
+        // Delicate top-right & top-left sakura branch silhouettes
+        drawLine(branch, Offset(w * 1.02f, h * 0.05f), Offset(w * 0.62f, h * 0.14f), 6.dp.toPx(), StrokeCap.Round)
+        drawLine(branch, Offset(w * 0.80f, h * 0.10f), Offset(w * 0.68f, h * 0.04f), 3.dp.toPx(), StrokeCap.Round)
+        drawLine(branch, Offset(-w * 0.02f, h * 0.09f), Offset(w * 0.30f, h * 0.16f), 5.dp.toPx(), StrokeCap.Round)
+        // Subtle blossoms on branches
+        listOf(0.72f to 0.115f, 0.84f to 0.085f, 0.64f to 0.135f, 0.14f to 0.125f, 0.28f to 0.155f).forEach { (fx, fy) ->
+            drawCircle(Color(0xFFFFB7C5).copy(alpha = 0.55f), 5.dp.toPx(), Offset(w * fx, h * fy))
+            drawCircle(Color(0xFFD63344).copy(alpha = 0.65f), 2.dp.toPx(), Offset(w * fx, h * fy))
+        }
+        // 22 gentle falling sakura petals
+        for (i in 0 until 22) {
+            val seed = i * 2.13f
+            val px = ((seed * 173f) % 100f) / 100f * w + kotlin.math.sin((t * 4f * kotlin.math.PI + seed)).toFloat() * 28f
+            val prog = (t + i * 0.045f) % 1f
+            val py = h * (prog * 1.1f - 0.05f)
+            val alpha = (kotlin.math.sin(prog * kotlin.math.PI).toFloat() * 0.58f).coerceIn(0f, 0.58f)
+            val pCol = if (i % 3 == 0) Color(0xFFD63344).copy(alpha = alpha) else Color(0xFFFFB7C5).copy(alpha = alpha)
+            drawOval(pCol, Offset(px, py), androidx.compose.ui.geometry.Size((5 + (i % 4)).dp.toPx(), (3.2f + (i % 2)).dp.toPx()))
         }
     }
 }

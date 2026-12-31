@@ -1,5 +1,15 @@
 package com.avxiid.harmonia
 
+import kotlin.math.abs
+
+import androidx.compose.ui.zIndex
+
+import androidx.compose.foundation.pager.rememberPagerState
+
+import androidx.compose.foundation.pager.HorizontalPager
+
+import androidx.compose.foundation.ExperimentalFoundationApi
+
 import android.widget.Toast
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.input.pointer.pointerInput
@@ -129,6 +139,7 @@ private fun HarmoniaOnlyLock(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun SettingsScreen(
     subpage: SettingsSubpage,
@@ -215,6 +226,14 @@ fun SettingsScreen(
     onActiveSkinChange: (HarmoniaSkin) -> Unit = {},
     onLockedNotice: (String) -> Unit = {},
     onApplyDeviceTier: (DeviceTier) -> Unit = {},
+    isPremiumUnlocked: Boolean = false,
+    premiumGoldEnabled: Boolean = true,
+    onPremiumGoldChange: (Boolean) -> Unit = {},
+    onOpenPremiumSheet: () -> Unit = {},
+    useGradientPalette: Boolean = false,
+    onUseGradientChange: (Boolean) -> Unit = {},
+    gradientIndex: Int = 0,
+    onGradientIndexChange: (Int) -> Unit = {},
     motionExtreme: Boolean = false,
     onRequestExtremeMode: () -> Unit = {},
     onDisableExtremeMode: () -> Unit = {},
@@ -259,33 +278,23 @@ fun SettingsScreen(
             when (page) {
                 SettingsSubpage.NONE -> {
                     val isNativeSkin = activeSkin == HarmoniaSkin.HARMONIA
-                    ExpressiveSectionCard(tr(lang, "Оформление плеера", "Оформлення плеєра", "Player Skin")) {
-                        HarmoniaSkin.entries.forEach { sk ->
-                            val sel = sk == activeSkin
-                            Surface(
-                                onClick = { onActiveSkinChange(sk) },
-                                shape = RoundedCornerShape(22.dp),
-                                color = if (sel) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant.copy(0.5f),
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp)
-                            ) {
-                                Row(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            sk.label,
-                                            style = MaterialTheme.typography.titleSmall,
-                                            color = if (sel) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurface
-                                        )
-                                        Text(
-                                            tr(lang, sk.descRu, sk.descUk, sk.descEn),
-                                            style = MaterialTheme.typography.bodySmall,
-                                            color = if (sel) MaterialTheme.colorScheme.onPrimaryContainer.copy(0.8f) else MaterialTheme.colorScheme.onSurfaceVariant
-                                        )
-                                    }
-                                    if (sel) Icon(Icons.Rounded.Check, null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-                                }
-                            }
+                    if (isPremiumUnlocked) {
+                        ExpressiveSectionCard(tr(lang, "Премиум-оформление", "Преміум-оформлення", "Premium Look")) {
+                            EngineSwitchRow(
+                                tr(lang, "Золотая тема Premium", "Золота тема Premium", "Gold Premium Theme"),
+                                tr(lang, "Можно выключить, чтобы не перекрывать другие скины", "Можна вимкнути, щоб не перекривати інші скіни", "Disable to keep custom skin colors"),
+                                premiumGoldEnabled,
+                                accent,
+                                onPremiumGoldChange
+                            )
                         }
                     }
+                    SettingsHubCard(
+                        Icons.Rounded.Style,
+                        tr(lang, "Оформления плеера (5 стилей)", "Оформлення плеєра (5 стилів)", "Player Skins (5 Styles)"),
+                        tr(lang, "Текущий: ${activeSkin.label} • стопка карточек", "Поточний: ${activeSkin.label} • стопка карток", "Active: ${activeSkin.label} • stacked cards"),
+                        "NEW"
+                    ) { onNavigate(SettingsSubpage.SKINS) }
 
                     Text(tr(lang, "Опции", "Опції", "Options"), style = MaterialTheme.typography.displaySmall, color = MaterialTheme.colorScheme.onBackground)
                     SettingsHubCard(Icons.Rounded.Equalizer, tr(lang, "Звук и Harmonia Engine", "Звук і Harmonia Engine", "Sound & Harmonia Engine"), if (engine.enabled) tr(lang, "Активен • ${engine.preset.labelRu} • BETA", "Активний • ${engine.preset.labelUk} • BETA", "Active • ${engine.preset.labelEn} • BETA") else tr(lang, "Эквалайзер, Reverb, Stereo, Sub-Bass и спектр", "Еквалайзер, Reverb, Stereo, Sub-Bass і спектр", "EQ, Reverb, Stereo, Sub-Bass & FFT"), if (engine.enabled) "ON" else "BETA") { onNavigate(SettingsSubpage.AUDIO_EQ) }
@@ -297,6 +306,142 @@ fun SettingsScreen(
                     SettingsHubCard(Icons.Rounded.LibraryMusic, tr(lang, "Библиотека и воспроизведение", "Бібліотека та відтворення", "Library & Playback"), tr(lang, "Статистика, фильтр длительности, Keep Screen On", "Статистика, фільтр тривалості, Keep Screen On", "Stats, duration filter & Keep Screen On")) { onNavigate(SettingsSubpage.LIBRARY) }
                     HarmoniaOnlyLock(locked = !isNativeSkin, lang = lang, onLockedTap = onLockedNotice) { SettingsHubCard(Icons.Rounded.Tune, tr(lang, "Тонкая кастомизация", "Тонка кастомізація", "Fine Customization"), tr(lang, "Скругления карточек, обложек и ночной диммер", "Заокруглення карток, обкладинок і нічний диммер", "Card/cover radii & OLED dimmer")) { onNavigate(SettingsSubpage.CUSTOMIZE) } }
                     SettingsHubCard(Icons.Rounded.Science, tr(lang, "Экспериментальные (LAB)", "Експериментальні (LAB)", "Experimental (LAB)"), tr(lang, "Direct Bypass, очистка кэша волн и обложек", "Direct Bypass, очищення кешу хвиль і обкладинок", "Direct Bypass & cache tools"), "LAB") { onNavigate(SettingsSubpage.LAB) }
+                }
+
+                SettingsSubpage.SKINS -> {
+                    val skins = HarmoniaSkin.entries
+                    val initialIdx = skins.indexOf(activeSkin).coerceAtLeast(0)
+                    val pagerState = rememberPagerState(initialPage = initialIdx) { skins.size }
+                    Text(
+                        tr(lang, "Листай карточки как недавние приложения", "Гортай картки як нещодавні програми", "Swipe stacked cards like Recents"),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    HorizontalPager(
+                        state = pagerState,
+                        contentPadding = PaddingValues(horizontal = 52.dp),
+                        pageSpacing = (-28).dp,
+                        modifier = Modifier.fillMaxWidth().height(340.dp)
+                    ) { page ->
+                        val sk = skins[page]
+                        val off = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction).coerceIn(-2f, 2f)
+                        val absOff = abs(off).coerceIn(0f, 1.5f)
+                        val scale = (1f - absOff * 0.12f).coerceIn(0.80f, 1f)
+                        val isLocked = sk == HarmoniaSkin.CRIMSON_SPIRIT && !isPremiumUnlocked
+                        val isActive = sk == activeSkin
+                        val cardBg = when (sk) {
+                            HarmoniaSkin.HARMONIA -> MaterialTheme.colorScheme.surface
+                            HarmoniaSkin.IMMERSED -> Color(0xFF141820)
+                            HarmoniaSkin.MATERIAL_EXPRESSIVE -> MaterialTheme.colorScheme.primaryContainer
+                            HarmoniaSkin.RETRO_CLASSIC -> Color.White
+                            HarmoniaSkin.CRIMSON_SPIRIT -> Color(0xFF12090D)
+                        }
+                        val cardFg = when (sk) {
+                            HarmoniaSkin.RETRO_CLASSIC -> Color.Black
+                            HarmoniaSkin.IMMERSED, HarmoniaSkin.CRIMSON_SPIRIT -> Color(0xFFF6E9DA)
+                            HarmoniaSkin.MATERIAL_EXPRESSIVE -> MaterialTheme.colorScheme.onPrimaryContainer
+                            else -> MaterialTheme.colorScheme.onSurface
+                        }
+                        val chipCol = when (sk) {
+                            HarmoniaSkin.IMMERSED -> Color(0xFFFA2D48)
+                            HarmoniaSkin.RETRO_CLASSIC -> Color(0xFF007AFF)
+                            HarmoniaSkin.CRIMSON_SPIRIT -> Color(0xFFD63344)
+                            else -> accent
+                        }
+                        Surface(
+                            onClick = {
+                                if (isLocked) onOpenPremiumSheet()
+                                else onActiveSkinChange(sk)
+                            },
+                            shape = RoundedCornerShape(30.dp),
+                            color = cardBg,
+                            shadowElevation = (12f * (1f - absOff.coerceIn(0f, 1f))).dp,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .zIndex(10f - absOff)
+                                .graphicsLayer {
+                                    scaleX = scale
+                                    scaleY = scale
+                                    alpha = (1f - absOff * 0.28f).coerceIn(0.55f, 1f)
+                                    rotationY = off * -6f
+                                    cameraDistance = 12f * density
+                                }
+                                .border(
+                                    if (isActive) 2.5.dp else 1.dp,
+                                    if (isActive) chipCol else cardFg.copy(alpha = 0.14f),
+                                    RoundedCornerShape(30.dp)
+                                )
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxSize().padding(18.dp),
+                                verticalArrangement = Arrangement.SpaceBetween,
+                                horizontalAlignment = Alignment.CenterHorizontally
+                            ) {
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                                    Surface(shape = RoundedCornerShape(10.dp), color = chipCol.copy(alpha = 0.18f)) {
+                                        Text(
+                                            when (sk) {
+                                                HarmoniaSkin.CRIMSON_SPIRIT -> "ANIME • PRO"
+                                                HarmoniaSkin.IMMERSED -> "CLEAN"
+                                                HarmoniaSkin.RETRO_CLASSIC -> "CLASSIC"
+                                                HarmoniaSkin.MATERIAL_EXPRESSIVE -> "M3"
+                                                HarmoniaSkin.HARMONIA -> "NATIVE"
+                                            },
+                                            color = chipCol,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                    if (isLocked) Icon(Icons.Rounded.Lock, null, tint = Color(0xFFE8B86D), modifier = Modifier.size(18.dp))
+                                    else if (isActive) Icon(Icons.Rounded.CheckCircle, null, tint = chipCol, modifier = Modifier.size(20.dp))
+                                }
+                                // Clean minimalist schematic preview (no heavy photos!)
+                                Box(
+                                    modifier = Modifier
+                                        .size(116.dp)
+                                        .clip(RoundedCornerShape(22.dp))
+                                        .background(chipCol.copy(alpha = 0.18f))
+                                        .border(1.dp, chipCol.copy(alpha = 0.35f), RoundedCornerShape(22.dp)),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        when (sk) {
+                                            HarmoniaSkin.CRIMSON_SPIRIT -> "ANIME"
+                                            HarmoniaSkin.IMMERSED -> "FULL"
+                                            HarmoniaSkin.RETRO_CLASSIC -> "1×"
+                                            HarmoniaSkin.MATERIAL_EXPRESSIVE -> "WAVE"
+                                            HarmoniaSkin.HARMONIA -> "AvX"
+                                        },
+                                        color = chipCol,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        fontSize = 20.sp
+                                    )
+                                }
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(sk.label, style = MaterialTheme.typography.titleLarge, color = cardFg, fontWeight = FontWeight.Bold)
+                                    Spacer(Modifier.height(4.dp))
+                                    Text(
+                                        tr(lang, sk.descRu, sk.descUk, sk.descEn),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = cardFg.copy(alpha = 0.72f),
+                                        maxLines = 2
+                                    )
+                                    Spacer(Modifier.height(8.dp))
+                                    Text(
+                                        if (isLocked) tr(lang, "Открыть Premium", "Відкрити Premium", "Unlock Premium")
+                                        else if (isActive) tr(lang, "Активен", "Активний", "Active")
+                                        else tr(lang, "Нажми, чтобы выбрать", "Натисни, щоб обрати", "Tap to apply"),
+                                        color = if (isLocked) Color(0xFFE8B86D) else chipCol,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
 
                 SettingsSubpage.WIDGET -> {
@@ -518,6 +663,38 @@ fun SettingsScreen(
                         }
                         Spacer(Modifier.height(14.dp))
                         val swatchesLocked = !activeSkin.allowsMaterialYou
+                        Row(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            FilterPill(tr(lang, "Сплошной", "Суцільний", "Solid"), !useGradientPalette) { onUseGradientChange(false) }
+                            FilterPill(tr(lang, "Градиент (12)", "Градієнт (12)", "Gradient (12)"), useGradientPalette) {
+                                if (!swatchesLocked) {
+                                    if (useMaterialYou) onMaterialYouChange(false)
+                                    onUseGradientChange(true)
+                                } else onLockedNotice(tr(lang, "Цвета фиксированы для ${activeSkin.label}", "Кольори фіксовані для ${activeSkin.label}", "Colors are fixed for ${activeSkin.label}"))
+                            }
+                        }
+                        if (useGradientPalette && !swatchesLocked) {
+                            Column(modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp)) {
+                                HarmoniaGradientSwatches.chunked(6).forEachIndexed { rIdx, rowG ->
+                                    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                                        rowG.forEachIndexed { cIdx, pair ->
+                                            val gIdx = rIdx * 6 + cIdx
+                                            val sel = gIdx == gradientIndex
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(40.dp)
+                                                    .clip(CircleShape)
+                                                    .background(androidx.compose.ui.graphics.Brush.linearGradient(listOf(pair.first, pair.second)))
+                                                    .border(if (sel) 2.5.dp else 1.dp, if (sel) MaterialTheme.colorScheme.onBackground else MaterialTheme.colorScheme.onSurfaceVariant.copy(0.28f), CircleShape)
+                                                    .clickable { onGradientIndexChange(gIdx) },
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                if (sel) Icon(Icons.Rounded.Check, null, tint = Color.White, modifier = Modifier.size(18.dp))
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         val swatchesDimmed = swatchesLocked || useMaterialYou
                         Column(modifier = Modifier.fillMaxWidth().alpha(if (swatchesDimmed) 0.38f else 1f)) {
                             accentSwatches.chunked(6).forEachIndexed { rowIdx, rowColors ->
