@@ -1,5 +1,11 @@
 package com.avxiid.harmonia
 
+import androidx.compose.foundation.layout.aspectRatio
+
+import androidx.compose.foundation.layout.widthIn
+
+import androidx.compose.foundation.layout.fillMaxHeight
+
 import kotlin.math.abs
 
 import androidx.compose.ui.graphics.graphicsLayer
