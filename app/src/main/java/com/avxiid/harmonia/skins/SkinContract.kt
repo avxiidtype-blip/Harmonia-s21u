@@ -50,6 +50,14 @@ enum class HarmoniaSkin(
         "Олдскул білий/синій, плаский список із нотами, без Material You",
         "Classic flat white/blue, note list & speed control (no Material You)",
         allowsMaterialYou = false
+    ),
+    CRIMSON_SPIRIT(
+        "crimson_spirit",
+        "Crimson Spirit",
+        "Эксклюзивный 2D-стиль: призрак, надгробия, бабочки и светлячки",
+        "Ексклюзивний 2D-стиль: привид, надгробки, метелики та світлячки",
+        "Exclusive 2D style: ghost seek, tombstones, butterflies & fireflies",
+        allowsMaterialYou = false
     )
 }
 
