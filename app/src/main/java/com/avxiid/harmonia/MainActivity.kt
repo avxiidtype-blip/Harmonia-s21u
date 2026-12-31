@@ -941,18 +941,20 @@ fun HarmoniaRootApp() {
                                             textScale = 1.0f; uiScale = 1.0f; fontPreset = FontPreset.DEFAULT; listDensity = ListDensity.STANDARD
                                         }
                                     )
-                                    else -> if (activeSkin == HarmoniaSkin.CRIMSON_SPIRIT) SakuraInfoOverlay()
-                                    InfoScreen(
-                                        lang = lang,
-                                        friendlyDevice = friendlyDevice,
-                                        accent = accent,
-                                        isPremium = isFakePremium,
-                                        isDark = isDarkTheme,
-                                        onOpenPremium = { showPremiumDialog = true; HarmoniaHaptics.tick(context, hapticLevel) },
-                                        onResetPremium = { isFakePremium = false; HarmoniaHaptics.tick(context, hapticLevel) },
-                                        onOpenInstagram = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://instagram.com/avxiid"))) },
-                                        onOpenThanksInstagram = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://instagram.com/why_maks.im"))) }
-                                    )
+                                    else -> Box(modifier = Modifier.fillMaxSize()) {
+                                        InfoScreen(
+                                            lang = lang,
+                                            friendlyDevice = friendlyDevice,
+                                            accent = colors.primary,
+                                            isPremium = isFakePremium,
+                                            isDark = isDarkTheme,
+                                            onOpenPremium = { showPremiumDialog = true; HarmoniaHaptics.tick(context, hapticLevel) },
+                                            onResetPremium = { isFakePremium = false; HarmoniaHaptics.tick(context, hapticLevel) },
+                                            onOpenInstagram = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://instagram.com/avxiid"))) },
+                                            onOpenThanksInstagram = { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://instagram.com/why_maks.im"))) }
+                                        )
+                                        if (activeSkin == HarmoniaSkin.CRIMSON_SPIRIT) SakuraInfoOverlay()
+                                    }
                                 }
                             }
                         }

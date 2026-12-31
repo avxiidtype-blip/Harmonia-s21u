@@ -1,5 +1,7 @@
 package com.avxiid.harmonia
 
+import androidx.compose.ui.graphics.Color
+
 import android.net.Uri
 import android.os.Build
 
