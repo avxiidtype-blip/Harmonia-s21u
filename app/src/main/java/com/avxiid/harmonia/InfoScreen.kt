@@ -540,9 +540,9 @@ fun InfoScreen(
                                 Text(
                                     tr(
                                         lang,
-                                        "Разработано одним человеком • Полностью бесплатный • v11.1",
-                                        "Розроблено однією людиною • Повністю безкоштовний • v11.1",
-                                        "Built solo by one developer • Completely free • v11.1"
+                                        "Разработано одним человеком • Полностью бесплатный • v11.2",
+                                        "Розроблено однією людиною • Повністю безкоштовний • v11.2",
+                                        "Built solo by one developer • Completely free • v11.2"
                                     ),
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,

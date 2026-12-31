@@ -736,6 +736,13 @@ fun HarmoniaRootApp() {
         } else {
             lightColorScheme(primary = Color(0xFFFA2D48), onPrimary = Color.White, primaryContainer = Color(0xFFFFE5E8), onPrimaryContainer = Color(0xFF3A000C), background = Color.White, onBackground = Color.Black, surface = Color(0xFFF2F2F7), onSurface = Color.Black, surfaceVariant = Color(0xFFE5E5EA), onSurfaceVariant = Color(0xFF6E6E73))
         }
+        activeSkin == HarmoniaSkin.CRIMSON_SPIRIT -> darkColorScheme(
+            primary = Color(0xFFD63344), onPrimary = Color(0xFFF6E9DA),
+            primaryContainer = Color(0xFF3A1822), onPrimaryContainer = Color(0xFFF6E9DA),
+            background = Color(0xFF12090D), onBackground = Color(0xFFF6E9DA),
+            surface = Color(0xFF1E0F16), onSurface = Color(0xFFF6E9DA),
+            surfaceVariant = Color(0xFF2B1620), onSurfaceVariant = Color(0xFFB59A93)
+        )
         activeSkin == HarmoniaSkin.RETRO_CLASSIC -> if (isDarkTheme) {
             darkColorScheme(primary = Color(0xFF0A84FF), onPrimary = Color.White, primaryContainer = Color(0xFF102A44), onPrimaryContainer = Color.White, background = Color.Black, onBackground = Color.White, surface = Color(0xFF1C1C1E), onSurface = Color.White, surfaceVariant = Color(0xFF2C2C2E), onSurfaceVariant = Color(0xFF8E8E93))
         } else {
@@ -827,6 +834,11 @@ fun HarmoniaRootApp() {
                                                 onSearchChange = { searchQuery = it }, onTrackClick = { playTrack(it, true) }, onToggleFavorite = { toggleFavorite(it) }
                                             )
                                             HarmoniaSkin.MATERIAL_EXPRESSIVE -> SkinMaterialTracks(
+                                                tracks = activeList, currentTrack = currentTrack, favoriteIds = favoriteIds,
+                                                searchQuery = searchQuery, listState = activeListState, lang = lang,
+                                                onSearchChange = { searchQuery = it }, onTrackClick = { playTrack(it, true) }, onToggleFavorite = { toggleFavorite(it) }
+                                            )
+                                            HarmoniaSkin.CRIMSON_SPIRIT -> SkinCrimsonSpiritTracks(
                                                 tracks = activeList, currentTrack = currentTrack, favoriteIds = favoriteIds,
                                                 searchQuery = searchQuery, listState = activeListState, lang = lang,
                                                 onSearchChange = { searchQuery = it }, onTrackClick = { playTrack(it, true) }, onToggleFavorite = { toggleFavorite(it) }
@@ -1010,6 +1022,7 @@ fun HarmoniaRootApp() {
                                             when (targetState) {
                                                 HarmoniaSkin.IMMERSED -> (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(380)) + androidx.compose.animation.slideInVertically(androidx.compose.animation.core.tween(380)) { it / 8 }) togetherWith androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(240))
                                                 HarmoniaSkin.MATERIAL_EXPRESSIVE -> (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(320)) + androidx.compose.animation.scaleIn(androidx.compose.animation.core.spring(0.68f, 340f), 0.93f)) togetherWith androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(200))
+                                                HarmoniaSkin.CRIMSON_SPIRIT -> (androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(420)) + androidx.compose.animation.scaleIn(androidx.compose.animation.core.tween(420), 0.96f)) togetherWith androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(260))
                                                 HarmoniaSkin.RETRO_CLASSIC -> (androidx.compose.animation.slideInHorizontally(androidx.compose.animation.core.tween(220)) { it }) togetherWith (androidx.compose.animation.slideOutHorizontally(androidx.compose.animation.core.tween(220)) { -it / 4 })
                                                 HarmoniaSkin.HARMONIA -> androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(260)) togetherWith androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(200))
                                             }
@@ -1019,6 +1032,7 @@ fun HarmoniaRootApp() {
                                     when (shownSkin) {
                                         HarmoniaSkin.IMMERSED -> SkinImmersedPlayer(skinState)
                                         HarmoniaSkin.MATERIAL_EXPRESSIVE -> SkinMaterialExpressivePlayer(skinState)
+                                        HarmoniaSkin.CRIMSON_SPIRIT -> SkinCrimsonSpiritPlayer(skinState)
                                         HarmoniaSkin.RETRO_CLASSIC -> SkinRetroClassicPlayer(skinState)
                                         HarmoniaSkin.HARMONIA -> FullPlayerScreen(
                                         track, currentBitmap, currentWaveform, isPlaying, favoriteIds.contains(track.id),
