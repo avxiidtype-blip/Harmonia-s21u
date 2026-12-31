@@ -1,5 +1,11 @@
 package com.avxiid.harmonia
 
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Style
+
 import kotlin.math.abs
 
 import androidx.compose.ui.zIndex
